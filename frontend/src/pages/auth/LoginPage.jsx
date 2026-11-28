@@ -38,10 +38,10 @@ export default function LoginPage() {
             <PackageCheck className="w-6 h-6" />
           </div>
           <p className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
-            Plataforma B2B Multi-Tenant
+            Sistema de gestión
           </p>
           <h1 className="text-xl font-extrabold text-white mt-1">
-            Gestión de Distribuidoras
+            Plataforma de Distribuidoras
           </h1>
           <p className="text-xs text-slate-400 mt-1">
             Ingresá con tu cuenta de administración, preventa o depósito

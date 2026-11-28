@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Wrench,
   X,
+  Loader2,
 } from "lucide-react";
 import api from "../../config/api";
 import { useAuth } from "../../context/AuthContext";
@@ -146,15 +147,16 @@ export default function SuperAdminDashboard() {
 
   return (
     <div className="min-h-screen bg-slate-100">
-      {/* Topbar */}
-      <header className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between shadow-md">
-        <div className="flex items-center gap-3">
-          <ShieldCheck className="w-7 h-7 text-amber-400" />
-          <div>
-            <h1 className="font-bold text-lg leading-tight">
-              Consola SuperAdmin SaaS
+      <header className="bg-slate-900 text-white px-4 sm:px-6 py-4 flex items-center justify-between shadow-md">
+        <div className="flex items-center gap-3 min-w-0">
+          <ShieldCheck className="w-7 h-7 text-amber-400 shrink-0" />
+          <div className="truncate">
+            <h1 className="font-bold text-lg leading-tight truncate">
+              Consola SuperAdmin
             </h1>
-            <p className="text-xs text-slate-400">Operador: {user?.fullName}</p>
+            <p className="text-xs text-slate-400 truncate">
+              Operador: {user?.fullName}
+            </p>
           </div>
         </div>
 
@@ -163,23 +165,22 @@ export default function SuperAdminDashboard() {
             logout();
             navigate("/login");
           }}
-          className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm transition cursor-pointer"
+          className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm transition cursor-pointer shrink-0"
         >
           <LogOut className="w-4 h-4" />
-          Salir
+          <span>Salir</span>
         </button>
       </header>
 
-      <main className="max-w-7xl mx-auto p-6 space-y-6">
-        {/* KPIs Globales */}
+      <main className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-blue-50 text-blue-700">
+            <div className="p-3 rounded-xl bg-blue-50 text-blue-700 shrink-0">
               <Building2 className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm text-slate-500">Distribuidoras Activas</p>
-              <p className="text-2xl font-bold text-slate-900">
+              <p className="text-sm text-slate-500">Distribuidoras activas</p>
+              <p className="text-2xl font-bold text-slate-900 tabular-nums">
                 {distribuidoras.filter((d) => d.is_active).length} /{" "}
                 {distribuidoras.length}
               </p>
@@ -187,54 +188,55 @@ export default function SuperAdminDashboard() {
           </div>
 
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-emerald-50 text-emerald-700">
+            <div className="p-3 rounded-xl bg-emerald-50 text-emerald-700 shrink-0">
               <Users className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm text-slate-500">Preventistas en Calle</p>
-              <p className="text-2xl font-bold text-slate-900">
+              <p className="text-sm text-slate-500">Preventistas en calle</p>
+              <p className="text-2xl font-bold text-slate-900 tabular-nums">
                 {totalPreventistas}
               </p>
             </div>
           </div>
 
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-amber-50 text-amber-700">
+            <div className="p-3 rounded-xl bg-amber-50 text-amber-700 shrink-0">
               <ShoppingBag className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm text-slate-500">Pedidos Procesados</p>
-              <p className="text-2xl font-bold text-slate-900">
+              <p className="text-sm text-slate-500">Pedidos procesados</p>
+              <p className="text-2xl font-bold text-slate-900 tabular-nums">
                 {totalPedidos}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Barra de acción */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <h2 className="text-xl font-bold text-slate-800">
-            Tenants / Distribuidoras
-          </h2>
+          <div>
+            <h2 className="text-xl font-bold text-slate-800">Distribuidoras</h2>
+            <p className="text-xs text-slate-500">
+              Administrá cuentas, planes, cupos y accesos de soporte.
+            </p>
+          </div>
           <button
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold shadow-sm transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold shadow-sm transition cursor-pointer"
           >
             <Plus className="w-5 h-5" />
             Nueva Distribuidora
           </button>
         </div>
 
-        {/* Tabla de Distribuidoras */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <th className="py-3.5 px-4">Distribuidora</th>
                   <th className="py-3.5 px-4">Plan / Canal Web</th>
                   <th className="py-3.5 px-4">Preventistas</th>
-                  <th className="py-3.5 px-4">Pedidos</th>
+                  <th className="py-3.5 px-4 text-center">Pedidos</th>
                   <th className="py-3.5 px-4">Estado Abono</th>
                   <th className="py-3.5 px-4 text-right">Acciones</th>
                 </tr>
@@ -242,38 +244,55 @@ export default function SuperAdminDashboard() {
               <tbody className="divide-y divide-slate-100 text-sm">
                 {loading ? (
                   <tr>
-                    <td colSpan="6" className="py-8 text-center text-slate-400">
-                      Cargando distribuidoras...
+                    <td colSpan="6" className="py-12 text-center">
+                      <div className="inline-flex flex-col items-center gap-2.5 text-slate-500">
+                        <Loader2 className="w-6 h-6 animate-spin text-blue-800" />
+                        <span className="text-xs font-medium">
+                          Cargando distribuidoras...
+                        </span>
+                      </div>
                     </td>
                   </tr>
                 ) : distribuidoras.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="py-8 text-center text-slate-400">
-                      Aún no hay distribuidoras creadas. Hacé clic en "Nueva
-                      Distribuidora".
+                    <td
+                      colSpan="6"
+                      className="py-12 px-4 text-center text-slate-400"
+                    >
+                      Aún no hay distribuidoras creadas. Hacé clic en{" "}
+                      <span className="font-semibold text-slate-600">
+                        "Nueva Distribuidora"
+                      </span>{" "}
+                      para comenzar.
                     </td>
                   </tr>
                 ) : (
                   distribuidoras.map((dist) => (
-                    <tr key={dist.id} className="hover:bg-slate-50/70">
-                      <td className="py-4 px-4">
-                        <div className="font-semibold text-slate-900">
+                    <tr
+                      key={dist.id}
+                      className="hover:bg-slate-50/80 transition-colors align-middle"
+                    >
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold text-slate-900 leading-snug">
                           {dist.nombre_fantasia}
                         </div>
-                        <div className="text-xs text-slate-500">
-                          CUIT: {dist.cuit} • slug:{" "}
-                          <span className="font-mono">/t/{dist.slug}</span>
+                        <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span>CUIT: {dist.cuit}</span>
+                          <span className="text-slate-300">•</span>
+                          <span className="font-mono text-[11px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">
+                            /t/{dist.slug}
+                          </span>
                         </div>
                       </td>
 
-                      <td className="py-4 px-4">
+                      <td className="py-3.5 px-4 whitespace-nowrap">
                         <button
                           onClick={() => toggleWebPortal(dist)}
                           title="Clic para alternar Plan Core / Plan Full"
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
                             dist.has_web_portal
-                              ? "bg-indigo-100 text-indigo-800"
-                              : "bg-slate-100 text-slate-700"
+                              ? "bg-indigo-100 text-indigo-800 hover:bg-indigo-200/80"
+                              : "bg-slate-100 text-slate-700 hover:bg-slate-200/80"
                           }`}
                         >
                           <Globe className="w-3.5 h-3.5" />
@@ -283,63 +302,80 @@ export default function SuperAdminDashboard() {
                         </button>
                       </td>
 
-                      <td className="py-4 px-4 text-slate-700">
-                        {dist.preventistas_activos} / {dist.max_preventistas}{" "}
-                        cupos
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="font-semibold text-slate-800 tabular-nums">
+                          {dist.preventistas_activos}
+                        </span>
+                        <span className="text-slate-400 tabular-nums">
+                          {" "}
+                          / {dist.max_preventistas}
+                        </span>
+                        <span className="text-xs text-slate-500 ml-1">
+                          cupos
+                        </span>
                       </td>
 
-                      <td className="py-4 px-4 font-medium text-slate-800">
-                        {dist.total_pedidos}
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        <span className="inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-md bg-slate-100 font-semibold text-slate-800 tabular-nums">
+                          {dist.total_pedidos}
+                        </span>
                       </td>
 
-                      <td className="py-4 px-4">
+                      <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
                             dist.is_active
                               ? "bg-emerald-100 text-emerald-800"
                               : "bg-red-100 text-red-700"
                           }`}
                         >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              dist.is_active ? "bg-emerald-600" : "bg-red-600"
+                            }`}
+                          />
                           {dist.is_active ? "ACTIVA" : "SUSPENDIDA"}
                         </span>
                       </td>
 
-                      <td className="py-4 px-4 text-right space-x-2">
-                        <button
-                          onClick={() => handleEntrarASoporte(dist.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-medium text-xs cursor-pointer"
-                        >
-                          <Wrench className="w-3.5 h-3.5" />
-                          Gestionar
-                        </button>
-
-                        {Boolean(dist.has_web_portal) && (
-                          <a
-                            href={`/t/${dist.slug}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs"
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => handleEntrarASoporte(dist.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-medium text-xs transition cursor-pointer"
                           >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                            Tienda
-                          </a>
-                        )}
+                            <Wrench className="w-3.5 h-3.5" />
+                            Gestionar
+                          </button>
 
-                        <button
-                          onClick={() => toggleStatus(dist)}
-                          title={
-                            dist.is_active
-                              ? "Suspender cuenta"
-                              : "Reactivar cuenta"
-                          }
-                          className={`inline-flex items-center p-1.5 rounded-lg cursor-pointer ${
-                            dist.is_active
-                              ? "text-red-600 hover:bg-red-50"
-                              : "text-emerald-600 hover:bg-emerald-50"
-                          }`}
-                        >
-                          <Power className="w-4 h-4" />
-                        </button>
+                          {Boolean(dist.has_web_portal) && (
+                            <a
+                              href={`/t/${dist.slug}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs transition"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              Tienda
+                            </a>
+                          )}
+
+                          <button
+                            onClick={() => toggleStatus(dist)}
+                            title={
+                              dist.is_active
+                                ? "Suspender cuenta"
+                                : "Reactivar cuenta"
+                            }
+                            className={`inline-flex items-center p-1.5 rounded-lg transition cursor-pointer ${
+                              dist.is_active
+                                ? "text-red-600 hover:bg-red-50"
+                                : "text-emerald-600 hover:bg-emerald-50"
+                            }`}
+                          >
+                            <Power className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -356,7 +392,7 @@ export default function SuperAdminDashboard() {
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl my-8">
             <div className="flex items-center justify-between pb-4 border-b border-slate-200">
               <h3 className="text-lg font-bold text-slate-900">
-                Alta Rápida de Distribuidora (Onboarding)
+                Alta rápida de distribuidora
               </h3>
               <button
                 onClick={() => setShowModal(false)}
@@ -474,7 +510,7 @@ export default function SuperAdminDashboard() {
               {/* Modo Camaleón */}
               <div className="pt-2 border-t border-slate-100">
                 <p className="text-xs font-bold uppercase text-slate-500 mb-2">
-                  Identidad Visual (Modo Camaleón)
+                  Identidad visual
                 </p>
                 <div className="grid grid-cols-3 gap-4">
                   <div>

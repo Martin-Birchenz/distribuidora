@@ -6,6 +6,7 @@ import {
   Printer,
   ClipboardList,
   FileCheck2,
+  Loader2,
 } from "lucide-react";
 import api from "../../config/api";
 
@@ -241,7 +242,7 @@ export default function PedidosDepositoPage() {
                   {f.tipo_comprobante.replace("_", " ")}{" "}
                   {f.comprobante_formateado}
                 </strong>{" "}
-                • {f.receptor} ({f.numero_pedido})
+                - {f.receptor} ({f.numero_pedido})
               </span>
               <span className="font-mono text-emerald-700 font-bold">
                 CAE: {f.cae} (Vto: {f.cae_vencimiento})
@@ -250,7 +251,7 @@ export default function PedidosDepositoPage() {
           ))}
           {resultadoLoteArca.errores.map((e, idx) => (
             <p key={idx} className="text-rose-700 font-semibold">
-              • Pedido #{e.pedido_id}: {e.motivo}
+              - Pedido #{e.pedido_id}: {e.motivo}
             </p>
           ))}
         </div>
@@ -369,8 +370,13 @@ export default function PedidosDepositoPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan="6" className="py-8 text-center text-slate-400">
-                    Cargando pedidos...
+                  <td colSpan="6" className="py-10 text-center">
+                    <div className="inline-flex flex-col items-center gap-2 text-slate-500">
+                      <Loader2 className="w-6 h-6 animate-spin text-slate-700" />
+                      <span className="text-xs font-medium">
+                        Cargando pedidos...
+                      </span>
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -446,7 +452,15 @@ export default function PedidosDepositoPage() {
                       )}
                       {!["ENTREGADO", "CANCELADO"].includes(p.estado) && (
                         <button
-                          onClick={() => cambiarEstado(p.id, "CANCELADO")}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `¿Seguro que querés cancelar el pedido ${p.numero_pedido}?`,
+                              )
+                            ) {
+                              cambiarEstado(p.id, "CANCELADO");
+                            }
+                          }}
                           className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
                           title="Cancelar pedido"
                         >
