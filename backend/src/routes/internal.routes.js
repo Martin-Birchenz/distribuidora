@@ -170,11 +170,6 @@ router.post("/pedidos/parse-whatsapp", async (req, res, next) => {
     next(error);
   }
 });
-router.post(
-  "/pedidos/whatsapp-asistente/simular",
-  upload.single("audio"),
-  whatsappController.simularMensajeInterno,
-);
 router.patch(
   "/pedidos/:id/estado",
   requireRole("SUPERADMIN", "ADMIN", "DEPOSITO"),
