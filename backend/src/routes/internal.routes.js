@@ -3,7 +3,6 @@ const multer = require("multer");
 const catalogoController = require("../controllers/catalogo.controller");
 const clienteController = require("../controllers/cliente.controller");
 const pedidoController = require("../controllers/pedido.controller");
-const whatsappController = require("../controllers/whatsapp.controller");
 const { authenticate, requireRole } = require("../middlewares/auth.middleware");
 const { requireInternalTenant } = require("../middlewares/tenant.middleware");
 const { validate } = require("../middlewares/validate.middleware");
