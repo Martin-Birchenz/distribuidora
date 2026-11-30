@@ -37,8 +37,8 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          {/* Landing Page Comercial MB Software */}
-          <Route path="/" element={<LandingPage />} />
+          {/* Página Comercial Apartada */}
+          <Route path="/promo" element={<LandingPage />} />
 
           {/* Portal Público B2B Multi-Tenant (Modo Camaleón) */}
           <Route path="/t/:slug" element={<PublicB2BLayout />}>
@@ -78,7 +78,7 @@ export default function App() {
             />
           </Route>
 
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
