@@ -147,11 +147,16 @@ export default function SuperAdminDashboard() {
 
   return (
     <div className="min-h-screen bg-slate-100">
-      <header className="bg-slate-900 text-white px-4 sm:px-6 py-4 flex items-center justify-between shadow-md">
+      <header className="bg-slate-950 text-white px-4 sm:px-6 py-4 flex items-center justify-between border-b border-slate-800 shadow-md">
         <div className="flex items-center gap-3 min-w-0">
-          <ShieldCheck className="w-7 h-7 text-amber-400 shrink-0" />
+          <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 shadow-xs">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
           <div className="truncate">
-            <h1 className="font-bold text-lg leading-tight truncate">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
+              MB Software • Control Central
+            </p>
+            <h1 className="font-extrabold text-base sm:text-lg leading-tight truncate">
               Consola SuperAdmin
             </h1>
             <p className="text-xs text-slate-400 truncate">
@@ -165,7 +170,7 @@ export default function SuperAdminDashboard() {
             logout();
             navigate("/login");
           }}
-          className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm transition cursor-pointer shrink-0"
+          className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-rose-950 text-slate-200 hover:text-rose-300 border border-slate-800 text-xs font-semibold transition cursor-pointer shrink-0"
         >
           <LogOut className="w-4 h-4" />
           <span>Salir</span>
@@ -175,12 +180,14 @@ export default function SuperAdminDashboard() {
       <main className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-blue-50 text-blue-700 shrink-0">
+            <div className="p-3 rounded-xl bg-slate-900 text-amber-400 shrink-0">
               <Building2 className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm text-slate-500">Distribuidoras activas</p>
-              <p className="text-2xl font-bold text-slate-900 tabular-nums">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Distribuidoras activas
+              </p>
+              <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">
                 {distribuidoras.filter((d) => d.is_active).length} /{" "}
                 {distribuidoras.length}
               </p>
@@ -188,24 +195,28 @@ export default function SuperAdminDashboard() {
           </div>
 
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-emerald-50 text-emerald-700 shrink-0">
+            <div className="p-3 rounded-xl bg-slate-900 text-amber-400 shrink-0">
               <Users className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm text-slate-500">Preventistas en calle</p>
-              <p className="text-2xl font-bold text-slate-900 tabular-nums">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Preventistas en calle
+              </p>
+              <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">
                 {totalPreventistas}
               </p>
             </div>
           </div>
 
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-amber-50 text-amber-700 shrink-0">
+            <div className="p-3 rounded-xl bg-slate-900 text-amber-400 shrink-0">
               <ShoppingBag className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm text-slate-500">Pedidos procesados</p>
-              <p className="text-2xl font-bold text-slate-900 tabular-nums">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Pedidos procesados
+              </p>
+              <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">
                 {totalPedidos}
               </p>
             </div>
@@ -214,14 +225,16 @@ export default function SuperAdminDashboard() {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-slate-800">Distribuidoras</h2>
+            <h2 className="text-xl font-extrabold text-slate-900">
+              Distribuidoras
+            </h2>
             <p className="text-xs text-slate-500">
               Administrá cuentas, planes, cupos y accesos de soporte.
             </p>
           </div>
           <button
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold shadow-sm transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow-sm transition cursor-pointer"
           >
             <Plus className="w-5 h-5" />
             Nueva Distribuidora
@@ -232,7 +245,7 @@ export default function SuperAdminDashboard() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr className="bg-slate-900 border-b border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-300">
                   <th className="py-3.5 px-4">Distribuidora</th>
                   <th className="py-3.5 px-4">Plan / Canal Web</th>
                   <th className="py-3.5 px-4">Preventistas</th>
@@ -246,7 +259,7 @@ export default function SuperAdminDashboard() {
                   <tr>
                     <td colSpan="6" className="py-12 text-center">
                       <div className="inline-flex flex-col items-center gap-2.5 text-slate-500">
-                        <Loader2 className="w-6 h-6 animate-spin text-blue-800" />
+                        <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
                         <span className="text-xs font-medium">
                           Cargando distribuidoras...
                         </span>
@@ -260,7 +273,7 @@ export default function SuperAdminDashboard() {
                       className="py-12 px-4 text-center text-slate-400"
                     >
                       Aún no hay distribuidoras creadas. Hacé clic en{" "}
-                      <span className="font-semibold text-slate-600">
+                      <span className="font-semibold text-slate-700">
                         "Nueva Distribuidora"
                       </span>{" "}
                       para comenzar.
@@ -270,10 +283,10 @@ export default function SuperAdminDashboard() {
                   distribuidoras.map((dist) => (
                     <tr
                       key={dist.id}
-                      className="hover:bg-slate-50/80 transition-colors align-middle"
+                      className="hover:bg-slate-50/90 transition-colors align-middle"
                     >
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900 leading-snug">
+                        <div className="font-bold text-slate-900 leading-snug">
                           {dist.nombre_fantasia}
                         </div>
                         <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -289,9 +302,9 @@ export default function SuperAdminDashboard() {
                         <button
                           onClick={() => toggleWebPortal(dist)}
                           title="Clic para alternar Plan Core / Plan Full"
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
                             dist.has_web_portal
-                              ? "bg-indigo-100 text-indigo-800 hover:bg-indigo-200/80"
+                              ? "bg-amber-100 text-amber-900 hover:bg-amber-200/80"
                               : "bg-slate-100 text-slate-700 hover:bg-slate-200/80"
                           }`}
                         >
@@ -303,7 +316,7 @@ export default function SuperAdminDashboard() {
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="font-semibold text-slate-800 tabular-nums">
+                        <span className="font-bold text-slate-800 tabular-nums">
                           {dist.preventistas_activos}
                         </span>
                         <span className="text-slate-400 tabular-nums">
@@ -316,22 +329,22 @@ export default function SuperAdminDashboard() {
                       </td>
 
                       <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        <span className="inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-md bg-slate-100 font-semibold text-slate-800 tabular-nums">
+                        <span className="inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-md bg-slate-100 font-bold text-slate-800 tabular-nums">
                           {dist.total_pedidos}
                         </span>
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
                             dist.is_active
                               ? "bg-emerald-100 text-emerald-800"
-                              : "bg-red-100 text-red-700"
+                              : "bg-rose-100 text-rose-700"
                           }`}
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
-                              dist.is_active ? "bg-emerald-600" : "bg-red-600"
+                              dist.is_active ? "bg-emerald-600" : "bg-rose-600"
                             }`}
                           />
                           {dist.is_active ? "ACTIVA" : "SUSPENDIDA"}
@@ -342,7 +355,7 @@ export default function SuperAdminDashboard() {
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => handleEntrarASoporte(dist.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-medium text-xs transition cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-xs transition cursor-pointer"
                           >
                             <Wrench className="w-3.5 h-3.5" />
                             Gestionar
@@ -353,7 +366,7 @@ export default function SuperAdminDashboard() {
                               href={`/t/${dist.slug}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs transition"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               Tienda
@@ -369,7 +382,7 @@ export default function SuperAdminDashboard() {
                             }
                             className={`inline-flex items-center p-1.5 rounded-lg transition cursor-pointer ${
                               dist.is_active
-                                ? "text-red-600 hover:bg-red-50"
+                                ? "text-rose-600 hover:bg-rose-50"
                                 : "text-emerald-600 hover:bg-emerald-50"
                             }`}
                           >
@@ -388,227 +401,238 @@ export default function SuperAdminDashboard() {
 
       {/* Modal Alta Rápida de Distribuidora */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl my-8">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
-              <h3 className="text-lg font-bold text-slate-900">
-                Alta rápida de distribuidora
-              </h3>
+        <div className="fixed inset-0 bg-slate-950/75 z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-800 overflow-hidden my-8">
+            <div className="bg-slate-900 px-6 py-4 flex items-center justify-between border-b border-slate-800">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
+                  Onboarding Multi-Tenant
+                </p>
+                <h3 className="text-base font-extrabold text-white">
+                  Alta rápida de distribuidora
+                </h3>
+              </div>
               <button
                 onClick={() => setShowModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {feedback && (
-              <div className="mt-4 p-3 rounded-xl bg-red-50 text-red-700 text-sm border border-red-200">
-                {feedback}
-              </div>
-            )}
+            <div className="p-6">
+              {feedback && (
+                <div className="mb-4 p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold border border-rose-200">
+                  {feedback}
+                </div>
+              )}
 
-            <form onSubmit={handleCreate} className="mt-4 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nombre Fantasía *
-                  </label>
-                  <input
-                    required
-                    value={form.nombre_fantasia}
-                    onChange={(e) => handleNameChange(e.target.value)}
-                    placeholder="Ej: Distribuidora El Litoral"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
+              <form onSubmit={handleCreate} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Nombre Fantasía *
+                    </label>
+                    <input
+                      required
+                      value={form.nombre_fantasia}
+                      onChange={(e) => handleNameChange(e.target.value)}
+                      placeholder="Ej: Distribuidora El Litoral"
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Slug URL (/t/slug) *
+                    </label>
+                    <input
+                      required
+                      value={form.slug}
+                      onChange={(e) =>
+                        setForm({ ...form, slug: e.target.value })
+                      }
+                      placeholder="distribuidora-el-litoral"
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:border-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Razón Social *
+                    </label>
+                    <input
+                      required
+                      value={form.razon_social}
+                      onChange={(e) =>
+                        setForm({ ...form, razon_social: e.target.value })
+                      }
+                      placeholder="El Litoral SRL"
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      CUIT *
+                    </label>
+                    <input
+                      required
+                      value={form.cuit}
+                      onChange={(e) =>
+                        setForm({ ...form, cuit: e.target.value })
+                      }
+                      placeholder="30-71234567-9"
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Plan Contratado
+                    </label>
+                    <select
+                      value={form.plan_type}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          plan_type: e.target.value,
+                          has_web_portal: e.target.value === "FULL",
+                        })
+                      }
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
+                    >
+                      <option value="CORE">
+                        Plan Core (Solo Operación Interna)
+                      </option>
+                      <option value="FULL">
+                        Plan Full (Operación + Portal Web Público)
+                      </option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Cupo Preventistas Incluidos
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={form.max_preventistas}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          max_preventistas: Number(e.target.value),
+                        })
+                      }
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Slug URL (/t/slug) *
-                  </label>
-                  <input
-                    required
-                    value={form.slug}
-                    onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                    placeholder="distribuidora-el-litoral"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono"
-                  />
+                {/* Modo Camaleón */}
+                <div className="pt-3 border-t border-slate-100">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Identidad visual del portal cliente
+                  </p>
+                  <div className="grid grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        Color Primario
+                      </label>
+                      <input
+                        type="color"
+                        value={form.primary_color}
+                        onChange={(e) =>
+                          setForm({ ...form, primary_color: e.target.value })
+                        }
+                        className="w-full h-10 rounded-xl border border-slate-200 cursor-pointer"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        Color Secundario
+                      </label>
+                      <input
+                        type="color"
+                        value={form.secondary_color}
+                        onChange={(e) =>
+                          setForm({ ...form, secondary_color: e.target.value })
+                        }
+                        className="w-full h-10 rounded-xl border border-slate-200 cursor-pointer"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        Color Acento
+                      </label>
+                      <input
+                        type="color"
+                        value={form.accent_color}
+                        onChange={(e) =>
+                          setForm({ ...form, accent_color: e.target.value })
+                        }
+                        className="w-full h-10 rounded-xl border border-slate-200 cursor-pointer"
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Razón Social *
-                  </label>
-                  <input
-                    required
-                    value={form.razon_social}
-                    onChange={(e) =>
-                      setForm({ ...form, razon_social: e.target.value })
-                    }
-                    placeholder="El Litoral SRL"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
+                {/* Usuario Administrador Inicial */}
+                <div className="pt-3 border-t border-slate-100">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Usuario Administrador del Cliente
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input
+                      required
+                      placeholder="Nombre del Dueño"
+                      value={form.admin_name}
+                      onChange={(e) =>
+                        setForm({ ...form, admin_name: e.target.value })
+                      }
+                      className="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
+                    />
+                    <input
+                      required
+                      type="email"
+                      placeholder="Email de acceso"
+                      value={form.admin_email}
+                      onChange={(e) =>
+                        setForm({ ...form, admin_email: e.target.value })
+                      }
+                      className="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
+                    />
+                    <input
+                      required
+                      placeholder="Clave inicial (mín 6)"
+                      value={form.admin_password}
+                      onChange={(e) =>
+                        setForm({ ...form, admin_password: e.target.value })
+                      }
+                      className="px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    CUIT *
-                  </label>
-                  <input
-                    required
-                    value={form.cuit}
-                    onChange={(e) => setForm({ ...form, cuit: e.target.value })}
-                    placeholder="30-71234567-9"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Plan Contratado
-                  </label>
-                  <select
-                    value={form.plan_type}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        plan_type: e.target.value,
-                        has_web_portal: e.target.value === "FULL",
-                      })
-                    }
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setShowModal(false)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 cursor-pointer transition"
                   >
-                    <option value="CORE">
-                      Plan Core (Solo Operación Interna)
-                    </option>
-                    <option value="FULL">
-                      Plan Full (Operación + Portal Web Público)
-                    </option>
-                  </select>
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-extrabold cursor-pointer transition disabled:opacity-50 shadow-xs"
+                  >
+                    {submitting ? "Creando..." : "Crear Distribuidora"}
+                  </button>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Cupo Preventistas Incluidos
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={form.max_preventistas}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        max_preventistas: Number(e.target.value),
-                      })
-                    }
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-              </div>
-
-              {/* Modo Camaleón */}
-              <div className="pt-2 border-t border-slate-100">
-                <p className="text-xs font-bold uppercase text-slate-500 mb-2">
-                  Identidad visual
-                </p>
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs text-slate-600 mb-1">
-                      Color Primario
-                    </label>
-                    <input
-                      type="color"
-                      value={form.primary_color}
-                      onChange={(e) =>
-                        setForm({ ...form, primary_color: e.target.value })
-                      }
-                      className="w-full h-10 rounded-lg cursor-pointer"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-600 mb-1">
-                      Color Secundario
-                    </label>
-                    <input
-                      type="color"
-                      value={form.secondary_color}
-                      onChange={(e) =>
-                        setForm({ ...form, secondary_color: e.target.value })
-                      }
-                      className="w-full h-10 rounded-lg cursor-pointer"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-600 mb-1">
-                      Color Acento
-                    </label>
-                    <input
-                      type="color"
-                      value={form.accent_color}
-                      onChange={(e) =>
-                        setForm({ ...form, accent_color: e.target.value })
-                      }
-                      className="w-full h-10 rounded-lg cursor-pointer"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Usuario Administrador Inicial */}
-              <div className="pt-2 border-t border-slate-100">
-                <p className="text-xs font-bold uppercase text-slate-500 mb-2">
-                  Usuario Administrador del Cliente
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input
-                    required
-                    placeholder="Nombre del Dueño"
-                    value={form.admin_name}
-                    onChange={(e) =>
-                      setForm({ ...form, admin_name: e.target.value })
-                    }
-                    className="px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                  <input
-                    required
-                    type="email"
-                    placeholder="Email de acceso"
-                    value={form.admin_email}
-                    onChange={(e) =>
-                      setForm({ ...form, admin_email: e.target.value })
-                    }
-                    className="px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                  <input
-                    required
-                    placeholder="Clave inicial (mín 6)"
-                    value={form.admin_password}
-                    onChange={(e) =>
-                      setForm({ ...form, admin_password: e.target.value })
-                    }
-                    className="px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
-                >
-                  {submitting ? "Creando..." : "Crear Distribuidora"}
-                </button>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
         </div>
       )}
