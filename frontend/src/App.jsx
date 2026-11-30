@@ -5,7 +5,8 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import InternalLayout from "./layouts/InternalLayout";
 import PublicB2BLayout from "./layouts/PublicB2BLayout";
 
-// Páginas Públicas B2B
+// Páginas Públicas
+import LandingPage from "./pages/public/LandingPage";
 import PortalTiendaPage from "./pages/portal/PortalTiendaPage";
 
 // Páginas Internas & SuperAdmin
@@ -36,6 +37,9 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          {/* Landing Page Comercial MB Software */}
+          <Route path="/" element={<LandingPage />} />
+
           {/* Portal Público B2B Multi-Tenant (Modo Camaleón) */}
           <Route path="/t/:slug" element={<PublicB2BLayout />}>
             <Route index element={<PortalTiendaPage />} />
@@ -74,7 +78,7 @@ export default function App() {
             />
           </Route>
 
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
