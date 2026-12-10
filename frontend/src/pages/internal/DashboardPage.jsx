@@ -5,12 +5,17 @@ import api from "../../config/api.js";
 export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     api
       .get("/internal/dashboard/resumen")
       .then((res) => setData(res.data.data))
-      .catch(() => {})
+      .catch((err) =>
+        setError(
+          err.response?.data?.message || "No se pudo cargar el tablero.",
+        ),
+      )
       .finally(() => setLoading(false));
   }, []);
 
@@ -20,9 +25,12 @@ export default function DashboardPage() {
     );
   if (!data)
     return (
-      <p className="text-xs text-slate-500">
-        Vista operativa disponible desde el menú lateral.
-      </p>
+      <div
+        role="alert"
+        className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold"
+      >
+        {error || "No hay datos para mostrar."}
+      </div>
     );
 
   const { kpis, top_deudores, stock_critico, ultimos_logs } = data;
@@ -43,7 +51,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <p className="text-[11px] font-bold uppercase text-slate-400">
-            Facturado Hoy
+            Vendido Hoy
           </p>
           <p className="text-xl font-extrabold text-slate-900 mt-1">
             {fmt(kpis.ventas_hoy)}
@@ -61,7 +69,7 @@ export default function DashboardPage() {
             {fmt(kpis.ventas_mes)}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">
-            Pedidos confirmados/entregados
+            Sin cancelados ni retenidos por crédito
           </p>
         </div>
 
@@ -143,7 +151,7 @@ export default function DashboardPage() {
         <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
           <div className="flex justify-between items-center">
             <h2 className="text-xs font-extrabold uppercase text-slate-800">
-              Alerta de Stock Crítico (≤ 10 bultos)
+              Stock en o bajo el mínimo
             </h2>
             <Link
               to="/app/catalogo"
@@ -166,12 +174,12 @@ export default function DashboardPage() {
                   <div>
                     <p className="font-bold text-slate-900">{p.nombre}</p>
                     <p className="text-slate-500">
-                      {p.sku} • {p.unidad_venta}
+                      {p.sku} • {p.unidad_venta} • mín. {p.stock_minimo}
                     </p>
                   </div>
                   <span
                     className={`px-2.5 py-1 rounded-full font-extrabold text-[11px] ${
-                      p.stock_actual === 0
+                      p.stock_actual <= 0
                         ? "bg-rose-100 text-rose-700"
                         : "bg-amber-100 text-amber-800"
                     }`}

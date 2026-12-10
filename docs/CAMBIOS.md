@@ -1,0 +1,67 @@
+# Registro de cambios
+
+## Etapa 1: seguridad y flujos críticos (rama `mejora/etapa-1-seguridad-y-flujos`)
+
+### Seguridad
+| Cambio | Archivo(s) |
+|---|---|
+| `authenticate` rechaza tokens de comercios B2B y roles desconocidos. Los tokens del personal llevan `type: "STAFF"`, y los emitidos antes siguen siendo válidos. | `middlewares/auth.middleware.js`, `services/auth.service.js` |
+| Rate limiting en memoria: login (10 cada 15 min), PIN del portal (5 cada 15 min), pedidos web (20 por hora por IP) e IA (60 por hora por distribuidora). | `middlewares/rateLimit.middleware.js` |
+| El login ya no revela si un email existe o está deshabilitado y tarda lo mismo en ambos casos. El login por PIN acepta el CUIT con o sin guiones. | `services/auth.service.js` |
+| Cabeceras de seguridad, sin `x-powered-by`, límite de 1 MB por request y 404 JSON para rutas inexistentes. | `app.js` |
+| CORS: `FRONTEND_URL` acepta varias URL. Con `VERCEL_PREVIEW_PREFIX` se restringen los previews de Vercel. | `app.js` |
+| SSL de MySQL con verificación de certificado si se configura `DB_SSL_CA`. | `config/db.js` |
+| El servidor no arranca sin las variables obligatorias. | `server.js` |
+| El add-on de IA se exige en el backend (402 si no está contratado). | `middlewares/tenant.middleware.js` |
+| La subida de Excel solo acepta .xlsx/.xls/.csv. | `routes/internal.routes.js` |
+| Se quitaron `cloudinary` y `multer-storage-cloudinary` (vulnerables y sin uso). `node_modules` dejó de estar versionado. | `package.json` |
+
+### Reglas de negocio
+| Cambio | Archivo(s) |
+|---|---|
+| Preventista y portal B2B aplican **siempre la lista del comercio**. Solo ADMIN/SUPERADMIN pueden elegir otra. | `controllers/pedido.controller.js`, `services/pedido.service.js` |
+| Un invitado del portal compra a precio minorista, debe dejar nombre y teléfono y no puede usar cuenta corriente. | `controllers/pedido.controller.js` |
+| El catálogo público muestra **un solo precio** según quién mira, sin costos ni otras listas. | `services/catalogo.service.js` |
+| Máquina de estados de pedidos. ENTREGADO y CANCELADO son estados finales. Cancelar un despachado requiere ADMIN, y el repartidor solo marca entregas. | `services/pedido.service.js` |
+| Renglones repetidos del mismo producto se unifican en el pedido. | `services/pedido.service.js` |
+| Devoluciones y cobros en calle escriben la cuenta corriente con las mismas columnas que el resto del sistema. | `services/devolucion.service.js`, `services/reparto.service.js` |
+| Un cobro en calle no puede imputarse a un pedido de contado. | `services/reparto.service.js` |
+| La rendición del camión espera el contado entregado **más** los cobros de cuenta corriente hechos en la calle. | `services/reparto.service.js` |
+| La hoja de ruta usa los estados reales (`CONFIRMADO`, `EN_PREPARACION`, `DESPACHADO`). | `services/reparto.service.js` |
+| La importación de Excel actualiza solo las columnas presentes, valida que un producto nuevo tenga nombre y precio, y devuelve los errores por fila. Además importa marca y costo. | `services/catalogo.service.js`, `schemas/catalogo.schema.js` |
+| La actualización de precios con IA se valida y se aplica en una sola transacción. | `routes/internal.routes.js`, `services/catalogo.service.js` |
+| Se registra auditoría de pedidos, estados, cobranzas, cobros en calle, devoluciones, stock, importaciones, precios, clientes, camiones y rendiciones. | `services/audit.service.js` |
+| En el tablero, "stock crítico" usa el `stock_minimo` de cada producto, y las ventas excluyen los pedidos retenidos por crédito. | `services/dashboard.service.js` |
+| **Facturación ARCA simulada desactivada:** responde 501 y no escribe comprobantes. | `services/arcaFacturacion.service.js` |
+
+### Frontend
+| Cambio | Archivo(s) |
+|---|---|
+| La preventa envía `cliente_comercio_id` / `lista_aplicada`: **la toma de pedidos vuelve a funcionar**. | `PreventaPage.jsx` |
+| El portal llama a `/login-comercio`, recarga los precios al iniciar o cerrar sesión, vence la sesión a las 23 h, aplica el pedido mínimo y muestra alias/CBU al pagar por transferencia. | `PortalTiendaPage.jsx` |
+| El portal aplica los colores, el logo y el nombre de la distribuidora (Modo Camaleón). | `PublicB2BLayout.jsx` |
+| Menú y rutas filtrados por rol. Cada rol entra a su primera sección. | `App.jsx`, `InternalLayout.jsx`, `utils/roles.js` |
+| "Volver a SuperAdmin" sale del modo soporte. | `InternalLayout.jsx` |
+| Notificaciones (toasts) en lugar de `alert()`, y un modal para asignar camión en lugar de `prompt()`. | `components/ToastProvider.jsx`, páginas internas |
+| Acción "Preparar" (EN_PREPARACION). Aprobar crédito y cancelar despachados se muestran solo a ADMIN. | `PedidosDepositoPage.jsx` |
+| En la hoja de ruta, "Registrar cobro" aparece solo para pedidos en cuenta corriente o comercios con deuda. | `HojaRutaPage.jsx` |
+| Las funciones de IA se ocultan si la distribuidora no tiene el add-on. | `PreventaPage.jsx`, `CatalogoPage.jsx` |
+| La landing ya no promete facturación ARCA ni un chatbot de WhatsApp que no existen. | `LandingPage.jsx` |
+| Se quitó código muerto (`TenantContext`, `App.css`, la copia del cliente axios en el backend). ESLint queda sin errores. | — |
+
+### Verificación
+- `backend`: 38 tests (`npm test`) sobre permisos, pedidos, estados, cuenta corriente, Excel, rendición y facturación.
+- `frontend`: `npm run lint` sin errores y `npm run build` correcto.
+- CI en GitHub Actions (`.github/workflows/ci.yml`).
+
+### Sin verificar (requiere la base real)
+Los tests usan una base simulada: verifican el SQL que se emite, no que la base lo acepte. Antes de desplegar:
+1. Correr `backend/db/verificar_esquema.sql` en producción: el primer resultado debe devolver **0 filas**.
+2. Confirmar que los ENUM incluyen los valores listados en ese script, sobre todo `NOTA_CREDITO_DEVOLUCION` y `CREDITO_PAGO` en `cuenta_corriente_movimientos.tipo`, y `REPARTIDOR` en `users.role` si se va a usar.
+3. Revisar los comprobantes que haya generado la facturación simulada (consulta 3 del script).
+4. Probar en un entorno de prueba: crear un pedido desde preventa, iniciar sesión como comercio en el portal y hacer un pedido, hacer una devolución y un cobro en calle.
+
+### Pendiente conocido
+- `xlsx` (SheetJS en npm) tiene vulnerabilidades sin parche en npm. Mitigado: solo ADMIN sube archivos, con un máximo de 10 MB y 5000 filas. Se reemplaza en la etapa 2.
+- El rate limiting vive en memoria: con más de una instancia del backend hace falta Redis.
+- La numeración de pedidos sigue siendo aleatoria. Para hacerla correlativa por distribuidora hace falta una migración (etapa 2).

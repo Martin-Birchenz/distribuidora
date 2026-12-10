@@ -15,6 +15,7 @@ import {
   Loader2,
 } from "lucide-react";
 import api from "../../config/api";
+import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
 
 const INITIAL_FORM = {
@@ -38,6 +39,7 @@ const INITIAL_FORM = {
 export default function SuperAdminDashboard() {
   const { user, logout, impersonateDistribuidora } = useAuth();
   const navigate = useNavigate();
+  const toast = useToast();
 
   const [distribuidoras, setDistribuidoras] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -46,21 +48,17 @@ export default function SuperAdminDashboard() {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState("");
 
-  const fetchDistribuidoras = async () => {
-    try {
-      setLoading(true);
-      const { data } = await api.get("/superadmin/distribuidoras");
-      setDistribuidoras(data.data || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fetchDistribuidoras = () =>
+    api
+      .get("/superadmin/distribuidoras")
+      .then(({ data }) => setDistribuidoras(data.data || []))
+      .catch((err) => toast.fromError(err, "No se pudieron cargar las distribuidoras"))
+      .finally(() => setLoading(false));
 
   useEffect(() => {
     impersonateDistribuidora(null);
     fetchDistribuidoras();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleNameChange = (value) => {
@@ -114,7 +112,7 @@ export default function SuperAdminDashboard() {
       });
       fetchDistribuidoras();
     } catch (err) {
-      alert(err.response?.data?.message || "No se pudo cambiar el estado");
+      toast.fromError(err, "No se pudo cambiar el estado");
     }
   };
 
@@ -127,7 +125,7 @@ export default function SuperAdminDashboard() {
       });
       fetchDistribuidoras();
     } catch (err) {
-      alert(err.response?.data?.message || "Error al cambiar plan");
+      toast.fromError(err, "Error al cambiar plan");
     }
   };
 

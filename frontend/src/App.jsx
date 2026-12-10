@@ -1,5 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ToastProvider } from "./components/ToastProvider";
+import { puedeVer, rutaInicial } from "./utils/roles";
 
 // Layouts
 import InternalLayout from "./layouts/InternalLayout";
@@ -32,55 +34,105 @@ function RequireStaff({ children }) {
   return children;
 }
 
+/** Evita que un rol entre por URL a una sección que no le corresponde. */
+function Seccion({ id, children }) {
+  const { user } = useAuth();
+  if (!puedeVer(user?.role, id)) {
+    return <Navigate to={rutaInicial(user?.role)} replace />;
+  }
+  return children;
+}
+
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          {/* Página Comercial Apartada */}
-          <Route path="/promo" element={<LandingPage />} />
+      <ToastProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Página Comercial Apartada */}
+            <Route path="/promo" element={<LandingPage />} />
 
-          {/* Portal Público B2B Multi-Tenant (Modo Camaleón) */}
-          <Route path="/t/:slug" element={<PublicB2BLayout />}>
-            <Route index element={<PortalTiendaPage />} />
-          </Route>
+            {/* Portal Público B2B Multi-Tenant (Modo Camaleón) */}
+            <Route path="/t/:slug" element={<PublicB2BLayout />}>
+              <Route index element={<PortalTiendaPage />} />
+            </Route>
 
-          {/* Login Unificado */}
-          <Route path="/login" element={<Login />} />
+            {/* Login Unificado */}
+            <Route path="/login" element={<Login />} />
 
-          {/* Consola Comercial SuperAdmin */}
-          <Route
-            path="/superadmin"
-            element={
-              <RequireSuperAdmin>
-                <SuperAdminDashboard />
-              </RequireSuperAdmin>
-            }
-          />
-
-          {/* Panel Operativo de la Distribuidora */}
-          <Route
-            path="/app"
-            element={
-              <RequireStaff>
-                <InternalLayout />
-              </RequireStaff>
-            }
-          >
-            <Route index element={<DashboardPage />} />
-            <Route path="preventa" element={<PreventaPage />} />
-            <Route path="pedidos" element={<PedidosDepositoPage />} />
-            <Route path="hoja-ruta" element={<HojaRutaPage />} />
-            <Route path="catalogo" element={<CatalogoPage />} />
+            {/* Consola Comercial SuperAdmin */}
             <Route
-              path="cuentas-corrientes"
-              element={<CuentasCorrientesPage />}
+              path="/superadmin"
+              element={
+                <RequireSuperAdmin>
+                  <SuperAdminDashboard />
+                </RequireSuperAdmin>
+              }
             />
-          </Route>
 
-          <Route path="*" element={<Navigate to="/login" replace />} />
-        </Routes>
-      </BrowserRouter>
+            {/* Panel Operativo de la Distribuidora */}
+            <Route
+              path="/app"
+              element={
+                <RequireStaff>
+                  <InternalLayout />
+                </RequireStaff>
+              }
+            >
+              <Route
+                index
+                element={
+                  <Seccion id="tablero">
+                    <DashboardPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="preventa"
+                element={
+                  <Seccion id="preventa">
+                    <PreventaPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="pedidos"
+                element={
+                  <Seccion id="pedidos">
+                    <PedidosDepositoPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="hoja-ruta"
+                element={
+                  <Seccion id="hoja-ruta">
+                    <HojaRutaPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="catalogo"
+                element={
+                  <Seccion id="catalogo">
+                    <CatalogoPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="cuentas-corrientes"
+                element={
+                  <Seccion id="cuentas-corrientes">
+                    <CuentasCorrientesPage />
+                  </Seccion>
+                }
+              />
+            </Route>
+
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
     </AuthProvider>
   );
 }

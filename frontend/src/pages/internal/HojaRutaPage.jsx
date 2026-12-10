@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import api from "../../config/api.js";
+import { useToast } from "../../components/ToastProvider";
+
+const fmt = (n) => `$${Number(n || 0).toLocaleString("es-AR")}`;
 
 export default function HojaRutaPage() {
+  const toast = useToast();
   const [zonas, setZonas] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -20,20 +24,16 @@ export default function HojaRutaPage() {
   const [obsRendicion, setObsRendicion] = useState("");
   const [guardandoRendicion, setGuardandoRendicion] = useState(false);
 
-  const cargarHojaRuta = async () => {
-    setLoading(true);
-    try {
-      const { data } = await api.get("/internal/reparto/hoja-ruta");
-      setZonas(data.data || []);
-    } catch {
-      alert("Error al cargar hoja de ruta");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const cargarHojaRuta = () =>
+    api
+      .get("/internal/reparto/hoja-ruta")
+      .then(({ data }) => setZonas(data.data || []))
+      .catch((err) => toast.fromError(err, "Error al cargar la hoja de ruta"))
+      .finally(() => setLoading(false));
 
   useEffect(() => {
     cargarHojaRuta();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const marcarEntregado = async (pedidoId) => {
@@ -41,15 +41,24 @@ export default function HojaRutaPage() {
       await api.patch(`/internal/pedidos/${pedidoId}/estado`, {
         estado: "ENTREGADO",
       });
+      toast.success("Entrega registrada");
       cargarHojaRuta();
     } catch (err) {
-      alert(err.response?.data?.message || "No se pudo actualizar el estado");
+      toast.fromError(err, "No se pudo actualizar el estado");
     }
   };
 
+  const esCuentaCorriente = (parada) =>
+    parada.condicion_pago === "CUENTA_CORRIENTE";
+
   const abrirModalCobro = (parada) => {
     setCobroModal(parada);
-    setMonto(String(parada.total || ""));
+    // Pedido en cuenta corriente: sugerir el total del pedido; si no, la deuda vigente
+    const sugerido = esCuentaCorriente(parada)
+      ? Math.min(Number(parada.total || 0), Math.max(Number(parada.saldo_cuenta_corriente || 0), 0)) ||
+        Number(parada.total || 0)
+      : Math.max(Number(parada.saldo_cuenta_corriente || 0), 0);
+    setMonto(sugerido ? String(sugerido) : "");
     setMetodoPago("EFECTIVO");
     setNotas("");
   };
@@ -61,20 +70,19 @@ export default function HojaRutaPage() {
     try {
       const { data } = await api.post("/internal/reparto/cobros", {
         cliente_comercio_id: cobroModal.cliente_comercio_id,
-        pedido_id: cobroModal.pedido_id,
+        // Solo se vincula el pedido si es de cuenta corriente; si no, es cobro de deuda previa
+        pedido_id: esCuentaCorriente(cobroModal) ? cobroModal.pedido_id : null,
         monto: Number(monto),
         metodo_pago: metodoPago,
         notas: notas || null,
       });
-      alert(
-        `Cobro registrado ($${Number(monto).toLocaleString("es-AR")}). Nuevo saldo de ${
-          data.data.comercio_nombre
-        }: $${Number(data.data.nuevo_saldo).toLocaleString("es-AR")}`,
+      toast.success(
+        `Cobro de ${fmt(monto)} registrado. Nuevo saldo de ${data.data.comercio_nombre}: ${fmt(data.data.nuevo_saldo)}`,
       );
       setCobroModal(null);
       cargarHojaRuta();
     } catch (err) {
-      alert(err.response?.data?.message || "Error al registrar el cobro");
+      toast.fromError(err, "Error al registrar el cobro");
     } finally {
       setGuardando(false);
     }
@@ -92,16 +100,13 @@ export default function HojaRutaPage() {
         observaciones: obsRendicion || null,
       });
       const res = data.data;
-      alert(
-        `Rendición cerrada (${res.camion_asignado}).\nEsperado contado: $${res.total_esperado.toLocaleString(
-          "es-AR",
-        )}\nTotal rendido: $${res.total_rendido.toLocaleString(
-          "es-AR",
-        )}\nDiferencia de caja: $${res.diferencia_caja.toLocaleString("es-AR")}`,
-      );
+      const diferencia = Number(res.diferencia_caja);
+      const texto = `Rendición de ${res.camion_asignado} cerrada. Esperado ${fmt(res.total_esperado)} · Rendido ${fmt(res.total_rendido)} · Diferencia ${fmt(diferencia)}`;
+      if (Math.abs(diferencia) < 0.01) toast.success(texto, 10000);
+      else toast.error(texto, 15000);
       setRendicionModal(false);
     } catch (err) {
-      alert(err.response?.data?.message || "Error al cerrar rendición");
+      toast.fromError(err, "Error al cerrar la rendición");
     } finally {
       setGuardandoRendicion(false);
     }
@@ -200,12 +205,19 @@ export default function HojaRutaPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {p.cliente_comercio_id && (
+                    {p.cliente_comercio_id &&
+                      (esCuentaCorriente(p) ||
+                        Number(p.saldo_cuenta_corriente) > 0) && (
                       <button
                         onClick={() => abrirModalCobro(p)}
                         className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer"
+                        title={
+                          esCuentaCorriente(p)
+                            ? "Registrar pago en la cuenta corriente"
+                            : "El pedido es de contado (se rinde en la caja). Este botón cobra deuda anterior."
+                        }
                       >
-                        Registrar Cobro
+                        {esCuentaCorriente(p) ? "Registrar Cobro" : "Cobrar deuda"}
                       </button>
                     )}
                     <button

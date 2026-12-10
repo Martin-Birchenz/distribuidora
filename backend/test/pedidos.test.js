@@ -253,3 +253,33 @@ test("estados: solo administración cancela un pedido ya despachado", async () =
   });
   assert.equal(res.status, 403);
 });
+
+test("estados: la hoja de ruta puede marcar entregado un pedido confirmado", async () => {
+  h.tenantActivo();
+  pedidoEnEstado("CONFIRMADO");
+  const res = await h.request("PATCH", "/internal/pedidos/10/estado", {
+    token: h.staffToken("DEPOSITO"),
+    body: { estado: "ENTREGADO" },
+  });
+  assert.equal(res.status, 200);
+  assert.equal(h.db.queries(/stock_actual = stock_actual/).length, 0, "entregar no mueve stock");
+});
+
+test("estados: el repartidor solo puede marcar entregas", async () => {
+  h.tenantActivo();
+  pedidoEnEstado("DESPACHADO");
+  const cancelar = await h.request("PATCH", "/internal/pedidos/10/estado", {
+    token: h.staffToken("REPARTIDOR"),
+    body: { estado: "CANCELADO" },
+  });
+  assert.equal(cancelar.status, 403);
+
+  h.db.reset();
+  h.tenantActivo();
+  pedidoEnEstado("DESPACHADO");
+  const entregar = await h.request("PATCH", "/internal/pedidos/10/estado", {
+    token: h.staffToken("REPARTIDOR"),
+    body: { estado: "ENTREGADO" },
+  });
+  assert.equal(entregar.status, 200);
+});

@@ -14,24 +14,34 @@ import {
   ArrowLeftRight,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { puedeVer } from "../utils/roles";
 
 export default function InternalLayout() {
-  const { user, logout, exitSupportMode } = useAuth();
+  const { user, logout, impersonateDistribuidora } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const navItems = [
-    { to: "/app", label: "Tablero", icon: LayoutDashboard, end: true },
-    { to: "/app/preventa", label: "Toma Pedido", icon: ShoppingBag },
-    { to: "/app/pedidos", label: "Pedidos y Carga", icon: ClipboardList },
-    { to: "/app/hoja-ruta", label: "Hoja de Ruta", icon: Truck },
-    { to: "/app/catalogo", label: "Catálogo / Stock", icon: Package },
+    { id: "tablero", to: "/app", label: "Tablero", icon: LayoutDashboard, end: true },
+    { id: "preventa", to: "/app/preventa", label: "Toma Pedido", icon: ShoppingBag },
+    { id: "pedidos", to: "/app/pedidos", label: "Pedidos y Carga", icon: ClipboardList },
+    { id: "hoja-ruta", to: "/app/hoja-ruta", label: "Hoja de Ruta", icon: Truck },
+    { id: "catalogo", to: "/app/catalogo", label: "Catálogo / Stock", icon: Package },
     {
+      id: "cuentas-corrientes",
       to: "/app/cuentas-corrientes",
       label: "Cuentas Corrientes",
       icon: Wallet,
     },
-  ];
+  ].filter((item) => puedeVer(user?.role, item.id));
+
+  const ROL_LABEL = {
+    SUPERADMIN: "Soporte (SuperAdmin)",
+    ADMIN: "Administración",
+    DEPOSITO: "Depósito",
+    PREVENTISTA: "Preventa",
+    REPARTIDOR: "Reparto",
+  };
 
   const handleLogout = () => {
     logout();
@@ -39,7 +49,7 @@ export default function InternalLayout() {
   };
 
   const handleVolverSuperAdmin = () => {
-    if (exitSupportMode) exitSupportMode();
+    impersonateDistribuidora(null);
     navigate("/superadmin");
   };
 
@@ -54,6 +64,9 @@ export default function InternalLayout() {
             <h2 className="font-extrabold text-white truncate text-sm">
               {user?.distribuidoraNombre || "Distribuidora"}
             </h2>
+            <p className="text-[11px] text-slate-400 truncate">
+              {user?.fullName} · {ROL_LABEL[user?.role] || user?.role}
+            </p>
             {user?.distribuidoraSlug && (
               <a
                 href={`/t/${user.distribuidoraSlug}`}
@@ -108,7 +121,7 @@ export default function InternalLayout() {
           </nav>
 
           <div className="pt-4 mt-4 border-t border-slate-800 space-y-2">
-            {(user?.role === "SUPERADMIN" || user?.isSupportMode) && (
+            {user?.role === "SUPERADMIN" && (
               <button
                 onClick={handleVolverSuperAdmin}
                 className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer transition shadow-xs"

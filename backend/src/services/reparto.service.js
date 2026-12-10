@@ -128,6 +128,28 @@ class RepartoService {
       }
 
       const comercio = cliRows[0];
+
+      if (data.pedido_id) {
+        const [pedRows] = await connection.query(
+          `SELECT id, condicion_pago, cliente_comercio_id FROM pedidos
+           WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL LIMIT 1`,
+          [data.pedido_id, distribuidoraId],
+        );
+        const ped = pedRows[0];
+        if (!ped || ped.cliente_comercio_id !== comercio.id) {
+          const err = new Error("El pedido no corresponde a este comercio");
+          err.statusCode = 400;
+          throw err;
+        }
+        if (ped.condicion_pago !== "CUENTA_CORRIENTE") {
+          const err = new Error(
+            "Este pedido es de contado: el cobro se rinde en el cierre de caja del camión, no en la cuenta corriente.",
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+
       const saldoAnterior = Number(comercio.current_balance);
       const nuevoSaldo = Number((saldoAnterior - data.monto).toFixed(2));
 
@@ -188,7 +210,22 @@ class RepartoService {
       [distribuidoraId, data.camion_asignado, fecha],
     );
 
-    const totalEsperado = Number(esperadoRow.total_contado || 0);
+    // Cobros de cuenta corriente hechos en la calle sobre pedidos de ese camión
+    const [[cobrosRow]] = await pool.query(
+      `SELECT COALESCE(SUM(m.monto), 0) AS total_cobros
+       FROM cuenta_corriente_movimientos m
+       INNER JOIN pedidos p ON p.id = m.pedido_id AND p.distribuidora_id = m.distribuidora_id
+       WHERE m.distribuidora_id = ?
+         AND m.tipo = 'CREDITO_PAGO'
+         AND m.observaciones LIKE 'Cobro en calle%'
+         AND COALESCE(p.camion_asignado, 'Sin camión asignado') = ?
+         AND DATE(m.created_at) = ?`,
+      [distribuidoraId, data.camion_asignado, fecha],
+    );
+
+    const totalContado = Number(esperadoRow.total_contado || 0);
+    const totalCobrosCC = Number(cobrosRow.total_cobros || 0);
+    const totalEsperado = Number((totalContado + totalCobrosCC).toFixed(2));
     const totalRendido =
       data.efectivo_rendido +
       data.transferencia_rendida +
@@ -219,6 +256,7 @@ class RepartoService {
       camion_asignado: data.camion_asignado,
       fecha_reparto: fecha,
       total_esperado: totalEsperado,
+      detalle_esperado: { pedidos_contado: totalContado, cobros_cuenta_corriente: totalCobrosCC },
       total_rendido: totalRendido,
       diferencia_caja: diferenciaCaja,
     };

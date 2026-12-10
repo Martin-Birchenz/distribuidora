@@ -2,6 +2,35 @@ import { useEffect, useState } from "react";
 import { Outlet, useParams } from "react-router-dom";
 import api from "../config/api";
 
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Adapta el bootstrap público (campos planos del backend) al formato que usa el portal. */
+function mapearBootstrap(raw) {
+  return {
+    distribuidora: {
+      id: raw.id,
+      nombreFantasia: raw.nombre_fantasia,
+      slug: raw.slug,
+      whatsapp: raw.whatsapp_pedidos || null,
+    },
+    theme: {
+      primaryColor: HEX.test(raw.primary_color || "") ? raw.primary_color : null,
+      secondaryColor: HEX.test(raw.secondary_color || "")
+        ? raw.secondary_color
+        : null,
+      accentColor: HEX.test(raw.accent_color || "") ? raw.accent_color : null,
+      logoUrl: raw.logo_url || null,
+      bannerUrl: raw.banner_url || null,
+    },
+    pagos: {
+      alias: raw.bank_alias || null,
+      cbu: raw.bank_cbu || null,
+      titular: raw.bank_titular || null,
+    },
+    pedidoMinimo: Number(raw.min_order_web || 0),
+  };
+}
+
 export default function PublicB2BLayout() {
   const { slug } = useParams();
   const [config, setConfig] = useState(null);
@@ -12,36 +41,29 @@ export default function PublicB2BLayout() {
     if (!slug) return;
     let active = true;
 
-    async function cargarBootstrap() {
-      setLoading(true);
-      setError(null);
-      try {
-        const { data } = await api.get(`/public/t/${slug}/bootstrap`);
+    api
+      .get(`/public/t/${slug}/bootstrap`)
+      .then(({ data }) => {
         if (!active) return;
-
-        const payload = data.data;
+        const payload = mapearBootstrap(data.data || {});
         setConfig(payload);
 
         const root = document.documentElement;
-        if (payload.theme?.primaryColor) {
-          root.style.setProperty("--color-primary", payload.theme.primaryColor);
-        }
-        if (payload.theme?.secondaryColor) {
-          root.style.setProperty(
-            "--color-secondary",
-            payload.theme.secondaryColor,
-          );
-        }
-        document.title = `${payload.distribuidora?.nombreFantasia || "Tienda"} | Pedidos Online`;
-      } catch (err) {
+        const { primaryColor, secondaryColor, accentColor } = payload.theme;
+        if (primaryColor) root.style.setProperty("--color-primary", primaryColor);
+        if (secondaryColor)
+          root.style.setProperty("--color-secondary", secondaryColor);
+        if (accentColor) root.style.setProperty("--color-accent", accentColor);
+        document.title = `${payload.distribuidora.nombreFantasia || "Tienda"} | Pedidos Online`;
+      })
+      .catch((err) => {
         if (!active) return;
         setError(err.response?.data?.message || "Portal no disponible");
-      } finally {
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    }
+      });
 
-    cargarBootstrap();
     return () => {
       active = false;
     };
@@ -50,7 +72,11 @@ export default function PublicB2BLayout() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="h-9 w-9 animate-spin rounded-full border-4 border-slate-900 border-t-transparent" />
+        <div
+          className="h-9 w-9 animate-spin rounded-full border-4 border-slate-900 border-t-transparent"
+          role="status"
+          aria-label="Cargando tienda"
+        />
       </div>
     );
   }

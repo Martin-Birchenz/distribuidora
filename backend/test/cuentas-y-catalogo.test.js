@@ -149,3 +149,39 @@ test("la hoja de ruta incluye los estados reales del circuito", async () => {
   const [q] = h.db.queries(/FROM pedidos p LEFT JOIN clientes_comercios/);
   assert.match(q.sql, /'CONFIRMADO', 'EN_PREPARACION', 'DESPACHADO'/);
 });
+
+test("un pedido de contado no se cobra contra la cuenta corriente", async () => {
+  h.tenantActivo();
+  h.db.on(/SELECT id, nombre_fantasia, current_balance FROM clientes_comercios/, [
+    { id: 50, nombre_fantasia: "Kiosco", current_balance: 0 },
+  ]);
+  h.db.on(/SELECT id, condicion_pago, cliente_comercio_id FROM pedidos/, [
+    { id: 10, condicion_pago: "CONTADO_ENTREGA", cliente_comercio_id: 50 },
+  ]);
+  const res = await h.request("POST", "/internal/reparto/cobros", {
+    token: h.staffToken("REPARTIDOR"),
+    body: { cliente_comercio_id: 50, pedido_id: 10, monto: 500 },
+  });
+  assert.equal(res.status, 400);
+  assert.equal(h.db.queries(/INSERT INTO cuenta_corriente_movimientos/).length, 0);
+});
+
+test("la rendición espera el contado entregado más los cobros en calle del camión", async () => {
+  h.tenantActivo();
+  h.db.on(/AS total_contado/, [{ total_contado: 10000 }]);
+  h.db.on(/AS total_cobros/, [{ total_cobros: 2500 }]);
+  h.db.on(/INSERT INTO reparto_rendiciones/, { insertId: 3 });
+  const res = await h.request("POST", "/internal/reparto/rendiciones", {
+    token: h.staffToken("ADMIN"),
+    body: {
+      camion_asignado: "Camión 1",
+      fecha_reparto: "2026-12-09",
+      efectivo_rendido: 12000,
+      transferencia_rendida: 0,
+      cheques_rendidos: 0,
+    },
+  });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.data.total_esperado, 12500);
+  assert.equal(res.body.data.diferencia_caja, -500);
+});

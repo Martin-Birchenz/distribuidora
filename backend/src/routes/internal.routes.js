@@ -207,7 +207,7 @@ router.post("/pedidos/parse-whatsapp", ...requireIA, async (req, res, next) => {
 });
 router.patch(
   "/pedidos/:id/estado",
-  requireRole("SUPERADMIN", "ADMIN", "DEPOSITO"),
+  requireRole("SUPERADMIN", "ADMIN", "DEPOSITO", "REPARTIDOR"),
   validate(cambiarEstadoPedidoSchema),
   pedidoController.cambiarEstado,
 );

@@ -13,8 +13,10 @@ const PRECIO_COL_MAP = {
  */
 const TRANSICIONES_PEDIDO = {
   PENDIENTE_APROBACION: ["CONFIRMADO", "CANCELADO"],
-  CONFIRMADO: ["EN_PREPARACION", "DESPACHADO", "CANCELADO"],
-  EN_PREPARACION: ["DESPACHADO", "CANCELADO"],
+  // Entrega directa desde CONFIRMADO / EN_PREPARACION: distribuidoras chicas
+  // que reparten sin registrar el despacho (botón "Entregado" de la hoja de ruta)
+  CONFIRMADO: ["EN_PREPARACION", "DESPACHADO", "ENTREGADO", "CANCELADO"],
+  EN_PREPARACION: ["DESPACHADO", "ENTREGADO", "CANCELADO"],
   DESPACHADO: ["ENTREGADO", "CANCELADO"],
   ENTREGADO: [],
   CANCELADO: [],
@@ -369,6 +371,11 @@ class PedidoService {
       }
 
       const esAdmin = ["ADMIN", "SUPERADMIN"].includes(userRole);
+
+      // El repartidor solo confirma entregas
+      if (userRole === "REPARTIDOR" && nuevoEstado !== "ENTREGADO") {
+        throw httpError(403, "El reparto solo puede marcar pedidos como entregados");
+      }
 
       // Solo ADMIN o SUPERADMIN pueden aprobar un pedido retenido por límite de crédito
       if (

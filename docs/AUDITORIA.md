@@ -53,7 +53,8 @@ El problema es la **ejecución**: el historial muestra código generado y correg
 - `backend/node_modules` (8.011 archivos) está versionado en git.
 
 **Lógica de negocio**
-- Cambio de estado de pedidos sin máquina de estados: se puede volver de ENTREGADO a CONFIRMADO, cancelar un pedido ya entregado sin control, o cancelar luego de una devolución parcial (doble crédito).
+- Cambio de estado de pedidos sin máquina de estados: se puede volver de ENTREGADO a CONFIRMADO o "reconfirmar" un pedido ya despachado sin control de rol.
+- Registrar un cobro en la hoja de ruta sobre un pedido de **contado** acreditaba la cuenta corriente del comercio (le quedaba saldo a favor sin haber tenido deuda), y la rendición del camión no contaba esos cobros.
 - La hoja de ruta filtra estados inexistentes (`PREPARADO`, `EN_REPARTO`) y omite `EN_PREPARACION`.
 - `max_preventistas` se guarda pero no se aplica; **no existe gestión de usuarios** (la distribuidora no puede crear preventistas ni repartidores).
 - El add-on de IA (`has_ai_addon`) no se valida en el backend: cualquier plan consume Gemini.
@@ -95,7 +96,7 @@ El problema es la **ejecución**: el historial muestra código generado y correg
 
 ## 6. Plan de transformación priorizado
 
-**Etapa 1 — Que lo que existe funcione y sea seguro (esta entrega)**
+**Etapa 1 — Que lo que existe funcione y sea seguro (entregada: ver `docs/CAMBIOS.md`)**
 C1–C8, rate limiting, cabeceras de seguridad, CORS estricto configurable, máquina de estados de pedidos, auditoría real, errores de Excel visibles, menú por rol, branding del portal, limpieza de repo y dependencias, tests automatizados.
 
 **Etapa 2 — Operación completa**

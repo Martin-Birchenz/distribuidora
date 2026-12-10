@@ -9,40 +9,49 @@ import {
   Loader2,
 } from "lucide-react";
 import api from "../../config/api";
+import { useToast } from "../../components/ToastProvider";
+import { useAuth } from "../../context/AuthContext";
+import { esAdmin } from "../../utils/roles";
 
 export default function PedidosDepositoPage() {
+  const toast = useToast();
+  const { user } = useAuth();
+  const admin = esAdmin(user?.role);
   const [pedidos, setPedidos] = useState([]);
   const [filtroEstado, setFiltroEstado] = useState("");
   const [hojaCarga, setHojaCarga] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const [seleccionados, setSeleccionados] = useState([]);
-  const [facturandoLote, setFacturandoLote] = useState(false);
-  const [resultadoLoteArca, setResultadoLoteArca] = useState(null);
+  const [modalCamion, setModalCamion] = useState(false);
+  const [camionNombre, setCamionNombre] = useState("");
+  const [asignandoCamion, setAsignandoCamion] = useState(false);
 
   const [pedidoDev, setPedidoDev] = useState(null);
   const [motivoDev, setMotivoDev] = useState("");
   const [cantidadesDev, setCantidadesDev] = useState({});
   const [guardandoDev, setGuardandoDev] = useState(false);
 
-  const cargarPedidos = async () => {
-    try {
-      setLoading(true);
-      const { data } = await api.get("/internal/pedidos", {
-        params: { estado: filtroEstado },
-      });
-      setPedidos(data.data || []);
-      setSeleccionados([]);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const cargarPedidos = () =>
+    api
+      .get("/internal/pedidos", { params: { estado: filtroEstado } })
+      .then(({ data }) => {
+        setPedidos(data.data || []);
+        setSeleccionados([]);
+      })
+      .catch((err) => toast.fromError(err, "No se pudieron cargar los pedidos"))
+      .finally(() => setLoading(false));
 
   useEffect(() => {
     cargarPedidos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtroEstado]);
+
+  const cambiarFiltro = (estado) => {
+    if (estado === filtroEstado) return;
+    setLoading(true);
+    setFiltroEstado(estado);
+  };
 
   const toggleSeleccion = (id) => {
     setSeleccionados((prev) =>
@@ -58,47 +67,45 @@ export default function PedidosDepositoPage() {
     }
   };
 
-  const handleFacturarLoteArca = async () => {
+  const abrirModalCamion = () => {
     if (seleccionados.length === 0) return;
-    setFacturandoLote(true);
-    try {
-      const { data } = await api.post("/internal/facturacion/lote", {
-        pedido_ids: seleccionados,
-        punto_venta: 1,
-      });
-      setResultadoLoteArca(data.data);
-      setSeleccionados([]);
-    } catch (err) {
-      alert(err.response?.data?.message || "Error al emitir lote ARCA");
-    } finally {
-      setFacturandoLote(false);
-    }
+    setCamionNombre("");
+    setModalCamion(true);
   };
 
-  const handleAsignarCamionLote = async () => {
-    if (seleccionados.length === 0) return;
-    const camion = window.prompt(
-      "Ingresá nombre del camión o chofer (ej: Camión 1 - Juan):",
-    );
-    if (!camion || !camion.trim()) return;
+  const handleAsignarCamion = async (e) => {
+    e.preventDefault();
+    const camion = camionNombre.trim();
+    if (camion.length < 2) return;
+    setAsignandoCamion(true);
     try {
-      await api.post("/internal/reparto/asignar-camion", {
+      const { data } = await api.post("/internal/reparto/asignar-camion", {
         pedido_ids: seleccionados,
-        camion_asignado: camion.trim(),
+        camion_asignado: camion,
       });
-      alert(`Asignados ${seleccionados.length} pedidos a ${camion.trim()}`);
+      const asignados = data.data?.actualizados ?? seleccionados.length;
+      toast.success(`${asignados} pedidos asignados a ${camion}`);
+      if (asignados < seleccionados.length) {
+        toast.info(
+          "Los pedidos entregados o cancelados no se reasignan a un camión.",
+        );
+      }
+      setModalCamion(false);
       cargarPedidos();
     } catch (err) {
-      alert(err.response?.data?.message || "Error al asignar camión");
+      toast.fromError(err, "Error al asignar camión");
+    } finally {
+      setAsignandoCamion(false);
     }
   };
 
   const cambiarEstado = async (id, estado) => {
     try {
       await api.patch(`/internal/pedidos/${id}/estado`, { estado });
+      toast.success(`Pedido actualizado a ${estado.replace("_", " ").toLowerCase()}`);
       cargarPedidos();
     } catch (err) {
-      alert(err.response?.data?.message || "No se pudo cambiar el estado");
+      toast.fromError(err, "No se pudo cambiar el estado");
     }
   };
 
@@ -108,8 +115,8 @@ export default function PedidosDepositoPage() {
       setPedidoDev(data.data);
       setMotivoDev("");
       setCantidadesDev({});
-    } catch {
-      alert("No se pudo cargar el detalle del pedido");
+    } catch (err) {
+      toast.fromError(err, "No se pudo cargar el detalle del pedido");
     }
   };
 
@@ -122,7 +129,10 @@ export default function PedidosDepositoPage() {
       }))
       .filter((it) => it.cantidad_devuelta > 0);
 
-    if (items.length === 0) return alert("Indicá al menos 1 bulto devuelto");
+    if (items.length === 0) {
+      toast.error("Indicá al menos 1 bulto devuelto");
+      return;
+    }
 
     setGuardandoDev(true);
     try {
@@ -133,13 +143,17 @@ export default function PedidosDepositoPage() {
           items,
         },
       );
-      alert(
-        `Devolución procesada. Crédito aplicado: $${data.data.monto_acreditado.toLocaleString("es-AR")}`,
+      toast.success(
+        `Devolución registrada. Crédito: $${Number(data.data.monto_acreditado).toLocaleString("es-AR")}` +
+          (data.data.saldo_cuenta_corriente !== null &&
+          data.data.saldo_cuenta_corriente !== undefined
+            ? `. Nuevo saldo del comercio: $${Number(data.data.saldo_cuenta_corriente).toLocaleString("es-AR")}`
+            : ""),
       );
       setPedidoDev(null);
       cargarPedidos();
     } catch (err) {
-      alert(err.response?.data?.message || "Error al procesar devolución");
+      toast.fromError(err, "Error al procesar devolución");
     } finally {
       setGuardandoDev(false);
     }
@@ -149,8 +163,8 @@ export default function PedidosDepositoPage() {
     try {
       const { data } = await api.get("/internal/pedidos/hoja-carga");
       setHojaCarga(data.data);
-    } catch {
-      alert("Error al generar la comanda consolidada");
+    } catch (err) {
+      toast.fromError(err, "Error al generar la comanda consolidada");
     }
   };
 
@@ -165,9 +179,10 @@ export default function PedidosDepositoPage() {
       );
       const pdfBlob = new Blob([response.data], { type: "application/pdf" });
       const url = window.URL.createObjectURL(pdfBlob);
-      window.open(url, "_blank");
+      window.open(url, "_blank", "noopener");
+      setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
     } catch {
-      alert("No se pudo generar el remito PDF");
+      toast.error("No se pudo generar el remito PDF");
     }
   };
 
@@ -188,21 +203,20 @@ export default function PedidosDepositoPage() {
           {seleccionados.length > 0 && (
             <>
               <button
-                onClick={handleAsignarCamionLote}
+                onClick={abrirModalCamion}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow cursor-pointer"
               >
                 <Truck className="w-4 h-4" />
                 Asignar Camión ({seleccionados.length})
               </button>
               <button
-                onClick={handleFacturarLoteArca}
-                disabled={facturandoLote}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold shadow cursor-pointer disabled:opacity-50"
+                type="button"
+                disabled
+                title="La conexión con ARCA (WSFEv1) está en desarrollo. Facturá estos pedidos desde tu sistema fiscal."
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-200 text-slate-500 text-xs font-extrabold cursor-not-allowed"
               >
                 <FileCheck2 className="w-4 h-4" />
-                {facturandoLote
-                  ? "Emitiendo CAE..."
-                  : `Facturar ARCA (${seleccionados.length})`}
+                Facturar ARCA (próximamente)
               </button>
             </>
           )}
@@ -217,58 +231,19 @@ export default function PedidosDepositoPage() {
         </div>
       </div>
 
-      {/* Resultado de Lote ARCA */}
-      {resultadoLoteArca && (
-        <div className="bg-indigo-50 border border-indigo-200 p-4 rounded-2xl space-y-2 text-xs">
-          <div className="flex justify-between items-center">
-            <h3 className="font-extrabold text-indigo-950 text-sm">
-              Lote ARCA/AFIP Procesado ({resultadoLoteArca.total_emitidos} CAE
-              autorizados)
-            </h3>
-            <button
-              onClick={() => setResultadoLoteArca(null)}
-              className="text-indigo-700 font-bold underline cursor-pointer"
-            >
-              Cerrar
-            </button>
-          </div>
-          {resultadoLoteArca.emitidos.map((f) => (
-            <div
-              key={f.cae}
-              className="bg-white p-2 rounded-xl border border-indigo-100 flex justify-between"
-            >
-              <span>
-                <strong>
-                  {f.tipo_comprobante.replace("_", " ")}{" "}
-                  {f.comprobante_formateado}
-                </strong>{" "}
-                - {f.receptor} ({f.numero_pedido})
-              </span>
-              <span className="font-mono text-emerald-700 font-bold">
-                CAE: {f.cae} (Vto: {f.cae_vencimiento})
-              </span>
-            </div>
-          ))}
-          {resultadoLoteArca.errores.map((e, idx) => (
-            <p key={idx} className="text-rose-700 font-semibold">
-              - Pedido #{e.pedido_id}: {e.motivo}
-            </p>
-          ))}
-        </div>
-      )}
-
       {/* Filtros rápidos */}
       <div className="flex flex-wrap gap-2">
         {[
           { val: "", label: "Todos" },
           { val: "PENDIENTE_APROBACION", label: "Pend. Crédito" },
           { val: "CONFIRMADO", label: "Confirmados" },
+          { val: "EN_PREPARACION", label: "En preparación" },
           { val: "DESPACHADO", label: "Despachados" },
           { val: "ENTREGADO", label: "Entregados" },
         ].map((f) => (
           <button
             key={f.val}
-            onClick={() => setFiltroEstado(f.val)}
+            onClick={() => cambiarFiltro(f.val)}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
               filtroEstado === f.val
                 ? "bg-slate-900 text-white"
@@ -425,7 +400,7 @@ export default function PedidosDepositoPage() {
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right space-x-1.5">
-                      {p.estado === "PENDIENTE_APROBACION" && (
+                      {p.estado === "PENDIENTE_APROBACION" && admin && (
                         <button
                           onClick={() => cambiarEstado(p.id, "CONFIRMADO")}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
@@ -435,6 +410,14 @@ export default function PedidosDepositoPage() {
                         </button>
                       )}
                       {p.estado === "CONFIRMADO" && (
+                        <button
+                          onClick={() => cambiarEstado(p.id, "EN_PREPARACION")}
+                          className="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Preparar
+                        </button>
+                      )}
+                      {["CONFIRMADO", "EN_PREPARACION"].includes(p.estado) && (
                         <button
                           onClick={() => cambiarEstado(p.id, "DESPACHADO")}
                           className="px-2.5 py-1 rounded-lg bg-brand-primary text-white text-xs font-semibold cursor-pointer"
@@ -450,7 +433,8 @@ export default function PedidosDepositoPage() {
                           Entregado
                         </button>
                       )}
-                      {!["ENTREGADO", "CANCELADO"].includes(p.estado) && (
+                      {!["ENTREGADO", "CANCELADO"].includes(p.estado) &&
+                        (p.estado !== "DESPACHADO" || admin) && (
                         <button
                           onClick={() => {
                             if (
@@ -578,6 +562,57 @@ export default function PedidosDepositoPage() {
                 className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {guardandoDev ? "Procesando..." : "Confirmar Devolución"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {modalCamion && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-modal-camion"
+        >
+          <form
+            onSubmit={handleAsignarCamion}
+            className="w-full max-w-sm bg-white rounded-2xl shadow-xl p-5 space-y-4"
+          >
+            <div>
+              <h2 id="titulo-modal-camion" className="text-sm font-extrabold text-slate-900">
+                Asignar camión a {seleccionados.length} pedidos
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Los pedidos se agrupan por camión en la hoja de ruta y en la rendición.
+              </p>
+            </div>
+            <label className="block text-xs font-bold text-slate-700">
+              Camión o chofer
+              <input
+                autoFocus
+                required
+                minLength={2}
+                maxLength={80}
+                value={camionNombre}
+                onChange={(e) => setCamionNombre(e.target.value)}
+                placeholder="Ej: Camión 1 - Juan"
+                className="mt-1.5 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-normal"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setModalCamion(false)}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 text-xs font-semibold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={asignandoCamion || camionNombre.trim().length < 2}
+                className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+              >
+                {asignandoCamion ? "Asignando..." : "Asignar"}
               </button>
             </div>
           </form>

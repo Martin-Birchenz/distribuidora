@@ -14,6 +14,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import api from "../../config/api";
+import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../components/ToastProvider";
+import { esAdmin, tieneIA } from "../../utils/roles";
 
 const INITIAL_NUEVO_CLIENTE = {
   nombre_fantasia: "",
@@ -28,7 +31,17 @@ const INITIAL_NUEVO_CLIENTE = {
   web_pin: "",
 };
 
+const precioSegunLista = (prod, lista) => {
+  if (lista === "MINORISTA") return Number(prod.precio_minorista);
+  if (lista === "ESPECIAL") return Number(prod.precio_especial);
+  return Number(prod.precio_mayorista);
+};
+
 export default function PreventaPage() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const puedeCambiarLista = esAdmin(user?.role);
+  const iaHabilitada = tieneIA(user);
   const [clientes, setClientes] = useState([]);
   const [productos, setProductos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -59,21 +72,19 @@ export default function PreventaPage() {
   const [nuevoTopeValor, setNuevoTopeValor] = useState(0);
   const [guardandoTope, setGuardandoTope] = useState(false);
 
-  const cargarDatos = async () => {
-    try {
-      setLoading(true);
-      const [resCli, resProd] = await Promise.all([
-        api.get("/internal/clientes"),
-        api.get("/internal/productos?solo_con_stock=true"),
-      ]);
-      setClientes(resCli.data.data || []);
-      setProductos(resProd.data.data || []);
-    } catch {
-      setErrorMsg("No pudimos cargar los clientes o el catálogo.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const cargarDatos = () =>
+    Promise.all([
+      api.get("/internal/clientes"),
+      api.get("/internal/productos?solo_con_stock=true"),
+    ])
+      .then(([resCli, resProd]) => {
+        setClientes(resCli.data.data || []);
+        setProductos(resProd.data.data || []);
+      })
+      .catch(() => {
+        setErrorMsg("No pudimos cargar los clientes o el catálogo.");
+      })
+      .finally(() => setLoading(false));
 
   useEffect(() => {
     cargarDatos();
@@ -93,11 +104,7 @@ export default function PreventaPage() {
     }
   };
 
-  const getPrecioProducto = (prod) => {
-    if (listaPrecio === "MINORISTA") return Number(prod.precio_minorista);
-    if (listaPrecio === "ESPECIAL") return Number(prod.precio_especial);
-    return Number(prod.precio_mayorista);
-  };
+  const getPrecioProducto = (prod) => precioSegunLista(prod, listaPrecio);
 
   const productosFiltrados = useMemo(() => {
     const q = busquedaProd.toLowerCase().trim();
@@ -174,7 +181,8 @@ export default function PreventaPage() {
 
   const totalPedido = useMemo(() => {
     return carrito.reduce(
-      (acc, item) => acc + getPrecioProducto(item.prodRef) * item.cantidad,
+      (acc, item) =>
+        acc + precioSegunLista(item.prodRef, listaPrecio) * item.cantidad,
       0,
     );
   }, [carrito, listaPrecio]);
@@ -198,8 +206,8 @@ export default function PreventaPage() {
     setErrorMsg("");
     try {
       const { data } = await api.post("/internal/pedidos", {
-        cliente_id: Number(clienteId),
-        lista_precio: listaPrecio,
+        cliente_comercio_id: Number(clienteId),
+        lista_aplicada: listaPrecio,
         condicion_pago: condicionPago,
         notas: notas.trim() || undefined,
         items: carrito.map((c) => ({
@@ -208,6 +216,12 @@ export default function PreventaPage() {
         })),
       });
       setResultadoPedido(data.data);
+      if (data.data?.requiereAprobacionCredito) {
+        toast.info(
+          "El pedido supera el límite de crédito: quedó retenido hasta que Administración lo apruebe.",
+          8000,
+        );
+      }
       setCarrito([]);
       setNotas("");
       setAmbiguosIA([]);
@@ -239,7 +253,7 @@ export default function PreventaPage() {
       setShowNuevoCliente(false);
       setNuevoCliente(INITIAL_NUEVO_CLIENTE);
     } catch (err) {
-      alert(err.response?.data?.message || "No se pudo crear el cliente.");
+      toast.fromError(err, "No se pudo crear el cliente.");
     } finally {
       setGuardandoCliente(false);
     }
@@ -262,7 +276,7 @@ export default function PreventaPage() {
       await cargarDatos();
       setShowEditarTope(false);
     } catch (err) {
-      alert(err.response?.data?.message || "No se pudo actualizar el tope.");
+      toast.fromError(err, "No se pudo actualizar el tope.");
     } finally {
       setGuardandoTope(false);
     }
@@ -308,8 +322,11 @@ export default function PreventaPage() {
           <div className="flex items-center gap-2 font-bold">
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             <span>
-              Pedido #{resultadoPedido.numero_pedido || resultadoPedido.id}{" "}
-              registrado correctamente.
+              Pedido {resultadoPedido.numeroPedido} registrado por $
+              {Number(resultadoPedido.total || 0).toLocaleString("es-AR")}
+              {resultadoPedido.requiereAprobacionCredito
+                ? " — pendiente de aprobación de crédito."
+                : "."}
             </span>
           </div>
           <button
@@ -353,7 +370,13 @@ export default function PreventaPage() {
                 <select
                   value={listaPrecio}
                   onChange={(e) => setListaPrecio(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                  disabled={!puedeCambiarLista}
+                  title={
+                    puedeCambiarLista
+                      ? undefined
+                      : "Se aplica la lista asignada al comercio. Solo Administración puede cambiarla."
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm disabled:bg-slate-100 disabled:text-slate-600"
                 >
                   <option value="MAYORISTA">Mayorista</option>
                   <option value="MINORISTA">Minorista</option>
@@ -383,6 +406,7 @@ export default function PreventaPage() {
                     </strong>
                   </span>
                 </div>
+                {puedeCambiarLista && (
                 <button
                   type="button"
                   onClick={abrirModalTope}
@@ -391,11 +415,13 @@ export default function PreventaPage() {
                   <Pencil className="w-3.5 h-3.5" />
                   Editar tope
                 </button>
+                )}
               </div>
             )}
           </div>
 
           {/* Pegar texto de WhatsApp (solo texto) */}
+          {iaHabilitada && (
           <div className="bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-200 space-y-2.5">
             <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-950">
               <Sparkles className="w-4 h-4 text-indigo-700" />
@@ -433,6 +459,7 @@ export default function PreventaPage() {
               </div>
             )}
           </div>
+          )}
 
           {/* Buscador y listado de productos */}
           <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
