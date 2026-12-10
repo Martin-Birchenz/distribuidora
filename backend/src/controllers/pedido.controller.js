@@ -1,19 +1,30 @@
-const jwt = require("jsonwebtoken");
 const pedidoService = require("../services/pedido.service");
 const cuentaCorrienteService = require("../services/cuentaCorriente.service");
 const { sendSuccess } = require("../middlewares/response.middleware");
 const remitoPdfService = require("../services/remitoPdf.service");
+const { auditar } = require("../services/audit.service");
+const { ADMIN_ROLES } = require("../middlewares/auth.middleware");
 
 class PedidoController {
   async crearInterno(req, res, next) {
     try {
+      const esAdmin = ADMIN_ROLES.includes(req.user.role);
       const origen =
         req.user.role === "PREVENTISTA" ? "CALLE_APP" : "ADMIN_MANUAL";
       const result = await pedidoService.crearPedidoTransaccional({
         distribuidoraId: req.distribuidoraId,
         userId: req.user.userId,
         payload: { ...req.body, origen },
+        // Solo Administración puede aplicar una lista distinta a la asignada al comercio
+        usarListaDelCliente: !esAdmin,
       });
+      auditar(
+        req,
+        "PEDIDO_CREADO",
+        "pedido",
+        result.pedidoId,
+        `Pedido ${result.numeroPedido} por $${result.total} (${result.listaAplicada}, ${result.estado})`,
+      );
       return sendSuccess(res, result, "Pedido registrado correctamente", 201);
     } catch (error) {
       next(error);
@@ -22,29 +33,14 @@ class PedidoController {
 
   async crearPublico(req, res, next) {
     try {
-      let comercioId = null;
-      let listaAplicada = "MINORISTA";
-      let origen = "WEB_MINORISTA";
+      const comercioId = req.comercio?.comercioId || null;
 
-      // Si el comercio inició sesión B2B en la tienda pública, validar su token
-      const authHeader = req.headers.authorization;
-      if (authHeader && authHeader.startsWith("Bearer ")) {
-        try {
-          const decoded = jwt.verify(
-            authHeader.split(" ")[1],
-            process.env.JWT_SECRET,
-          );
-          if (
-            decoded.type === "COMERCIO_B2B" &&
-            decoded.distribuidoraId === req.distribuidoraId
-          ) {
-            comercioId = decoded.comercioId;
-            listaAplicada = req.body.lista_aplicada || "MAYORISTA";
-            origen = "WEB_B2B";
-          }
-        } catch (_) {
-          // Si el token expiró, continúa como invitado o rechaza si pidió cuenta corriente
-        }
+      if (!comercioId && (!req.body.guest_nombre || !req.body.guest_telefono)) {
+        const err = new Error(
+          "Completá tu nombre y un teléfono de contacto para enviar el pedido.",
+        );
+        err.statusCode = 400;
+        throw err;
       }
 
       const condicionPago =
@@ -60,10 +56,12 @@ class PedidoController {
         payload: {
           ...req.body,
           cliente_comercio_id: comercioId,
-          lista_aplicada: comercioId ? listaAplicada : "MINORISTA",
+          // Invitados compran a precio minorista; los comercios con su lista asignada
+          lista_aplicada: "MINORISTA",
           condicion_pago: condicionPago,
-          origen,
+          origen: comercioId ? "WEB_B2B" : "WEB_MINORISTA",
         },
+        usarListaDelCliente: Boolean(comercioId),
       });
 
       return sendSuccess(res, result, "Pedido enviado a la distribuidora", 201);
@@ -105,6 +103,15 @@ class PedidoController {
         Number(req.params.id),
         req.body.estado,
       );
+      if (data.estado_anterior) {
+        auditar(
+          req,
+          "PEDIDO_ESTADO",
+          "pedido",
+          data.id,
+          `${data.numero_pedido}: ${data.estado_anterior} → ${data.estado}`,
+        );
+      }
       return sendSuccess(res, data, "Estado del pedido actualizado");
     } catch (error) {
       next(error);
@@ -141,6 +148,13 @@ class PedidoController {
         req.distribuidoraId,
         req.user.userId,
         req.body,
+      );
+      auditar(
+        req,
+        "COBRANZA",
+        "cliente_comercio",
+        req.body.cliente_comercio_id,
+        `Cobranza ${req.body.metodo_pago} $${data.monto_abonado} a ${data.comercio}. Saldo: $${data.saldo_actual}`,
       );
       return sendSuccess(
         res,

@@ -6,12 +6,37 @@ const PRECIO_COL_MAP = {
   ESPECIAL: "precio_especial",
 };
 
+/**
+ * Transiciones permitidas del ciclo de vida de un pedido.
+ * ENTREGADO y CANCELADO son estados finales: las correcciones posteriores a
+ * la entrega se hacen con devoluciones (notas de crédito), no reabriendo el pedido.
+ */
+const TRANSICIONES_PEDIDO = {
+  PENDIENTE_APROBACION: ["CONFIRMADO", "CANCELADO"],
+  CONFIRMADO: ["EN_PREPARACION", "DESPACHADO", "CANCELADO"],
+  EN_PREPARACION: ["DESPACHADO", "CANCELADO"],
+  DESPACHADO: ["ENTREGADO", "CANCELADO"],
+  ENTREGADO: [],
+  CANCELADO: [],
+};
+
+function httpError(statusCode, message) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
 class PedidoService {
+  /**
+   * @param {object} opts
+   * @param {boolean} [opts.usarListaDelCliente] Si es true, ignora la lista enviada
+   *   y aplica la lista de precios asignada al comercio (preventistas y portal B2B).
+   */
   async crearPedidoTransaccional({
     distribuidoraId,
     userId = null,
-    userRole = null,
     payload,
+    usarListaDelCliente = false,
   }) {
     const connection = await pool.getConnection();
 
@@ -21,7 +46,7 @@ class PedidoService {
       let cliente = null;
       if (payload.cliente_comercio_id) {
         const [clienteRows] = await connection.query(
-          `SELECT id, nombre_fantasia, credit_limit, current_balance, is_active
+          `SELECT id, nombre_fantasia, credit_limit, current_balance, is_active, lista_precio_default
            FROM clientes_comercios
            WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL
            FOR UPDATE`,
@@ -38,10 +63,24 @@ class PedidoService {
         cliente = clienteRows[0];
       }
 
-      const itemsOrdenados = [...payload.items].sort(
-        (a, b) => a.producto_id - b.producto_id,
-      );
-      const precioCol = PRECIO_COL_MAP[payload.lista_aplicada];
+      const listaAplicada =
+        usarListaDelCliente && cliente?.lista_precio_default
+          ? cliente.lista_precio_default
+          : payload.lista_aplicada;
+      const precioCol = PRECIO_COL_MAP[listaAplicada];
+      if (!precioCol) throw httpError(400, "Lista de precios inválida");
+
+      // Unificar renglones repetidos del mismo producto y bloquear filas en orden fijo
+      const cantidades = new Map();
+      for (const it of payload.items) {
+        cantidades.set(
+          it.producto_id,
+          (cantidades.get(it.producto_id) || 0) + it.cantidad,
+        );
+      }
+      const itemsOrdenados = [...cantidades.entries()]
+        .map(([producto_id, cantidad]) => ({ producto_id, cantidad }))
+        .sort((a, b) => a.producto_id - b.producto_id);
 
       let totalPedido = 0;
       const itemsProcesados = [];
@@ -125,7 +164,7 @@ class PedidoService {
           payload.cliente_comercio_id || null,
           userId,
           payload.origen,
-          payload.lista_aplicada,
+          listaAplicada,
           estadoPedido,
           payload.condicion_pago,
           payload.guest_nombre || null,
@@ -203,6 +242,7 @@ class PedidoService {
         numeroPedido,
         estado: estadoPedido,
         total: totalPedido,
+        listaAplicada,
         requiereAprobacionCredito: estadoPedido === "PENDIENTE_APROBACION",
       };
     } catch (error) {
@@ -311,36 +351,47 @@ class PedidoService {
         return { id: pedidoId, estado: nuevoEstado };
       }
 
-      if (pedido.estado === "CANCELADO") {
-        const err = new Error("No se puede reactivar un pedido cancelado");
-        err.statusCode = 400;
-        throw err;
+      const permitidos = TRANSICIONES_PEDIDO[pedido.estado] || [];
+      if (!permitidos.includes(nuevoEstado)) {
+        if (
+          pedido.estado === "PENDIENTE_APROBACION" &&
+          ["DESPACHADO", "ENTREGADO", "EN_PREPARACION"].includes(nuevoEstado)
+        ) {
+          throw httpError(
+            403,
+            "Este pedido excede el límite de crédito y debe ser APROBADO por Administración antes de prepararlo o despacharlo",
+          );
+        }
+        throw httpError(
+          400,
+          `No se puede pasar un pedido de ${pedido.estado} a ${nuevoEstado}`,
+        );
       }
 
-      // Bloquear despacho o entrega directa si el pedido nunca fue aprobado por exceso de crédito
-      if (
-        pedido.estado === "PENDIENTE_APROBACION" &&
-        ["DESPACHADO", "ENTREGADO"].includes(nuevoEstado)
-      ) {
-        const err = new Error(
-          "Este pedido excede el límite de crédito y debe ser APROBADO por Administración antes de despacharlo",
-        );
-        err.statusCode = 403;
-        throw err;
-      }
+      const esAdmin = ["ADMIN", "SUPERADMIN"].includes(userRole);
 
       // Solo ADMIN o SUPERADMIN pueden aprobar un pedido retenido por límite de crédito
       if (
         pedido.estado === "PENDIENTE_APROBACION" &&
-        nuevoEstado === "CONFIRMADO"
+        nuevoEstado === "CONFIRMADO" &&
+        !esAdmin
       ) {
-        if (!["ADMIN", "SUPERADMIN"].includes(userRole)) {
-          const err = new Error(
-            "Solo un Administrador puede autorizar pedidos que superan el límite de crédito",
-          );
-          err.statusCode = 403;
-          throw err;
-        }
+        throw httpError(
+          403,
+          "Solo un Administrador puede autorizar pedidos que superan el límite de crédito",
+        );
+      }
+
+      // Cancelar un pedido que ya salió del depósito revierte stock y deuda: solo Administración
+      if (
+        nuevoEstado === "CANCELADO" &&
+        pedido.estado === "DESPACHADO" &&
+        !esAdmin
+      ) {
+        throw httpError(
+          403,
+          "Solo un Administrador puede cancelar un pedido ya despachado",
+        );
       }
 
       const [items] = await connection.query(
@@ -351,7 +402,7 @@ class PedidoService {
       // Caso 1: Aprobar pedido retenido -> Descuenta stock e impacta deuda en CC
       if (
         pedido.estado === "PENDIENTE_APROBACION" &&
-        nuevoEstado !== "CANCELADO"
+        nuevoEstado === "CONFIRMADO"
       ) {
         for (const it of items) {
           const [prodRows] = await connection.query(
@@ -466,6 +517,7 @@ class PedidoService {
       return {
         id: pedidoId,
         numero_pedido: pedido.numero_pedido,
+        estado_anterior: pedido.estado,
         estado: nuevoEstado,
       };
     } catch (error) {
@@ -547,3 +599,4 @@ class PedidoService {
 }
 
 module.exports = new PedidoService();
+module.exports.TRANSICIONES_PEDIDO = TRANSICIONES_PEDIDO;

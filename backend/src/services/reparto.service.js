@@ -2,26 +2,26 @@ const { z } = require("zod");
 const pool = require("../config/db");
 
 const registrarCobroSchema = z.object({
-  cliente_comercio_id: z.number().int().positive(),
-  pedido_id: z.number().int().positive().optional().nullable(),
-  monto: z.number().positive("El monto cobrado debe ser mayor a 0"),
+  cliente_comercio_id: z.coerce.number().int().positive(),
+  pedido_id: z.coerce.number().int().positive().optional().nullable(),
+  monto: z.coerce.number().positive("El monto cobrado debe ser mayor a 0"),
   metodo_pago: z
     .enum(["EFECTIVO", "TRANSFERENCIA", "CHEQUE"])
     .default("EFECTIVO"),
-  notas: z.string().max(150).optional().nullable(),
+  notas: z.string().trim().max(150).optional().nullable(),
 });
 
 const asignarCamionSchema = z.object({
-  pedido_ids: z.array(z.number().int().positive()).min(1),
-  camion_asignado: z.string().min(2, "Indicá el camión o chofer"),
+  pedido_ids: z.array(z.coerce.number().int().positive()).min(1).max(500),
+  camion_asignado: z.string().trim().min(2, "Indicá el camión o chofer").max(80),
 });
 
 const cerrarRendicionSchema = z.object({
   camion_asignado: z.string().min(1),
   fecha_reparto: z.string().optional(),
-  efectivo_rendido: z.number().min(0),
-  transferencia_rendida: z.number().min(0),
-  cheques_rendidos: z.number().min(0),
+  efectivo_rendido: z.coerce.number().min(0),
+  transferencia_rendida: z.coerce.number().min(0),
+  cheques_rendidos: z.coerce.number().min(0),
   observaciones: z.string().max(255).optional().nullable(),
 });
 
@@ -49,7 +49,7 @@ class RepartoService {
        LEFT JOIN clientes_comercios c ON p.cliente_comercio_id = c.id
        WHERE p.distribuidora_id = ?
          AND p.deleted_at IS NULL
-         AND p.estado IN ('CONFIRMADO', 'DESPACHADO', 'PREPARADO', 'EN_REPARTO')
+         AND p.estado IN ('CONFIRMADO', 'EN_PREPARACION', 'DESPACHADO')
          ${filtroFecha}
        ORDER BY p.id DESC`,
       params,
@@ -93,15 +93,16 @@ class RepartoService {
 
   async asignarCamionLote(distribuidoraId, payload) {
     const data = asignarCamionSchema.parse(payload);
-    await pool.query(
+    const [res] = await pool.query(
       `UPDATE pedidos
        SET camion_asignado = ?
-       WHERE distribuidora_id = ? AND id IN (?) AND deleted_at IS NULL`,
-      [data.camion_asignado.trim(), distribuidoraId, data.pedido_ids],
+       WHERE distribuidora_id = ? AND id IN (?) AND deleted_at IS NULL
+         AND estado NOT IN ('ENTREGADO', 'CANCELADO')`,
+      [data.camion_asignado, distribuidoraId, data.pedido_ids],
     );
     return {
-      actualizados: data.pedido_ids.length,
-      camion_asignado: data.camion_asignado.trim(),
+      actualizados: res.affectedRows,
+      camion_asignado: data.camion_asignado,
     };
   }
 
@@ -127,26 +128,29 @@ class RepartoService {
       }
 
       const comercio = cliRows[0];
-      const nuevoSaldo = Number(comercio.current_balance) - data.monto;
+      const saldoAnterior = Number(comercio.current_balance);
+      const nuevoSaldo = Number((saldoAnterior - data.monto).toFixed(2));
 
       await connection.query(
-        `UPDATE clientes_comercios SET current_balance = ? WHERE id = ?`,
-        [nuevoSaldo, comercio.id],
+        `UPDATE clientes_comercios SET current_balance = ? WHERE id = ? AND distribuidora_id = ?`,
+        [nuevoSaldo, comercio.id, distribuidoraId],
       );
 
-      const concepto = `Cobro en calle (${data.metodo_pago})${data.notas ? ` - ${data.notas}` : ""}`;
       await connection.query(
-        `INSERT INTO cuenta_corriente_movimientos
-         (distribuidora_id, cliente_comercio_id, pedido_id, tipo, monto, saldo_resultante, concepto, registrado_por)
-         VALUES (?, ?, ?, 'PAGO_RECIBIDO', ?, ?, ?, ?)`,
+        `INSERT INTO cuenta_corriente_movimientos (
+          distribuidora_id, cliente_comercio_id, pedido_id, registrado_por_user_id,
+          tipo, metodo_pago, monto, saldo_anterior, saldo_posterior, observaciones
+        ) VALUES (?, ?, ?, ?, 'CREDITO_PAGO', ?, ?, ?, ?, ?)`,
         [
           distribuidoraId,
           comercio.id,
           data.pedido_id || null,
-          data.monto,
-          nuevoSaldo,
-          concepto,
           usuarioId,
+          data.metodo_pago,
+          data.monto,
+          saldoAnterior,
+          nuevoSaldo,
+          `Cobro en calle (${data.metodo_pago})${data.notas ? ` - ${data.notas}` : ""}`,
         ],
       );
 
@@ -156,7 +160,7 @@ class RepartoService {
         comercio_id: comercio.id,
         comercio_nombre: comercio.nombre_fantasia,
         monto_cobrado: data.monto,
-        saldo_anterior: Number(comercio.current_balance),
+        saldo_anterior: saldoAnterior,
         nuevo_saldo: nuevoSaldo,
       };
     } catch (error) {

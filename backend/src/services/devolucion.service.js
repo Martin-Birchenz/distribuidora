@@ -2,7 +2,7 @@ const { z } = require("zod");
 const pool = require("../config/db");
 
 const registrarDevolucionSchema = z.object({
-  motivo: z.string().min(3, "Indicá el motivo de la devolución"),
+  motivo: z.string().trim().min(3, "Indicá el motivo de la devolución").max(200),
   items: z
     .array(
       z.object({
@@ -77,7 +77,10 @@ class DevolucionService {
         montoAcreditado += importeItem;
 
         const nuevaCantidad = orig.cantidad - devItem.cantidad_devuelta;
-        const nuevoSubtotal = Number(orig.precio_unitario) * nuevaCantidad;
+        const nuevoSubtotal = Number(
+          (Number(orig.precio_unitario) * nuevaCantidad).toFixed(2),
+        );
+        orig.cantidad = nuevaCantidad;
 
         await connection.query(
           `UPDATE pedido_items SET cantidad = ?, subtotal = ? WHERE id = ?`,
@@ -94,45 +97,59 @@ class DevolucionService {
 
       const nuevoTotalPedido = Math.max(
         0,
-        Number(pedido.total) - montoAcreditado,
+        Number((Number(pedido.total) - montoAcreditado).toFixed(2)),
       );
       const nuevoEstado = nuevoTotalPedido === 0 ? "CANCELADO" : pedido.estado;
 
       await connection.query(
-        `UPDATE pedidos SET total = ?, estado = ? WHERE id = ?`,
-        [nuevoTotalPedido, nuevoEstado, pedidoId],
+        `UPDATE pedidos SET total = ?, estado = ? WHERE id = ? AND distribuidora_id = ?`,
+        [nuevoTotalPedido, nuevoEstado, pedidoId, distribuidoraId],
       );
+
+      montoAcreditado = Number(montoAcreditado.toFixed(2));
+      let saldoResultante = null;
 
       if (
         pedido.condicion_pago === "CUENTA_CORRIENTE" &&
-        pedido.cliente_comercio_id
+        pedido.cliente_comercio_id &&
+        montoAcreditado > 0
       ) {
         const [cliRows] = await connection.query(
-          `SELECT current_balance FROM clientes_comercios WHERE id = ? FOR UPDATE`,
-          [pedido.cliente_comercio_id],
+          `SELECT current_balance FROM clientes_comercios
+           WHERE id = ? AND distribuidora_id = ? FOR UPDATE`,
+          [pedido.cliente_comercio_id, distribuidoraId],
         );
 
         if (cliRows.length > 0) {
-          const nuevoSaldo =
-            Number(cliRows[0].current_balance) - montoAcreditado;
+          const saldoAnterior = Number(cliRows[0].current_balance);
+          const saldoPosterior = Number(
+            (saldoAnterior - montoAcreditado).toFixed(2),
+          );
+          saldoResultante = saldoPosterior;
 
           await connection.query(
-            `UPDATE clientes_comercios SET current_balance = ? WHERE id = ?`,
-            [nuevoSaldo, pedido.cliente_comercio_id],
+            `UPDATE clientes_comercios SET current_balance = ?
+             WHERE id = ? AND distribuidora_id = ?`,
+            [saldoPosterior, pedido.cliente_comercio_id, distribuidoraId],
           );
 
           await connection.query(
-            `INSERT INTO cuenta_corriente_movimientos
-             (distribuidora_id, cliente_comercio_id, pedido_id, tipo, monto, saldo_resultante, concepto, registrado_por)
-             VALUES (?, ?, ?, 'NOTA_CREDITO', ?, ?, ?, ?)`,
+            `INSERT INTO cuenta_corriente_movimientos (
+              distribuidora_id, cliente_comercio_id, pedido_id, registrado_por_user_id,
+              tipo, monto, saldo_anterior, saldo_posterior, observaciones
+            ) VALUES (?, ?, ?, ?, 'NOTA_CREDITO_DEVOLUCION', ?, ?, ?, ?)`,
             [
               distribuidoraId,
               pedido.cliente_comercio_id,
               pedidoId,
-              montoAcreditado,
-              nuevoSaldo,
-              `Devolución Pedido ${pedido.numero_pedido}: ${data.motivo}`,
               usuarioId,
+              montoAcreditado,
+              saldoAnterior,
+              saldoPosterior,
+              `Devolución Pedido ${pedido.numero_pedido}: ${data.motivo}`.slice(
+                0,
+                255,
+              ),
             ],
           );
         }
@@ -151,6 +168,7 @@ class DevolucionService {
         pedido_id: pedidoId,
         numero_pedido: pedido.numero_pedido,
         monto_acreditado: montoAcreditado,
+        saldo_cuenta_corriente: saldoResultante,
         nuevo_total_pedido: nuevoTotalPedido,
         nuevo_estado: nuevoEstado,
       };

@@ -1,5 +1,19 @@
 const pool = require("../config/db");
 
+const TENANT_COLUMNS = `id, nombre_fantasia, slug, plan_type, has_web_portal, has_ai_addon, max_preventistas, is_active`;
+
+function toTenant(row) {
+  return {
+    id: row.id,
+    nombreFantasia: row.nombre_fantasia,
+    slug: row.slug,
+    planType: row.plan_type,
+    hasWebPortal: Boolean(row.has_web_portal),
+    hasAiAddon: Boolean(row.has_ai_addon),
+    maxPreventistas: row.max_preventistas,
+  };
+}
+
 const requireInternalTenant = async (req, res, next) => {
   try {
     if (!req.user) {
@@ -8,32 +22,42 @@ const requireInternalTenant = async (req, res, next) => {
         .json({ success: false, message: "No autenticado" });
     }
 
+    const esSuperAdmin = req.user.role === "SUPERADMIN";
+    let distribuidoraId;
+
     // SuperAdmin puede auditar o configurar cualquier distribuidora vía header
-    if (req.user.role === "SUPERADMIN") {
-      const targetId = Number(req.headers["x-distribuidora-id"]);
-      if (!targetId) {
+    if (esSuperAdmin) {
+      distribuidoraId = Number(req.headers["x-distribuidora-id"]);
+      if (!Number.isInteger(distribuidoraId) || distribuidoraId <= 0) {
         return res.status(400).json({
           success: false,
           message: "SuperAdmin debe especificar el header x-distribuidora-id",
         });
       }
-      req.distribuidoraId = targetId;
-      return next();
-    }
-
-    if (!req.user.distribuidoraId) {
-      return res.status(403).json({
-        success: false,
-        message: "Usuario sin distribuidora asignada",
-      });
+    } else {
+      distribuidoraId = req.user.distribuidoraId;
+      if (!distribuidoraId) {
+        return res.status(403).json({
+          success: false,
+          message: "Usuario sin distribuidora asignada",
+        });
+      }
     }
 
     const [rows] = await pool.query(
-      "SELECT is_active FROM distribuidoras WHERE id = ? AND deleted_at IS NULL LIMIT 1",
-      [req.user.distribuidoraId],
+      `SELECT ${TENANT_COLUMNS} FROM distribuidoras WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
+      [distribuidoraId],
     );
 
-    if (rows.length === 0 || !rows[0].is_active) {
+    if (rows.length === 0) {
+      return res.status(esSuperAdmin ? 404 : 403).json({
+        success: false,
+        message: "Distribuidora no encontrada",
+      });
+    }
+
+    // El SuperAdmin puede entrar en modo soporte aunque la cuenta esté suspendida
+    if (!esSuperAdmin && !rows[0].is_active) {
       return res.status(403).json({
         success: false,
         message:
@@ -41,7 +65,8 @@ const requireInternalTenant = async (req, res, next) => {
       });
     }
 
-    req.distribuidoraId = req.user.distribuidoraId;
+    req.distribuidoraId = distribuidoraId;
+    req.tenant = toTenant(rows[0]);
     next();
   } catch (error) {
     next(error);
@@ -50,7 +75,7 @@ const requireInternalTenant = async (req, res, next) => {
 
 const resolvePublicTenant = async (req, res, next) => {
   try {
-    const slug = (req.params.slug || req.headers["x-tenant-slug"] || "")
+    const slug = String(req.params.slug || req.headers["x-tenant-slug"] || "")
       .toLowerCase()
       .trim();
 
@@ -62,7 +87,7 @@ const resolvePublicTenant = async (req, res, next) => {
     }
 
     const [rows] = await pool.query(
-      `SELECT id, nombre_fantasia, slug, plan_type, has_web_portal, is_active
+      `SELECT ${TENANT_COLUMNS}
        FROM distribuidoras
        WHERE slug = ? AND deleted_at IS NULL
        LIMIT 1`,
@@ -85,10 +110,20 @@ const resolvePublicTenant = async (req, res, next) => {
 
     req.distribuidoraId = rows[0].id;
     req.distribuidora = rows[0];
+    req.tenant = toTenant(rows[0]);
     next();
   } catch (error) {
     next(error);
   }
 };
 
-module.exports = { requireInternalTenant, resolvePublicTenant };
+/** Bloquea funciones de pago (add-ons) que el plan de la distribuidora no incluye. */
+const requireAddon = (flag, nombre) => (req, res, next) => {
+  if (req.user?.role === "SUPERADMIN" || req.tenant?.[flag]) return next();
+  return res.status(402).json({
+    success: false,
+    message: `${nombre} no está incluido en el plan de esta distribuidora. Contactá a soporte para activarlo.`,
+  });
+};
+
+module.exports = { requireInternalTenant, resolvePublicTenant, requireAddon };

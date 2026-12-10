@@ -2,6 +2,15 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
 
+// Hash señuelo: iguala el tiempo de respuesta cuando el usuario no existe
+const DUMMY_HASH = bcrypt.hashSync("usuario-inexistente", 10);
+
+function httpError(statusCode, message) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
 class AuthService {
   async loginInterno({ email, password }) {
     const [rows] = await pool.query(
@@ -15,32 +24,20 @@ class AuthService {
       [email],
     );
 
-    if (rows.length === 0) {
-      const err = new Error("Credenciales inválidas");
-      err.statusCode = 401;
-      throw err;
-    }
-
     const user = rows[0];
-    if (!user.is_active) {
-      const err = new Error("Usuario deshabilitado");
-      err.statusCode = 403;
-      throw err;
-    }
+    const validPass = await bcrypt.compare(
+      password,
+      user?.password_hash || DUMMY_HASH,
+    );
 
+    // Primero la contraseña: no revelar si el email existe o está deshabilitado
+    if (!user || !validPass) throw httpError(401, "Credenciales inválidas");
+    if (!user.is_active) throw httpError(403, "Usuario deshabilitado");
     if (user.role !== "SUPERADMIN" && !user.distribuidora_activa) {
-      const err = new Error(
+      throw httpError(
+        403,
         "La cuenta de la distribuidora se encuentra suspendida",
       );
-      err.statusCode = 403;
-      throw err;
-    }
-
-    const validPass = await bcrypt.compare(password, user.password_hash);
-    if (!validPass) {
-      const err = new Error("Credenciales inválidas");
-      err.statusCode = 401;
-      throw err;
     }
 
     const token = jwt.sign(
@@ -48,6 +45,7 @@ class AuthService {
         userId: user.id,
         distribuidoraId: user.distribuidora_id,
         role: user.role,
+        type: "STAFF",
       },
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || "12h" },
@@ -75,31 +73,27 @@ class AuthService {
       `SELECT id, nombre_fantasia, cuit, lista_precio_default, credit_limit, current_balance, web_access_enabled, web_pin_hash
        FROM clientes_comercios
        WHERE distribuidora_id = ?
-         AND (cuit = ? OR codigo_interno = ?)
+         AND (REPLACE(REPLACE(cuit, '-', ''), ' ', '') = ? OR codigo_interno = ?)
          AND is_active = 1
          AND deleted_at IS NULL
        LIMIT 1`,
-      [distribuidoraId, identificador, identificador],
+      [distribuidoraId, identificador.replace(/[\s-]/g, ""), identificador],
     );
 
-    if (
-      rows.length === 0 ||
-      !rows[0].web_access_enabled ||
-      !rows[0].web_pin_hash
-    ) {
-      const err = new Error(
-        "Comercio no encontrado o sin acceso web mayorista habilitado",
-      );
-      err.statusCode = 401;
-      throw err;
-    }
-
     const comercio = rows[0];
-    const validPin = await bcrypt.compare(pin, comercio.web_pin_hash);
-    if (!validPin) {
-      const err = new Error("PIN de acceso incorrecto");
-      err.statusCode = 401;
-      throw err;
+    const habilitado = Boolean(
+      comercio?.web_access_enabled && comercio?.web_pin_hash,
+    );
+    const validPin = await bcrypt.compare(
+      pin,
+      habilitado ? comercio.web_pin_hash : DUMMY_HASH,
+    );
+
+    if (!habilitado || !validPin) {
+      throw httpError(
+        401,
+        "CUIT/código o PIN incorrectos, o el comercio no tiene acceso web habilitado",
+      );
     }
 
     const token = jwt.sign(

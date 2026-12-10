@@ -3,8 +3,14 @@ const multer = require("multer");
 const catalogoController = require("../controllers/catalogo.controller");
 const clienteController = require("../controllers/cliente.controller");
 const pedidoController = require("../controllers/pedido.controller");
+const { z } = require("zod");
 const { authenticate, requireRole } = require("../middlewares/auth.middleware");
-const { requireInternalTenant } = require("../middlewares/tenant.middleware");
+const {
+  requireInternalTenant,
+  requireAddon,
+} = require("../middlewares/tenant.middleware");
+const { aiLimiter } = require("../middlewares/rateLimit.middleware");
+const { auditar } = require("../services/audit.service");
 const { validate } = require("../middlewares/validate.middleware");
 const { sendSuccess } = require("../middlewares/response.middleware");
 const {
@@ -34,7 +40,32 @@ const arcaFacturacionService = require("../services/arcaFacturacion.service");
 const router = Router();
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const ok = /\.(xlsx|xls|csv)$/i.test(file.originalname || "");
+    if (ok) return cb(null, true);
+    const err = new Error("Formato no soportado. Subí un archivo .xlsx, .xls o .csv");
+    err.statusCode = 400;
+    return cb(err);
+  },
+});
+
+const requireIA = [
+  requireAddon("hasAiAddon", "El asistente de inteligencia artificial"),
+  aiLimiter,
+];
+
+const aplicarPreciosSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        producto_id: z.coerce.number().int().positive(),
+        nuevo_costo: z.coerce.number().nonnegative().finite(),
+        nuevo_precio_mayorista: z.coerce.number().positive().finite(),
+      }),
+    )
+    .min(1, "Seleccioná al menos un producto")
+    .max(2000),
 });
 
 router.use(authenticate, requireInternalTenant);
@@ -80,6 +111,7 @@ router.post(
 router.post(
   "/productos/sugerir-precios-ia",
   requireRole("SUPERADMIN", "ADMIN"),
+  ...requireIA,
   async (req, res, next) => {
     try {
       const { lista_texto = "", margen_porcentaje = 20 } = req.body || {};
@@ -97,24 +129,20 @@ router.post(
 router.post(
   "/productos/aplicar-precios-ia",
   requireRole("SUPERADMIN", "ADMIN"),
+  validate(aplicarPreciosSchema),
   async (req, res, next) => {
     try {
-      const { items = [] } = req.body || {};
-      let actualizados = 0;
-
-      for (const item of items) {
-        if (!item?.producto_id) continue;
-        await catalogoService.actualizarProducto(
-          req.distribuidoraId,
-          Number(item.producto_id),
-          {
-            costo_reposicion: Number(item.nuevo_costo),
-            precio_mayorista: Number(item.nuevo_precio_mayorista),
-          },
-        );
-        actualizados++;
-      }
-
+      const { actualizados } = await catalogoService.actualizarPreciosLote(
+        req.distribuidoraId,
+        req.body.items,
+      );
+      auditar(
+        req,
+        "PRECIOS_ACTUALIZADOS",
+        "producto",
+        null,
+        `${actualizados} productos con costo y precio mayorista actualizados desde lista de proveedor`,
+      );
       return sendSuccess(
         res,
         { actualizados },
@@ -151,12 +179,19 @@ router.post(
   validate(crearPedidoInternoSchema),
   pedidoController.crearInterno,
 );
-router.post("/pedidos/parse-whatsapp", async (req, res, next) => {
+router.post("/pedidos/parse-whatsapp", ...requireIA, async (req, res, next) => {
   try {
-    const texto = req.body?.texto || "";
+    const texto = String(req.body?.texto || "");
     if (!texto.trim()) {
       const err = new Error(
         "Pegá un mensaje de texto de WhatsApp para analizar.",
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+    if (texto.length > 4000) {
+      const err = new Error(
+        "El mensaje es demasiado largo (máximo 4000 caracteres). Pegalo en partes.",
       );
       err.statusCode = 400;
       throw err;
@@ -186,6 +221,13 @@ router.post(
         Number(req.params.id),
         req.user.userId,
         req.body,
+      );
+      auditar(
+        req,
+        "DEVOLUCION",
+        "pedido",
+        result.pedido_id,
+        `Devolución en ${result.numero_pedido}: crédito $${result.monto_acreditado}`,
       );
       return sendSuccess(
         res,
@@ -252,6 +294,13 @@ router.post(
         req.distribuidoraId,
         req.body,
       );
+      auditar(
+        req,
+        "CAMION_ASIGNADO",
+        "pedido",
+        null,
+        `${result.actualizados} pedidos asignados a ${result.camion_asignado}`,
+      );
       return sendSuccess(res, result, "Camión asignado a los pedidos");
     } catch (error) {
       next(error);
@@ -265,6 +314,13 @@ router.post("/reparto/cobros", async (req, res, next) => {
       req.distribuidoraId,
       req.user.userId,
       req.body,
+    );
+    auditar(
+      req,
+      "COBRO_CALLE",
+      "cliente_comercio",
+      result.comercio_id,
+      `Cobro en calle $${result.monto_cobrado} a ${result.comercio_nombre}. Saldo: $${result.nuevo_saldo}`,
     );
     return sendSuccess(res, result, "Cobro registrado en cuenta corriente");
   } catch (error) {
@@ -281,6 +337,13 @@ router.post(
         req.distribuidoraId,
         req.user.userId,
         req.body,
+      );
+      auditar(
+        req,
+        "RENDICION_REPARTO",
+        "reparto_rendicion",
+        result.rendicion_id,
+        `Rendición ${result.camion_asignado} ${result.fecha_reparto}: diferencia $${result.diferencia_caja}`,
       );
       return sendSuccess(res, result, "Cierre de reparto registrado");
     } catch (error) {

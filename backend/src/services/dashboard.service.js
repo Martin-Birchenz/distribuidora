@@ -1,39 +1,13 @@
 const pool = require("../config/db");
 
 class DashboardService {
-  async registrarAuditoria(
-    distribuidoraId,
-    usuarioId,
-    accion,
-    entidad,
-    entidadId,
-    detalle,
-  ) {
-    try {
-      await pool.query(
-        `INSERT INTO audit_logs (distribuidora_id, usuario_id, accion, entidad, entidad_id, detalle)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          distribuidoraId,
-          usuarioId || null,
-          accion,
-          entidad,
-          entidadId || null,
-          detalle,
-        ],
-      );
-    } catch (err) {
-      console.error("Error registrando audit_log:", err.message);
-    }
-  }
-
   async obtenerResumenEjecutivo(distribuidoraId) {
     // 1. Ventas del día y del mes
     const [[ventasStats]] = await pool.query(
       `SELECT
-         COALESCE(SUM(CASE WHEN DATE(created_at) = CURDATE() THEN total ELSE 0 END), 0) AS ventas_hoy,
+         COALESCE(SUM(CASE WHEN DATE(created_at) = CURDATE() AND estado != 'PENDIENTE_APROBACION' THEN total ELSE 0 END), 0) AS ventas_hoy,
          COUNT(CASE WHEN DATE(created_at) = CURDATE() THEN 1 END) AS pedidos_hoy,
-         COALESCE(SUM(CASE WHEN YEAR(created_at) = YEAR(CURDATE()) AND MONTH(created_at) = MONTH(CURDATE()) THEN total ELSE 0 END), 0) AS ventas_mes,
+         COALESCE(SUM(CASE WHEN YEAR(created_at) = YEAR(CURDATE()) AND MONTH(created_at) = MONTH(CURDATE()) AND estado != 'PENDIENTE_APROBACION' THEN total ELSE 0 END), 0) AS ventas_mes,
          COUNT(CASE WHEN estado = 'PENDIENTE_APROBACION' THEN 1 END) AS pendientes_aprobacion
        FROM pedidos
        WHERE distribuidora_id = ? AND deleted_at IS NULL AND estado != 'CANCELADO'`,
@@ -64,11 +38,12 @@ class DashboardService {
       [distribuidoraId],
     );
 
-    // 4. Productos con stock crítico (<= 10 bultos)
+    // 4. Productos en o por debajo de su stock mínimo configurado
     const [stockCritico] = await pool.query(
-      `SELECT id, sku, nombre, unidad_venta, stock_actual
+      `SELECT id, sku, nombre, unidad_venta, stock_actual, stock_minimo
        FROM productos
-       WHERE distribuidora_id = ? AND is_active = 1 AND deleted_at IS NULL AND stock_actual <= 10
+       WHERE distribuidora_id = ? AND is_active = 1 AND deleted_at IS NULL
+         AND stock_actual <= stock_minimo
        ORDER BY stock_actual ASC
        LIMIT 8`,
       [distribuidoraId],

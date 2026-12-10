@@ -1,50 +1,20 @@
 const XLSX = require("xlsx");
 const pool = require("../config/db");
-const { excelProductoRowSchema } = require("../schemas/catalogo.schema");
+const {
+  excelProductoRowSchema,
+  pickCol,
+  ALIAS_EXCEL,
+} = require("../schemas/catalogo.schema");
 
-// Normaliza nombres de columnas del Excel (ignora mayúsculas, tildes y espacios)
-function normalizarFilaExcel(rawRow) {
-  const clean = {};
-  for (const [k, v] of Object.entries(rawRow)) {
-    const key = String(k)
-      .trim()
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/\s+/g, "_");
-    clean[key] = v;
-  }
+const MAX_FILAS_EXCEL = 5000;
 
-  return {
-    SKU: String(clean.sku ?? clean.codigo ?? clean.cod ?? "").trim(),
-    Nombre: String(
-      clean.nombre ?? clean.producto ?? clean.descripcion ?? "",
-    ).trim(),
-    Categoria:
-      String(clean.categoria ?? clean.rubro ?? "General").trim() || "General",
-    Unidad_Venta:
-      String(
-        clean.unidad_venta ?? clean.presentacion ?? clean.unidad ?? "Unidad",
-      ).trim() || "Unidad",
-    Precio_Minorista: Number(
-      clean.precio_minorista ??
-        clean.minorista ??
-        clean.precio_publico ??
-        clean.precio_mayorista ??
-        clean.mayorista ??
-        0,
-    ),
-    Precio_Mayorista: Number(
-      clean.precio_mayorista ?? clean.mayorista ?? clean.precio ?? 0,
-    ),
-    Precio_Especial:
-      clean.precio_especial !== undefined && clean.precio_especial !== ""
-        ? Number(clean.precio_especial)
-        : undefined,
-    Stock_Inicial: Number(
-      clean.stock_inicial ?? clean.stock ?? clean.cantidad ?? 0,
-    ),
-  };
+function esFilaVaciaOTotal(row) {
+  const sku = String(pickCol(row, ALIAS_EXCEL.sku) ?? "").trim().toUpperCase();
+  const nombre = String(pickCol(row, ALIAS_EXCEL.nombre) ?? "")
+    .trim()
+    .toUpperCase();
+  if (!sku && !nombre) return true;
+  return ["TOTAL", "TOTALES"].includes(sku) || ["TOTAL", "TOTALES"].includes(nombre);
 }
 
 class CatalogoService {
@@ -102,14 +72,38 @@ class CatalogoService {
     return rows;
   }
 
+  /**
+   * Catálogo del portal público. Cada visitante ve un único precio:
+   * invitados el minorista; comercios logueados el de su lista asignada.
+   * Nunca se exponen las otras listas ni el costo.
+   */
   async listarCatalogoPublico(
     distribuidoraId,
     { q = "", categoria_id = null } = {},
+    comercioId = null,
   ) {
+    let lista = "MINORISTA";
+    if (comercioId) {
+      const [cliRows] = await pool.query(
+        `SELECT lista_precio_default FROM clientes_comercios
+         WHERE id = ? AND distribuidora_id = ? AND is_active = 1 AND deleted_at IS NULL
+         LIMIT 1`,
+        [comercioId, distribuidoraId],
+      );
+      if (cliRows[0]?.lista_precio_default) {
+        lista = cliRows[0].lista_precio_default;
+      }
+    }
+    const precioCol = {
+      MINORISTA: "precio_minorista",
+      MAYORISTA: "precio_mayorista",
+      ESPECIAL: "precio_especial",
+    }[lista];
+
     let sql = `
       SELECT p.id, p.categoria_id, c.nombre AS categoria_nombre, p.sku, p.nombre, p.marca,
-             p.unidad_venta, p.image_url, p.precio_minorista, p.precio_mayorista, p.precio_especial,
-             p.stock_actual
+             p.unidad_venta, p.image_url, p.${precioCol} AS precio,
+             GREATEST(p.stock_actual, 0) AS stock_actual
       FROM productos p
       LEFT JOIN categorias c ON p.categoria_id = c.id
       WHERE p.distribuidora_id = ?
@@ -133,7 +127,7 @@ class CatalogoService {
     sql += ` ORDER BY c.orden ASC, p.nombre ASC`;
 
     const [rows] = await pool.query(sql, params);
-    return rows;
+    return { lista_aplicada: lista, productos: rows };
   }
 
   async crearProducto(distribuidoraId, data) {
@@ -215,6 +209,35 @@ class CatalogoService {
     return { updated: true };
   }
 
+  /** Aplica costo y precio mayorista sugeridos (lista de proveedor) en una sola transacción. */
+  async actualizarPreciosLote(distribuidoraId, items) {
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      let actualizados = 0;
+      for (const item of items) {
+        const [res] = await connection.query(
+          `UPDATE productos SET costo_reposicion = ?, precio_mayorista = ?
+           WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL`,
+          [
+            item.nuevo_costo,
+            item.nuevo_precio_mayorista,
+            item.producto_id,
+            distribuidoraId,
+          ],
+        );
+        actualizados += res.affectedRows;
+      }
+      await connection.commit();
+      return { actualizados };
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+  }
+
   async ajustarStock(distribuidoraId, productoId, cantidad) {
     const connection = await pool.getConnection();
     try {
@@ -246,7 +269,12 @@ class CatalogoService {
       );
 
       await connection.commit();
-      return { id: productoId, stock_actual: nuevoStock };
+      return {
+        id: productoId,
+        nombre: rows[0].nombre,
+        stock_anterior: rows[0].stock_actual,
+        stock_actual: nuevoStock,
+      };
     } catch (error) {
       await connection.rollback();
       throw error;
@@ -255,32 +283,32 @@ class CatalogoService {
     }
   }
 
+  /**
+   * Importa o actualiza productos desde Excel.
+   * - Productos nuevos: requieren nombre y al menos un precio.
+   * - Productos existentes (mismo SKU): solo se actualizan las columnas presentes
+   *   en la planilla. Una lista de precios sin columna de stock NO toca el stock.
+   */
   async importarDesdeExcel(distribuidoraId, fileBuffer) {
-    const workbook = XLSX.read(fileBuffer, { type: "buffer" });
+    let workbook;
+    try {
+      workbook = XLSX.read(fileBuffer, { type: "buffer", cellFormula: false, cellHTML: false });
+    } catch {
+      const err = new Error("No pudimos leer el archivo. Subí un Excel .xlsx o .xls válido.");
+      err.statusCode = 400;
+      throw err;
+    }
 
-    // Buscar la primera hoja con datos
     let rawRows = [];
+    let filaOffset = 2;
     for (const sheetName of workbook.SheetNames) {
       const sheetData = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
         defval: "",
       });
-      if (sheetData.length > 0) {
-        rawRows = sheetData.map(normalizarFilaExcel).filter((r) => {
-          const skuUpper = String(r.SKU || "")
-            .trim()
-            .toUpperCase();
-          const nombreUpper = String(r.Nombre || "")
-            .trim()
-            .toUpperCase();
-          const tieneDatos = skuUpper !== "" || nombreUpper !== "";
-          const esTotal =
-            nombreUpper === "TOTALES" ||
-            nombreUpper === "TOTAL" ||
-            skuUpper === "TOTAL" ||
-            skuUpper === "TOTALES";
-          return tieneDatos && !esTotal;
-        });
-        if (rawRows.length > 0) break;
+      const conDatos = sheetData.filter((r) => !esFilaVaciaOTotal(r));
+      if (conDatos.length > 0) {
+        rawRows = conDatos;
+        break;
       }
     }
 
@@ -291,51 +319,80 @@ class CatalogoService {
       err.statusCode = 400;
       throw err;
     }
+    if (rawRows.length > MAX_FILAS_EXCEL) {
+      const err = new Error(
+        `La planilla tiene ${rawRows.length} filas. El máximo por importación es ${MAX_FILAS_EXCEL}; dividila en partes.`,
+      );
+      err.statusCode = 400;
+      throw err;
+    }
 
     const filasValidas = [];
     const errores = [];
     const skusVistos = new Set();
 
     rawRows.forEach((row, index) => {
-      const numeroFila = index + 2;
+      const numeroFila = (row.__rowNum__ ?? index + filaOffset - 1) + 1;
       const parsed = excelProductoRowSchema.safeParse(row);
 
       if (!parsed.success) {
-        const msgs = parsed.error.issues
-          .map((i) => `${i.path.join(".")}: ${i.message}`)
-          .join(" | ");
-        errores.push({ fila: numeroFila, error: msgs });
+        errores.push({
+          fila: numeroFila,
+          error: parsed.error.issues
+            .map((i) => `${i.path.join(".") || "fila"}: ${i.message}`)
+            .join(" | "),
+        });
         return;
       }
 
       const item = parsed.data;
-      if (skusVistos.has(item.SKU.toUpperCase())) {
+      const skuKey = item.SKU.toUpperCase();
+      if (skusVistos.has(skuKey)) {
         errores.push({
           fila: numeroFila,
           error: `SKU duplicado dentro del archivo: ${item.SKU}`,
         });
         return;
       }
-
-      skusVistos.add(item.SKU.toUpperCase());
-      filasValidas.push({
-        ...item,
-        Precio_Especial: item.Precio_Especial ?? item.Precio_Mayorista,
-      });
+      skusVistos.add(skuKey);
+      filasValidas.push({ ...item, fila: numeroFila });
     });
-
-    if (errores.length > 0) {
-      const err = new Error(
-        `Se encontraron ${errores.length} errores en el Excel. Corregilos antes de importar.`,
-      );
-      err.statusCode = 400;
-      err.validationErrors = errores;
-      throw err;
-    }
 
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
+
+      const [existentes] = await connection.query(
+        `SELECT id, sku FROM productos WHERE distribuidora_id = ?`,
+        [distribuidoraId],
+      );
+      const prodPorSku = new Map(
+        existentes.map((p) => [String(p.sku).toUpperCase(), p.id]),
+      );
+
+      // Validaciones que dependen de si el producto ya existe
+      for (const item of filasValidas) {
+        if (prodPorSku.has(item.SKU.toUpperCase())) continue;
+        const precioBase = item.Precio_Mayorista ?? item.Precio_Minorista;
+        if (!item.Nombre) {
+          errores.push({ fila: item.fila, error: `Producto nuevo ${item.SKU} sin nombre` });
+        } else if (precioBase === undefined || precioBase <= 0) {
+          errores.push({
+            fila: item.fila,
+            error: `Producto nuevo ${item.SKU} sin precio mayorista ni minorista`,
+          });
+        }
+      }
+
+      if (errores.length > 0) {
+        errores.sort((a, b) => a.fila - b.fila);
+        const err = new Error(
+          `Se encontraron ${errores.length} errores en el Excel. Corregilos antes de importar; no se guardó ningún cambio.`,
+        );
+        err.statusCode = 400;
+        err.validationErrors = errores;
+        throw err;
+      }
 
       const [catsExistentes] = await connection.query(
         `SELECT id, LOWER(nombre) AS nombre_lower FROM categorias WHERE distribuidora_id = ? AND deleted_at IS NULL`,
@@ -343,56 +400,80 @@ class CatalogoService {
       );
       const catMap = new Map(catsExistentes.map((c) => [c.nombre_lower, c.id]));
 
-      let insertadosOActualizados = 0;
+      const obtenerCategoriaId = async (nombre) => {
+        const key = nombre.toLowerCase();
+        if (catMap.has(key)) return catMap.get(key);
+        const [catRes] = await connection.query(
+          `INSERT INTO categorias (distribuidora_id, nombre, orden) VALUES (?, ?, 99)`,
+          [distribuidoraId, nombre],
+        );
+        catMap.set(key, catRes.insertId);
+        return catRes.insertId;
+      };
+
+      let creados = 0;
+      let actualizados = 0;
 
       for (const item of filasValidas) {
-        const catKey = item.Categoria.toLowerCase();
-        let categoriaId = catMap.get(catKey);
+        const existenteId = prodPorSku.get(item.SKU.toUpperCase());
 
-        if (!categoriaId) {
-          const [catRes] = await connection.query(
-            `INSERT INTO categorias (distribuidora_id, nombre, orden) VALUES (?, ?, 99)`,
-            [distribuidoraId, item.Categoria],
+        if (!existenteId) {
+          const mayorista = item.Precio_Mayorista ?? item.Precio_Minorista;
+          const categoriaId = await obtenerCategoriaId(item.Categoria || "General");
+          await connection.query(
+            `INSERT INTO productos (
+              distribuidora_id, categoria_id, sku, nombre, marca, unidad_venta,
+              precio_minorista, precio_mayorista, precio_especial, costo_reposicion, stock_actual
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              distribuidoraId,
+              categoriaId,
+              item.SKU,
+              item.Nombre,
+              item.Marca || null,
+              item.Unidad_Venta || "Bulto",
+              item.Precio_Minorista ?? mayorista,
+              mayorista,
+              item.Precio_Especial ?? mayorista,
+              item.Costo_Reposicion ?? 0,
+              item.Stock ?? 0,
+            ],
           );
-          categoriaId = catRes.insertId;
-          catMap.set(catKey, categoriaId);
+          creados++;
+          continue;
         }
 
-        await connection.query(
-          `INSERT INTO productos (
-            distribuidora_id, categoria_id, sku, nombre, unidad_venta,
-            precio_minorista, precio_mayorista, precio_especial, stock_actual, is_active, deleted_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NULL)
-          ON DUPLICATE KEY UPDATE
-            categoria_id = VALUES(categoria_id),
-            nombre = VALUES(nombre),
-            unidad_venta = VALUES(unidad_venta),
-            precio_minorista = VALUES(precio_minorista),
-            precio_mayorista = VALUES(precio_mayorista),
-            precio_especial = VALUES(precio_especial),
-            stock_actual = VALUES(stock_actual),
-            is_active = 1,
-            deleted_at = NULL`,
-          [
-            distribuidoraId,
-            categoriaId,
-            item.SKU,
-            item.Nombre,
-            item.Unidad_Venta,
-            item.Precio_Minorista,
-            item.Precio_Mayorista,
-            item.Precio_Especial,
-            item.Stock_Inicial,
-          ],
-        );
+        const sets = ["is_active = 1", "deleted_at = NULL"];
+        const values = [];
+        const set = (col, val) => {
+          if (val === undefined) return;
+          sets.push(`${col} = ?`);
+          values.push(val);
+        };
+        if (item.Categoria) set("categoria_id", await obtenerCategoriaId(item.Categoria));
+        set("nombre", item.Nombre);
+        set("marca", item.Marca);
+        set("unidad_venta", item.Unidad_Venta);
+        set("precio_minorista", item.Precio_Minorista);
+        set("precio_mayorista", item.Precio_Mayorista);
+        set("precio_especial", item.Precio_Especial);
+        set("costo_reposicion", item.Costo_Reposicion);
+        set("stock_actual", item.Stock);
 
-        insertadosOActualizados++;
+        values.push(existenteId, distribuidoraId);
+        await connection.query(
+          `UPDATE productos SET ${sets.join(", ")} WHERE id = ? AND distribuidora_id = ?`,
+          values,
+        );
+        actualizados++;
       }
 
       await connection.commit();
       return {
-        procesados: insertadosOActualizados,
-        mensaje: `${insertadosOActualizados} productos importados/actualizados correctamente.`,
+        procesados: creados + actualizados,
+        creados,
+        actualizados,
+        mensaje: `${creados} productos nuevos y ${actualizados} actualizados. Las columnas que no venían en la planilla no se modificaron.`,
       };
     } catch (error) {
       await connection.rollback();
