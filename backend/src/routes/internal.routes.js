@@ -31,6 +31,8 @@ const {
   registrarCobranzaSchema,
 } = require("../schemas/cuentaCorriente.schema");
 const catalogoService = require("../services/catalogo.service");
+const usuarioService = require("../services/usuario.service");
+const configuracionService = require("../services/configuracion.service");
 const aiParserService = require("../services/aiParser.service");
 const devolucionService = require("../services/devolucion.service");
 const repartoService = require("../services/reparto.service");
@@ -367,5 +369,87 @@ router.get(
     }
   },
 );
+
+// Equipo: usuarios de la distribuidora (solo Administración)
+const soloAdmin = requireRole("SUPERADMIN", "ADMIN");
+
+router.get("/usuarios", soloAdmin, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await usuarioService.listar(req.distribuidoraId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/usuarios", soloAdmin, async (req, res, next) => {
+  try {
+    const usuario = await usuarioService.crear(req.distribuidoraId, req.body);
+    auditar(
+      req,
+      "USUARIO_CREADO",
+      "usuario",
+      usuario.id,
+      `Alta de ${usuario.full_name} (${usuario.email}) como ${usuario.role}`,
+    );
+    return sendSuccess(res, usuario, "Usuario creado", 201);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch("/usuarios/:id", soloAdmin, async (req, res, next) => {
+  try {
+    const usuarioId = Number(req.params.id);
+    if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
+      const err = new Error("Usuario inválido");
+      err.statusCode = 400;
+      throw err;
+    }
+    const usuario = await usuarioService.actualizar(
+      req.distribuidoraId,
+      usuarioId,
+      req.body,
+      req.user.userId,
+    );
+    auditar(
+      req,
+      "USUARIO_ACTUALIZADO",
+      "usuario",
+      usuarioId,
+      `${usuario.full_name}: ${usuario.cambios.join(", ")}`,
+    );
+    return sendSuccess(res, usuario, "Usuario actualizado");
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Configuración de la distribuidora: marca, portal, cobros (solo Administración)
+router.get("/configuracion", soloAdmin, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await configuracionService.obtener(req.distribuidoraId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put("/configuracion", soloAdmin, async (req, res, next) => {
+  try {
+    const { configuracion, cambios } = await configuracionService.actualizar(
+      req.distribuidoraId,
+      req.body,
+    );
+    auditar(
+      req,
+      "CONFIGURACION_ACTUALIZADA",
+      "distribuidora",
+      req.distribuidoraId,
+      `Cambios: ${cambios.join(", ") || "ninguno"}`,
+    );
+    return sendSuccess(res, configuracion, "Configuración guardada");
+  } catch (error) {
+    next(error);
+  }
+});
 
 module.exports = router;

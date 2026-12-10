@@ -115,7 +115,7 @@ const comercioToken = (comercioId = 50, distribuidoraId = 1) =>
   );
 
 /** Distribuidora activa para requireInternalTenant / resolvePublicTenant */
-function tenantActivo(overrides = {}) {
+function tenantActivo(overrides = {}, usuario = {}) {
   const row = {
     id: 1,
     nombre_fantasia: "Distri Test",
@@ -127,7 +127,11 @@ function tenantActivo(overrides = {}) {
     is_active: 1,
     ...overrides,
   };
-  db.on(/FROM distribuidoras WHERE (id|slug) = \?/, [row]);
+  db.on(/FROM distribuidoras WHERE slug = \?/, [row]);
+  // Panel interno: distribuidora + estado del usuario (por defecto activo, rol del token)
+  db.on(/FROM distribuidoras d LEFT JOIN users u/, () => [
+    { ...row, usuario_activo: usuario.activo ?? 1, usuario_rol: usuario.rol },
+  ]);
   return row;
 }
 
