@@ -12,6 +12,8 @@ import {
   Menu,
   X,
   ArrowLeftRight,
+  Users,
+  Settings,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { puedeVer } from "../utils/roles";
@@ -33,6 +35,8 @@ export default function InternalLayout() {
       label: "Cuentas Corrientes",
       icon: Wallet,
     },
+    { id: "usuarios", to: "/app/usuarios", label: "Equipo", icon: Users },
+    { id: "configuracion", to: "/app/configuracion", label: "Configuración", icon: Settings },
   ].filter((item) => puedeVer(user?.role, item.id));
 
   const ROL_LABEL = {
