@@ -1,5 +1,6 @@
 const { z } = require("zod");
 const pool = require("../config/db");
+const { netoDebitadoPedido } = require("./cuentaCorrienteHelpers");
 
 const registrarDevolucionSchema = z.object({
   motivo: z.string().trim().min(3, "Indicá el motivo de la devolución").max(200),
@@ -109,11 +110,16 @@ class DevolucionService {
       montoAcreditado = Number(montoAcreditado.toFixed(2));
       let saldoResultante = null;
 
-      if (
-        pedido.condicion_pago === "CUENTA_CORRIENTE" &&
-        pedido.cliente_comercio_id &&
-        montoAcreditado > 0
-      ) {
+      // En cuenta corriente solo se acredita lo que el pedido efectivamente debitó
+      const creditoCuenta =
+        pedido.condicion_pago === "CUENTA_CORRIENTE" && pedido.cliente_comercio_id
+          ? Math.min(
+              montoAcreditado,
+              await netoDebitadoPedido(connection, distribuidoraId, pedidoId),
+            )
+          : 0;
+
+      if (creditoCuenta > 0) {
         const [cliRows] = await connection.query(
           `SELECT current_balance FROM clientes_comercios
            WHERE id = ? AND distribuidora_id = ? FOR UPDATE`,
@@ -123,7 +129,7 @@ class DevolucionService {
         if (cliRows.length > 0) {
           const saldoAnterior = Number(cliRows[0].current_balance);
           const saldoPosterior = Number(
-            (saldoAnterior - montoAcreditado).toFixed(2),
+            (saldoAnterior - creditoCuenta).toFixed(2),
           );
           saldoResultante = saldoPosterior;
 
@@ -143,7 +149,7 @@ class DevolucionService {
               pedido.cliente_comercio_id,
               pedidoId,
               usuarioId,
-              montoAcreditado,
+              creditoCuenta,
               saldoAnterior,
               saldoPosterior,
               `Devolución Pedido ${pedido.numero_pedido}: ${data.motivo}`.slice(
@@ -168,6 +174,7 @@ class DevolucionService {
         pedido_id: pedidoId,
         numero_pedido: pedido.numero_pedido,
         monto_acreditado: montoAcreditado,
+        credito_cuenta_corriente: creditoCuenta,
         saldo_cuenta_corriente: saldoResultante,
         nuevo_total_pedido: nuevoTotalPedido,
         nuevo_estado: nuevoEstado,

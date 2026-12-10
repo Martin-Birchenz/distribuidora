@@ -117,7 +117,8 @@ El sistema operativo de la distribuidora argentina chica y mediana: el preventis
 
 ## 8. Decisiones que requieren autorización del dueño
 
-1. **Esquema de base de datos:** el repo no lo tiene. Se necesita un `mysqldump --no-data` de producción para versionarlo y escribir migraciones seguras.
+1. ~~**Esquema de base de datos**~~ Resuelto: está versionado en `backend/db/schema.sql` a partir del respaldo del 10/12/2026.
+1b. **Bot de WhatsApp externo:** escribe pedidos directo en esta base sin pasar por las reglas del sistema (no debita la cuenta corriente). Hay que definir si pasa a usar la API o si se integra al producto.
 2. **ARCA real:** requiere certificado X.509 por distribuidora (homologación y producción) y definir quién lo tramita.
 3. **Proveedor de IA:** el modelo configurado (`gemini-3.8-flash`) tiene costo por uso; conviene definir el límite por plan.
 4. **Reglas comerciales:** en esta entrega el preventista queda limitado a la lista de precios del comercio (solo ADMIN puede aplicar otra). Confirmar que es la regla deseada.

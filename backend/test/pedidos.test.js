@@ -168,7 +168,8 @@ test("portal: un invitado compra a precio minorista y debe dejar contacto", asyn
   assert.ok(insert.params.includes("CONTADO_ENTREGA"), "un invitado no puede comprar en cuenta corriente");
 });
 
-function pedidoEnEstado(estado) {
+function pedidoEnEstado(estado, { netoDebitado = 500 } = {}) {
+  h.db.on(/AS neto/, [{ neto: netoDebitado }]);
   h.db.on(/SELECT \* FROM pedidos WHERE id = \?/, [
     {
       id: 10,
@@ -282,4 +283,16 @@ test("estados: el repartidor solo puede marcar entregas", async () => {
     body: { estado: "ENTREGADO" },
   });
   assert.equal(entregar.status, 200);
+});
+
+test("cancelar un pedido que nunca se debitó (cargado por un sistema externo) no acredita la cuenta", async () => {
+  h.tenantActivo();
+  pedidoEnEstado("DESPACHADO", { netoDebitado: 0 });
+  const res = await h.request("PATCH", "/internal/pedidos/10/estado", {
+    token: h.staffToken("ADMIN"),
+    body: { estado: "CANCELADO" },
+  });
+  assert.equal(res.status, 200);
+  assert.equal(h.db.queries(/INSERT INTO cuenta_corriente_movimientos/).length, 0);
+  assert.equal(h.db.queries(/UPDATE clientes_comercios SET current_balance/).length, 0);
 });

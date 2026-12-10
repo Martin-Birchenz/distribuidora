@@ -298,7 +298,7 @@ ORDER BY e.tabla, e.columna;
 --    cuenta_corriente_movimientos.metodo_pago: EFECTIVO, TRANSFERENCIA, CHEQUE, OTRO
 --    pedidos.estado: PENDIENTE_APROBACION, CONFIRMADO, EN_PREPARACION, DESPACHADO, ENTREGADO, CANCELADO
 --    pedidos.origen: CALLE_APP, ADMIN_MANUAL, WEB_B2B, WEB_MINORISTA
---    users.role: SUPERADMIN, ADMIN, DEPOSITO, PREVENTISTA (y REPARTIDOR si se usa ese rol)
+--    users.role: SUPERADMIN, ADMIN, DEPOSITO, PREVENTISTA (REPARTIDOR llega con migrations/001)
 SELECT table_name AS tabla, column_name AS columna, column_type AS tipo
 FROM information_schema.columns
 WHERE table_schema = DATABASE()
@@ -313,5 +313,23 @@ FROM comprobantes_fiscales
 WHERE estado = 'AUTORIZADO'
 GROUP BY distribuidora_id;
 
--- 4) Para versionar el esquema real en el repositorio (ejecutar en una terminal):
---    mysqldump --no-data --skip-comments --set-gtid-purged=OFF -h HOST -u USUARIO -p NOMBRE_BASE > backend/db/schema.sql
+-- 4) Pedidos en cuenta corriente que nunca debitaron la cuenta del comercio
+--    (por ejemplo, cargados directo en la base por el bot de WhatsApp externo).
+SELECT p.id, p.numero_pedido, p.estado, p.origen, p.total, c.nombre_fantasia
+FROM pedidos p
+JOIN clientes_comercios c ON c.id = p.cliente_comercio_id
+WHERE p.condicion_pago = 'CUENTA_CORRIENTE'
+  AND p.estado NOT IN ('PENDIENTE_APROBACION')
+  AND p.deleted_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM cuenta_corriente_movimientos m
+    WHERE m.pedido_id = p.id AND m.tipo = 'DEBITO_PEDIDO'
+  );
+
+-- 5) Comercios cuyo saldo no coincide con el último movimiento registrado
+SELECT c.id, c.nombre_fantasia, c.current_balance,
+       (SELECT m.saldo_posterior FROM cuenta_corriente_movimientos m
+        WHERE m.cliente_comercio_id = c.id ORDER BY m.id DESC LIMIT 1) AS saldo_ultimo_movimiento
+FROM clientes_comercios c
+WHERE c.deleted_at IS NULL
+HAVING saldo_ultimo_movimiento IS NOT NULL AND saldo_ultimo_movimiento <> current_balance;

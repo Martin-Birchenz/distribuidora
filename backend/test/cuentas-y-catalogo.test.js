@@ -20,6 +20,7 @@ test("devolución en cuenta corriente registra el movimiento con las columnas es
     { id: 1, producto_id: 3, nombre_snapshot: "Gaseosa", cantidad: 10, precio_unitario: 100, subtotal: 1000 },
   ]);
   h.db.on(/SELECT current_balance FROM clientes_comercios/, [{ current_balance: 1000 }]);
+  h.db.on(/AS neto/, [{ neto: 1000 }]);
 
   const res = await h.request("POST", "/internal/pedidos/10/devoluciones", {
     token: h.staffToken("DEPOSITO"),
@@ -184,4 +185,25 @@ test("la rendición espera el contado entregado más los cobros en calle del cam
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.equal(res.body.data.total_esperado, 12500);
   assert.equal(res.body.data.diferencia_caja, -500);
+});
+
+test("una devolución no acredita más de lo que el pedido debitó en la cuenta", async () => {
+  h.tenantActivo();
+  h.db.on(/FROM pedidos WHERE id = \? AND distribuidora_id = \? AND deleted_at IS NULL FOR UPDATE/, [
+    { id: 10, numero_pedido: "PED-1", cliente_comercio_id: 50, condicion_pago: "CUENTA_CORRIENTE", estado: "ENTREGADO", total: 1000 },
+  ]);
+  h.db.on(/FROM pedido_items WHERE pedido_id = \? FOR UPDATE/, [
+    { id: 1, producto_id: 3, nombre_snapshot: "Gaseosa", cantidad: 10, precio_unitario: 100, subtotal: 1000 },
+  ]);
+  h.db.on(/SELECT current_balance FROM clientes_comercios/, [{ current_balance: 5000 }]);
+  h.db.on(/AS neto/, [{ neto: 150 }]);
+
+  const res = await h.request("POST", "/internal/pedidos/10/devoluciones", {
+    token: h.staffToken("ADMIN"),
+    body: { motivo: "Vencidos", items: [{ producto_id: 3, cantidad_devuelta: 4 }] },
+  });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(res.body.data.monto_acreditado, 400);
+  assert.equal(res.body.data.credito_cuenta_corriente, 150);
+  assert.equal(res.body.data.saldo_cuenta_corriente, 4850);
 });

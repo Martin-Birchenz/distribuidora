@@ -1,5 +1,7 @@
 const pool = require("../config/db");
 
+const { netoDebitadoPedido } = require("./cuentaCorrienteHelpers");
+
 const PRECIO_COL_MAP = {
   MINORISTA: "precio_minorista",
   MAYORISTA: "precio_mayorista",
@@ -478,17 +480,23 @@ class PedidoService {
           );
         }
 
-        if (
+        const montoARevertir =
           pedido.cliente_comercio_id &&
           pedido.condicion_pago === "CUENTA_CORRIENTE"
-        ) {
+            ? Math.min(
+                Number(pedido.total),
+                await netoDebitadoPedido(connection, distribuidoraId, pedidoId),
+              )
+            : 0;
+
+        if (montoARevertir > 0) {
           const [cliRows] = await connection.query(
             `SELECT current_balance FROM clientes_comercios WHERE id = ? AND distribuidora_id = ? FOR UPDATE`,
             [pedido.cliente_comercio_id, distribuidoraId],
           );
           const saldoAnterior = Number(cliRows[0].current_balance);
           const saldoPosterior = Number(
-            (saldoAnterior - Number(pedido.total)).toFixed(2),
+            (saldoAnterior - montoARevertir).toFixed(2),
           );
 
           await connection.query(
@@ -506,7 +514,7 @@ class PedidoService {
               pedido.cliente_comercio_id,
               pedidoId,
               userId,
-              pedido.total,
+              montoARevertir,
               saldoAnterior,
               saldoPosterior,
               `Cancelación Pedido ${pedido.numero_pedido}`,

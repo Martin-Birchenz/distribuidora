@@ -50,9 +50,16 @@
 | Se quitó código muerto (`TenantContext`, `App.css`, la copia del cliente axios en el backend). ESLint queda sin errores. | — |
 
 ### Verificación
-- `backend`: 38 tests (`npm test`) sobre permisos, pedidos, estados, cuenta corriente, Excel, rendición y facturación.
+- `backend`: 40 tests (`npm test`) sobre permisos, pedidos, estados, cuenta corriente, Excel, rendición y facturación.
 - `frontend`: `npm run lint` sin errores y `npm run build` correcto.
 - CI en GitHub Actions (`.github/workflows/ci.yml`).
+
+### Contrastado con el respaldo de producción (10/12/2026)
+- Todas las columnas que usa el backend existen en la base. Los nombres que quedaron afuera del barrido son alias de las consultas.
+- Se confirma que **devoluciones y cobros en calle fallaban antes de esta etapa**: escribían `saldo_resultante`, `concepto` y `registrado_por`, columnas que no existen.
+- `users.role` no tiene `REPARTIDOR`: se agrega con `backend/db/migrations/001_rol_repartidor.sql`, que todavía no se aplicó.
+- **Datos inconsistentes:** los dos pedidos cargados por el bot de WhatsApp externo (`origen = WHATSAPP_IA`) nunca debitaron la cuenta corriente, y cancelar PED-0826561 igual acreditó $33.500 a Autoservicio La Esquina. Desde ahora, al cancelar o devolver solo se revierte lo que el pedido efectivamente debitó (`services/cuentaCorrienteHelpers.js`). El saldo actual de ese comercio **no se corrigió**: decidirlo queda a cargo del dueño (las consultas 4 y 5 de `verificar_esquema.sql` lo muestran).
+- Se versionó `backend/db/schema.sql` (solo estructura).
 
 ### Sin verificar (requiere la base real)
 Los tests usan una base simulada: verifican el SQL que se emite, no que la base lo acepte. Antes de desplegar:

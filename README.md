@@ -28,13 +28,9 @@ El backend no arranca si faltan `JWT_SECRET`, `DB_HOST`, `DB_USER` o `DB_NAME`.
 
 ## Base de datos
 
-El esquema todavía no está versionado. Antes de desplegar, corré el chequeo de solo lectura contra la base:
-
-```bash
-mysql -h HOST -u USUARIO -p BASE < backend/db/verificar_esquema.sql
-```
-
-Debe devolver 0 filas en el primer resultado. Las instrucciones para exportar el esquema real están en el mismo archivo.
+- `backend/db/schema.sql`: estructura de la base de producción (sin datos). Sirve para crear una base de desarrollo.
+- `backend/db/migrations/`: cambios de esquema numerados. Hay que aplicarlos en orden; ninguno borra datos.
+- `backend/db/verificar_esquema.sql`: chequeo de solo lectura de columnas, ENUM y consistencia de las cuentas corrientes.
 
 ## Calidad
 
