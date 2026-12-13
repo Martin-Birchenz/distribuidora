@@ -14,6 +14,9 @@ import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
 import { tieneIA } from "../../utils/roles";
 import { useAuth } from "../../context/AuthContext";
+import { Paginador } from "../../components/ui";
+
+const POR_PAGINA = 50;
 
 const INITIAL_PRODUCTO = {
   sku: "",
@@ -39,6 +42,9 @@ export default function CatalogoPage() {
   const [productos, setProductos] = useState([]);
   const [categorias, setCategorias] = useState([]);
   const [q, setQ] = useState("");
+  const [filtroStock, setFiltroStock] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const [info, setInfo] = useState({ total: 0, paginas: 1, por_pagina: POR_PAGINA });
   const [loading, setLoading] = useState(true);
   const [importStatus, setImportStatus] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -60,21 +66,25 @@ export default function CatalogoPage() {
 
   const fetchProductos = () =>
     Promise.all([
-      api.get("/internal/productos", { params: { q } }),
+      api.get("/internal/productos", {
+        params: { q: q.trim() || undefined, stock: filtroStock || undefined, pagina, por_pagina: POR_PAGINA },
+      }),
       api.get("/internal/categorias"),
     ])
       .then(([resProd, resCat]) => {
-        setProductos(resProd.data.data || []);
+        const d = resProd.data.data || {};
+        setProductos(d.items || []);
+        setInfo({ total: d.total || 0, paginas: d.paginas || 1, por_pagina: d.por_pagina || POR_PAGINA });
         setCategorias(resCat.data.data || []);
       })
       .catch((err) => toast.fromError(err, "No se pudo cargar el catálogo"))
       .finally(() => setLoading(false));
 
   useEffect(() => {
-    const t = setTimeout(fetchProductos, 250);
+    const t = setTimeout(fetchProductos, q ? 250 : 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q]);
+  }, [q, filtroStock, pagina]);
 
   const handleAjustarStock = async (id, cantidad) => {
     try {
@@ -316,10 +326,38 @@ export default function CatalogoPage() {
         <input
           type="text"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setPagina(1);
+            setQ(e.target.value);
+          }}
           placeholder="Buscar por nombre, SKU o marca..."
           className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-300 text-sm"
         />
+      </div>
+
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por stock">
+        {[
+          { val: "", label: "Todos" },
+          { val: "bajo", label: "Stock bajo" },
+          { val: "sin", label: "Sin stock" },
+        ].map((f) => (
+          <button
+            key={f.val}
+            type="button"
+            aria-pressed={filtroStock === f.val}
+            onClick={() => {
+              setPagina(1);
+              setFiltroStock(f.val);
+            }}
+            className={`h-8 px-3 rounded text-xs font-medium cursor-pointer ${
+              filtroStock === f.val
+                ? "bg-slate-900 text-white"
+                : "bg-white border border-slate-300 text-slate-800 hover:bg-slate-100"
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -344,8 +382,9 @@ export default function CatalogoPage() {
               ) : productos.length === 0 ? (
                 <tr>
                   <td colSpan="5" className="py-8 text-center text-slate-400">
-                    Sin productos cargados. Usá "Nuevo Producto" o subí tu Excel
-                    (.xlsx / .csv).
+                    {q || filtroStock
+                      ? "Ningún artículo coincide con el filtro."
+                      : 'Sin productos cargados. Usá "Nuevo Producto" o subí tu Excel (.xlsx / .csv).'}
                   </td>
                 </tr>
               ) : (
@@ -409,6 +448,14 @@ export default function CatalogoPage() {
             </tbody>
           </table>
         </div>
+        <Paginador
+          pagina={pagina}
+          paginas={info.paginas}
+          total={info.total}
+          porPagina={info.por_pagina}
+          cargando={loading}
+          onCambiar={setPagina}
+        />
       </div>
 
       {/* Modal Sugerencia de Precios IA */}

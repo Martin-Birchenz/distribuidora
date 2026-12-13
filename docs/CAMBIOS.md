@@ -148,3 +148,21 @@ Nueva pantalla **Camiones** (Administración y Depósito) que cubre el día comp
 No requiere migraciones. Los faltantes y sobrantes **no ajustan el stock solos**: quedan registrados para que alguien decida (puede ser un error de conteo).
 
 **Verificación:** 69 tests del backend (8 nuevos: listado por camión, permisos, despacho en bloque, cierre incompleto rechazado, cierre con faltante, depósito sin permiso para anular, repartidor sin permiso para reprogramar, conteo negativo). Recorrido completo de la pantalla en navegador, en computadora y celular: despachar, resolver pedidos, contar, confirmar y ver el resumen.
+
+## Etapa 6: paginación y búsqueda en el servidor (rama `mejora/etapa-6-paginacion`, parte de la etapa 5)
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Pedidos:** antes la pantalla mostraba solo los últimos 200 y los más viejos no se podían ver. Ahora se pagina de a 50 con "Anterior / Siguiente" y se llega a todos. | `services/pedido.service.js`, `PedidosDepositoPage.jsx` |
+| **Búsqueda de pedidos** por número o comercio, y **rango de fechas** (desde / hasta), resueltos en el servidor. | ídem |
+| Los totales del pie (cantidad, comercios, importe sin anulados) son de **todo lo filtrado**, no solo de la página que se ve. | ídem |
+| **Artículos:** paginado de a 50, búsqueda en el servidor y filtros "Stock bajo" y "Sin stock". | `services/catalogo.service.js`, `CatalogoPage.jsx` |
+| La búsqueda trata `%` y `_` como texto (antes funcionaban como comodines). | `utils/paginacion.js` |
+| El listado de pedidos trae el camión asignado (la tarjeta de celular lo mostraba, pero nunca llegaba). | `services/pedido.service.js` |
+| Componente `Paginador` compartido. | `components/ui.jsx` |
+
+**Compatibilidad:** sin el parámetro `pagina`, los listados responden igual que antes. La preventa sin señal sigue recibiendo el catálogo completo.
+
+**Opcional:** `backend/db/migrations/003_indice_pedidos_fecha.sql` agrega un índice por fecha para que la lista de pedidos siga rápida con muchos registros. Solo agrega un índice; no toca datos.
+
+**Verificación:** 75 tests del backend (6 nuevos). Prueba en navegador, en computadora y celular, con 123 pedidos simulados: paso de página, búsqueda, fechas y filtros de stock.

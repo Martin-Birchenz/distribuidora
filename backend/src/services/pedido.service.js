@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { leerPaginacion, respuestaPaginada, patronLike, fechaValida } = require("../utils/paginacion");
 
 const { netoDebitadoPedido } = require("./cuentaCorrienteHelpers");
 
@@ -339,9 +340,43 @@ class PedidoService {
 
   async listarPedidos(
     distribuidoraId,
-    { estado = "", zona = "", fecha = "" } = {},
+    { estado = "", zona = "", fecha = "", q = "", desde = "", hasta = "", ...resto } = {},
   ) {
-    let sql = `
+    const desde_ = fechaValida(desde) || fechaValida(fecha);
+    const hasta_ = fechaValida(hasta) || fechaValida(fecha);
+
+    let where = ` WHERE p.distribuidora_id = ? AND p.deleted_at IS NULL`;
+    const params = [distribuidoraId];
+
+    if (estado) {
+      where += ` AND p.estado = ?`;
+      params.push(estado);
+    }
+    if (zona) {
+      where += ` AND c.zona_reparto = ?`;
+      params.push(zona);
+    }
+    // Rangos sobre created_at (no DATE(created_at)) para poder usar el índice
+    if (desde_) {
+      where += ` AND p.created_at >= ?`;
+      params.push(`${desde_} 00:00:00`);
+    }
+    if (hasta_) {
+      where += ` AND p.created_at < DATE_ADD(?, INTERVAL 1 DAY)`;
+      params.push(`${hasta_} 00:00:00`);
+    }
+    const texto = String(q || "").trim().slice(0, 80);
+    if (texto) {
+      const like = patronLike(texto);
+      where += ` AND (p.numero_pedido LIKE ? OR c.nombre_fantasia LIKE ? OR c.razon_social LIKE ? OR p.guest_nombre LIKE ?)`;
+      params.push(like, like, like, like);
+    }
+
+    const desdeTablas = `
+      FROM pedidos p
+      LEFT JOIN clientes_comercios c ON p.cliente_comercio_id = c.id
+      LEFT JOIN users u ON p.preventista_id = u.id`;
+    const columnas = `
       SELECT p.id, p.numero_pedido, p.cliente_comercio_id,
              COALESCE(c.nombre_fantasia, p.guest_nombre) AS cliente_nombre,
              COALESCE(c.direccion, p.guest_direccion) AS cliente_direccion,
@@ -349,31 +384,35 @@ class PedidoService {
              c.current_balance AS cliente_saldo_actual,
              u.full_name AS preventista_nombre,
              p.origen, p.lista_aplicada, p.estado, p.condicion_pago,
-             p.total, p.notas, p.created_at
-      FROM pedidos p
-      LEFT JOIN clientes_comercios c ON p.cliente_comercio_id = c.id
-      LEFT JOIN users u ON p.preventista_id = u.id
-      WHERE p.distribuidora_id = ? AND p.deleted_at IS NULL
-    `;
-    const params = [distribuidoraId];
+             p.total, p.notas, p.camion_asignado, p.created_at`;
 
-    if (estado) {
-      sql += ` AND p.estado = ?`;
-      params.push(estado);
-    }
-    if (zona) {
-      sql += ` AND c.zona_reparto = ?`;
-      params.push(zona);
-    }
-    if (fecha) {
-      sql += ` AND DATE(p.created_at) = ?`;
-      params.push(fecha);
+    const pag = leerPaginacion(resto);
+    if (!pag) {
+      // Comportamiento anterior: los últimos 200, como array
+      const [rows] = await pool.query(
+        `${columnas} ${desdeTablas} ${where} ORDER BY p.created_at DESC, p.id DESC LIMIT 200`,
+        params,
+      );
+      return rows;
     }
 
-    sql += ` ORDER BY p.created_at DESC LIMIT 200`;
-
-    const [rows] = await pool.query(sql, params);
-    return rows;
+    const [[resumen]] = await pool.query(
+      `SELECT COUNT(*) AS total,
+              COUNT(DISTINCT COALESCE(CONCAT('c', p.cliente_comercio_id), CONCAT('g', p.guest_nombre))) AS comercios,
+              COALESCE(SUM(CASE WHEN p.estado <> 'CANCELADO' THEN p.total ELSE 0 END), 0) AS importe_vigente
+       ${desdeTablas} ${where}`,
+      params,
+    );
+    const [rows] = await pool.query(
+      `${columnas} ${desdeTablas} ${where} ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?`,
+      [...params, pag.porPagina, pag.offset],
+    );
+    return respuestaPaginada(rows, resumen?.total, pag, {
+      resumen: {
+        comercios: Number(resumen?.comercios || 0),
+        importe_vigente: Number(resumen?.importe_vigente || 0),
+      },
+    });
   }
 
   async obtenerDetallePedido(distribuidoraId, pedidoId) {
