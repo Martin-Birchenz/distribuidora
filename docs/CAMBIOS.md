@@ -89,3 +89,22 @@ No requiere cambios en la base de datos.
 | **Numeración correlativa** de pedidos por distribuidora (P-000001, P-000002…), sin duplicados entre pedidos simultáneos. Los números anteriores no cambian. | `services/pedido.service.js` |
 
 **Verificación:** 56 tests del backend, lint y build del frontend, y revisión visual de Equipo y Configuración en escritorio y celular (con datos simulados).
+
+## Etapa 3: rediseño "Industrial contable" (D+F) (rama `mejora/etapa-3-rediseno`, parte de la etapa 2)
+
+Diseño elegido en el lienzo de opciones: la estructura de un sistema de mostrador (D) con el carácter de una planilla contable (F).
+
+| Cambio | Archivo(s) |
+|---|---|
+| Tema `.tema-df`: paleta neutra de planilla, azul tinta como color principal y naranja solo para alertas. Tipografías IBM Plex Sans/Mono y Archivo Narrow incluidas en el proyecto (no dependen de Google). | `styles/index.css` |
+| Tablas tipo libro: doble regla en los encabezados y en los totales, cebrado y cifras en tipografía de máquina. | `styles/index.css` |
+| Nuevo layout: barra superior de módulos según el rol, menú en celular y barra de estado con conexión real y usuario. El atajo **F2** abre la toma de pedido. | `layouts/InternalLayout.jsx` |
+| **Pedidos:** grilla contable (fecha, comprobante, zona, condición, importe, situación) con totales al pie. Estados en castellano, el próximo paso a la vista, el resto en "Más" y fichas en el celular. | `PedidosDepositoPage.jsx`, `components/ui.jsx` |
+| **Cuentas corrientes:** movimientos en formato libro mayor (Debe, Haber, Saldo). El rojo queda solo para comercios que pasan su límite. | `CuentasCorrientesPage.jsx` |
+| Tablero, Preventa, Reparto, Catálogo, Equipo y Configuración adaptados: botones, cifras y uso de colores. | páginas internas |
+| Login y consola SuperAdmin con el mismo estilo. | `LoginPage.jsx`, `SuperAdminDashboard.jsx` |
+| Formato y etiquetas compartidas (montos, fechas, estados, condiciones, orígenes). | `utils/formato.js`, `utils/estilos.js` |
+
+El portal B2B y la landing conservan su estilo: el portal usa la marca de cada distribuidora.
+
+**Verificación:** lint y build sin errores, 56 tests del backend, y capturas de las 10 pantallas en escritorio y celular con datos de tu respaldo. También se probaron el menú "Más", el atajo F2 y el libro mayor de una cuenta corriente.

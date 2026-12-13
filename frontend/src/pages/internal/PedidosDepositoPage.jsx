@@ -9,6 +9,15 @@ import {
   Loader2,
 } from "lucide-react";
 import api from "../../config/api";
+import { Encabezado, EstadoPedido, MenuMas } from "../../components/ui";
+import { btn } from "../../utils/estilos";
+import {
+  importe,
+  fechaCorta,
+  ESTADOS_PEDIDO,
+  CONDICION_PAGO,
+  ORIGEN_PEDIDO,
+} from "../../utils/formato";
 import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
 import { esAdmin } from "../../utils/roles";
@@ -186,68 +195,116 @@ export default function PedidosDepositoPage() {
     }
   };
 
+  const anular = (p) => {
+    if (window.confirm(`¿Seguro que querés anular el pedido ${p.numero_pedido}?`)) {
+      cambiarEstado(p.id, "CANCELADO");
+    }
+  };
+
+  // Acción principal = el próximo paso del circuito; el resto va en "Más"
+  const accionesPedido = (p) => {
+    const puedeAnular =
+      !["ENTREGADO", "CANCELADO"].includes(p.estado) && (p.estado !== "DESPACHADO" || admin);
+    const puedeDevolver = p.estado !== "CANCELADO" && p.estado !== "PENDIENTE_APROBACION";
+    return (
+      <>
+        {p.estado === "PENDIENTE_APROBACION" && admin && (
+          <button onClick={() => cambiarEstado(p.id, "CONFIRMADO")} className={btn.senal + " h-8 px-2.5 text-xs"}>
+            <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
+            Aprobar
+          </button>
+        )}
+        {p.estado === "CONFIRMADO" && (
+          <button onClick={() => cambiarEstado(p.id, "EN_PREPARACION")} className={btn.chico}>
+            Preparar
+          </button>
+        )}
+        {p.estado === "EN_PREPARACION" && (
+          <button onClick={() => cambiarEstado(p.id, "DESPACHADO")} className={btn.chico}>
+            Despachar
+          </button>
+        )}
+        {p.estado === "DESPACHADO" && (
+          <button onClick={() => cambiarEstado(p.id, "ENTREGADO")} className={btn.chico}>
+            Entregado
+          </button>
+        )}
+        <button onClick={() => abrirRemitoPdf(p.id, "a4")} className={btn.chico} title="Remito en hoja A4">
+          Remito
+        </button>
+        <MenuMas etiqueta={`Más acciones para ${p.numero_pedido}`}>
+          <button onClick={() => abrirRemitoPdf(p.id, "ticket")} className={btn.chico}>
+            Remito ticket 80 mm
+          </button>
+          {p.estado === "CONFIRMADO" && (
+            <button onClick={() => cambiarEstado(p.id, "DESPACHADO")} className={btn.chico}>
+              Despachar directo
+            </button>
+          )}
+          {puedeDevolver && (
+            <button onClick={() => abrirModalDevolucion(p.id)} className={btn.chico}>
+              Registrar devolución
+            </button>
+          )}
+          {puedeAnular && (
+            <button onClick={() => anular(p)} className={btn.peligro}>
+              <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+              Anular pedido
+            </button>
+          )}
+        </MenuMas>
+      </>
+    );
+  };
+
+  const vigentes = pedidos.filter((p) => p.estado !== "CANCELADO");
+  const totalVigente = vigentes.reduce((acc, p) => acc + Number(p.total || 0), 0);
+  const comercios = new Set(pedidos.map((p) => p.cliente_nombre)).size;
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            Pedidos, Carga y Facturación ARCA
-          </h1>
-          <p className="text-xs text-slate-500">
-            Consolidación de despacho, asignación de camiones y facturación
-            electrónica en lote
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {seleccionados.length > 0 && (
-            <>
-              <button
-                onClick={abrirModalCamion}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow cursor-pointer"
-              >
-                <Truck className="w-4 h-4" />
-                Asignar Camión ({seleccionados.length})
-              </button>
-              <button
-                type="button"
-                disabled
-                title="La conexión con ARCA (WSFEv1) está en desarrollo. Facturá estos pedidos desde tu sistema fiscal."
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-200 text-slate-500 text-xs font-extrabold cursor-not-allowed"
-              >
-                <FileCheck2 className="w-4 h-4" />
-                Facturar ARCA (próximamente)
-              </button>
-            </>
-          )}
-
-          <button
-            onClick={abrirHojaCarga}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold shadow cursor-pointer"
-          >
-            <Truck className="w-4 h-4" />
-            Hoja de Carga Camión
-          </button>
-        </div>
-      </div>
+      <Encabezado titulo="Registro de pedidos" bajada="Aprobación de crédito, preparación, despacho, remitos y devoluciones">
+        {seleccionados.length > 0 && (
+          <>
+            <button onClick={abrirModalCamion} className={btn.senal}>
+              <Truck className="w-4 h-4" aria-hidden="true" />
+              Asignar camión ({seleccionados.length})
+            </button>
+            <button
+              type="button"
+              disabled
+              title="La conexión con ARCA (WSFEv1) está en desarrollo. Facturá estos pedidos desde tu sistema fiscal."
+              className={btn.suave}
+            >
+              <FileCheck2 className="w-4 h-4" aria-hidden="true" />
+              Facturar ARCA (próximamente)
+            </button>
+          </>
+        )}
+        <button onClick={abrirHojaCarga} className={btn.linea}>
+          <ClipboardList className="w-4 h-4" aria-hidden="true" />
+          Comanda de carga
+        </button>
+      </Encabezado>
 
       {/* Filtros rápidos */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por situación">
         {[
           { val: "", label: "Todos" },
-          { val: "PENDIENTE_APROBACION", label: "Pend. Crédito" },
+          { val: "PENDIENTE_APROBACION", label: "A aprobar" },
           { val: "CONFIRMADO", label: "Confirmados" },
-          { val: "EN_PREPARACION", label: "En preparación" },
+          { val: "EN_PREPARACION", label: "Preparando" },
           { val: "DESPACHADO", label: "Despachados" },
           { val: "ENTREGADO", label: "Entregados" },
         ].map((f) => (
           <button
             key={f.val}
             onClick={() => cambiarFiltro(f.val)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
+            aria-pressed={filtroEstado === f.val}
+            className={`h-8 px-3 rounded text-xs font-medium cursor-pointer ${
               filtroEstado === f.val
                 ? "bg-slate-900 text-white"
-                : "bg-white border border-slate-200 text-slate-700"
+                : "bg-white border border-slate-300 text-slate-800 hover:bg-slate-100"
             }`}
           >
             {f.label}
@@ -257,229 +314,190 @@ export default function PedidosDepositoPage() {
 
       {/* Comanda Consolidada */}
       {hojaCarga && (
-        <div className="bg-white p-5 rounded-2xl border-2 border-brand-primary shadow-md space-y-4">
-          <div className="flex items-center justify-between border-b pb-3">
+        <section className="bg-white p-4 rounded border border-slate-300 space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="font-bold text-base text-slate-900 flex items-center gap-2">
-                <ClipboardList className="w-5 h-5 text-brand-primary" />
-                Comanda Consolidada de Depósito
-              </h2>
+              <h2 className="text-lg font-bold text-slate-900">Comanda consolidada de depósito</h2>
               <p className="text-xs text-slate-500">
-                {hojaCarga.resumen.total_remitos} remitos •{" "}
-                {hojaCarga.resumen.total_bultos_fisicos} bultos totales • Total
-                reparto: $
-                {Number(hojaCarga.resumen.monto_total_reparto).toLocaleString(
-                  "es-AR",
-                )}
+                {hojaCarga.resumen.total_remitos} remitos · {hojaCarga.resumen.total_bultos_fisicos} bultos · Reparto{" "}
+                <span className="cifra">{importe(hojaCarga.resumen.monto_total_reparto)}</span>
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
+              <button onClick={() => window.print()} className={btn.linea}>
+                <Printer className="w-4 h-4" aria-hidden="true" />
                 Imprimir
               </button>
-              <button
-                onClick={() => setHojaCarga(null)}
-                className="px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold cursor-pointer"
-              >
+              <button onClick={() => setHojaCarga(null)} className={btn.suave}>
                 Cerrar
               </button>
             </div>
           </div>
-
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-left text-[13px] border-separate border-spacing-0">
               <thead>
-                <tr className="bg-slate-100 text-slate-600 uppercase">
-                  <th className="py-2 px-3">SKU</th>
-                  <th className="py-2 px-3">Producto a Bajar</th>
-                  <th className="py-2 px-3">Presentación</th>
-                  <th className="py-2 px-3 text-right">Cantidad Total</th>
+                <tr>
+                  <th scope="col" className="py-2 px-3" style={{ width: "18%" }}>Código</th>
+                  <th scope="col" className="py-2 px-3" style={{ width: "46%" }}>Artículo a bajar</th>
+                  <th scope="col" className="py-2 px-3" style={{ width: "20%" }}>Presentación</th>
+                  <th scope="col" className="py-2 px-3 text-right" style={{ width: "16%" }}>Bultos</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody>
                 {hojaCarga.consolidado_deposito.map((item) => (
                   <tr key={item.producto_id}>
-                    <td className="py-2 px-3 font-mono">{item.sku}</td>
-                    <td className="py-2 px-3 font-bold text-slate-900">
-                      {item.nombre}
-                    </td>
-                    <td className="py-2 px-3">{item.unidad_venta}</td>
-                    <td className="py-2 px-3 text-right font-extrabold text-sm text-brand-primary">
-                      {item.total_bultos}
-                    </td>
+                    <td className="py-2 px-3 border-b border-slate-200 cifra">{item.sku}</td>
+                    <td className="py-2 px-3 border-b border-slate-200 font-semibold">{item.nombre}</td>
+                    <td className="py-2 px-3 border-b border-slate-200">{item.unidad_venta}</td>
+                    <td className="py-2 px-3 border-b border-slate-200 text-right cifra font-bold">{item.total_bultos}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Listado de Pedidos */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                <th className="py-3 px-3 w-8">
-                  <input
-                    type="checkbox"
-                    checked={
-                      pedidos.length > 0 &&
-                      seleccionados.length === pedidos.length
-                    }
-                    onChange={toggleTodos}
-                  />
-                </th>
-                <th className="py-3 px-4">Pedido / Origen</th>
-                <th className="py-3 px-4">Comercio / Dirección</th>
-                <th className="py-3 px-4">Total</th>
-                <th className="py-3 px-4">Estado</th>
-                <th className="py-3 px-4 text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan="6" className="py-10 text-center">
-                    <div className="inline-flex flex-col items-center gap-2 text-slate-500">
-                      <Loader2 className="w-6 h-6 animate-spin text-slate-700" />
-                      <span className="text-xs font-medium">
-                        Cargando pedidos...
-                      </span>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                pedidos.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-3">
+      {/* Listado de pedidos */}
+      <section className="bg-white rounded border border-slate-300 overflow-hidden">
+        {loading ? (
+          <div className="py-12 flex flex-col items-center gap-2 text-slate-500">
+            <Loader2 className="w-6 h-6 animate-spin text-slate-700" aria-hidden="true" />
+            <span className="text-xs font-medium">Cargando pedidos...</span>
+          </div>
+        ) : pedidos.length === 0 ? (
+          <div className="py-12 text-center text-sm text-slate-500">
+            No hay pedidos {filtroEstado ? `en "${ESTADOS_PEDIDO[filtroEstado]?.label}"` : "cargados todavía"}.
+          </div>
+        ) : (
+          <>
+            {/* Escritorio: grilla contable */}
+            <div className="hidden md:block overflow-x-auto px-1.5">
+              <table className="w-full text-left text-[13px] border-separate border-spacing-0">
+                <thead>
+                  <tr>
+                    <th scope="col" className="py-2.5 px-2" style={{ width: "3%" }}>
                       <input
                         type="checkbox"
-                        checked={seleccionados.includes(p.id)}
-                        onChange={() => toggleSeleccion(p.id)}
+                        aria-label="Seleccionar todos"
+                        checked={pedidos.length > 0 && seleccionados.length === pedidos.length}
+                        onChange={toggleTodos}
                       />
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900">
-                        {p.numero_pedido}
+                    </th>
+                    <th scope="col" className="py-2.5 px-2" style={{ width: "7%" }}>Fecha</th>
+                    <th scope="col" className="py-2.5 px-2" style={{ width: "10%" }}>Comprobante</th>
+                    <th scope="col" className="py-2.5 px-2" style={{ width: "24%" }}>Comercio</th>
+                    <th scope="col" className="py-2.5 px-2" style={{ width: "7%" }}>Zona</th>
+                    <th scope="col" className="py-2.5 px-2" style={{ width: "8%" }}>Condición</th>
+                    <th scope="col" className="py-2.5 px-2 text-right" style={{ width: "10%" }}>Importe</th>
+                    <th scope="col" className="py-2.5 px-2" style={{ width: "11%" }}>Situación</th>
+                    <th scope="col" className="py-2.5 px-2 text-right" style={{ width: "20%" }}>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pedidos.map((p) => {
+                    const apagado = p.estado === "CANCELADO";
+                    const alerta = p.estado === "PENDIENTE_APROBACION";
+                    const celda = `py-2 px-2 border-b border-slate-200 align-middle ${alerta ? "!bg-amber-50" : ""} ${apagado ? "text-slate-500" : ""}`;
+                    return (
+                      <tr key={p.id}>
+                        <td className={celda} style={alerta ? { boxShadow: "inset 3px 0 0 #EA580C" } : undefined}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Seleccionar ${p.numero_pedido}`}
+                            checked={seleccionados.includes(p.id)}
+                            onChange={() => toggleSeleccion(p.id)}
+                          />
+                        </td>
+                        <td className={`${celda} cifra text-xs whitespace-nowrap`}>{fechaCorta(p.created_at)}</td>
+                        <td className={`${celda} whitespace-nowrap`}>
+                          <div className="cifra text-xs font-semibold">{p.numero_pedido}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {ORIGEN_PEDIDO[p.origen] || p.origen}
+                          </div>
+                        </td>
+                        <td className={celda}>
+                          <div className={`font-semibold ${apagado ? "line-through" : ""}`}>{p.cliente_nombre}</div>
+                          <div className="text-[11px] text-slate-500 truncate max-w-64">
+                            {p.camion_asignado ? `${p.camion_asignado} · ` : ""}
+                            {p.cliente_direccion}
+                          </div>
+                        </td>
+                        <td className={celda}>{p.zona_reparto || "—"}</td>
+                        <td className={`${celda} whitespace-nowrap`}>{CONDICION_PAGO[p.condicion_pago] || p.condicion_pago}</td>
+                        <td className={`${celda} text-right cifra whitespace-nowrap ${apagado ? "line-through" : "font-semibold"}`}>
+                          {importe(p.total)}
+                        </td>
+                        <td className={celda}>
+                          <EstadoPedido estado={p.estado} />
+                        </td>
+                        <td className={celda}>
+                          <div className="flex justify-end gap-1">{accionesPedido(p)}</div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td className="py-2 px-2"><br /></td>
+                    <td className="py-2 px-2 text-xs whitespace-nowrap">{pedidos.length} reg.</td>
+                    <td className="py-2 px-2"><br /></td>
+                    <td className="py-2 px-2 text-xs">{comercios} comercios</td>
+                    <td className="py-2 px-2"><br /></td>
+                    <td className="py-2 px-2"><br /></td>
+                    <td className="py-2 px-2 text-right cifra whitespace-nowrap">{importe(totalVigente)}</td>
+                    <td className="py-2 px-2 text-xs font-medium text-slate-500 whitespace-nowrap">sin anulados</td>
+                    <td className="py-2 px-2"><br /></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {/* Celular: fichas */}
+            <ul className="md:hidden divide-y divide-slate-200">
+              {pedidos.map((p) => (
+                <li
+                  key={p.id}
+                  className={`p-3 space-y-2 ${p.estado === "PENDIENTE_APROBACION" ? "bg-amber-50 shadow-[inset_3px_0_0_#EA580C]" : ""}`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      aria-label={`Seleccionar ${p.numero_pedido}`}
+                      checked={seleccionados.includes(p.id)}
+                      onChange={() => toggleSeleccion(p.id)}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex justify-between gap-2 text-[11px] text-slate-500 cifra">
+                        <span>{p.numero_pedido} · {fechaCorta(p.created_at)}</span>
+                        <span>{p.zona_reparto || ""}</span>
                       </div>
-                      <div className="text-xs text-slate-500">
-                        {p.origen}{" "}
-                        {p.camion_asignado ? `• 🚚 ${p.camion_asignado}` : ""}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-800">
+                      <div className={`font-semibold text-[15px] ${p.estado === "CANCELADO" ? "line-through text-slate-500" : ""}`}>
                         {p.cliente_nombre}
                       </div>
-                      <div className="text-xs text-slate-500">
-                        {p.cliente_direccion}
+                      <div className="flex justify-between items-center gap-2 mt-0.5">
+                        <EstadoPedido estado={p.estado} />
+                        <span className="cifra font-semibold text-sm">{importe(p.total)}</span>
                       </div>
-                    </td>
-                    <td className="py-3 px-4 font-bold text-slate-900">
-                      ${Number(p.total).toLocaleString("es-AR")}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                          p.estado === "PENDIENTE_APROBACION"
-                            ? "bg-amber-100 text-amber-800"
-                            : p.estado === "CONFIRMADO"
-                              ? "bg-blue-100 text-blue-800"
-                              : p.estado === "ENTREGADO"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-slate-100 text-slate-700"
-                        }`}
-                      >
-                        {p.estado}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right space-x-1.5">
-                      {p.estado === "PENDIENTE_APROBACION" && admin && (
-                        <button
-                          onClick={() => cambiarEstado(p.id, "CONFIRMADO")}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
-                        >
-                          <CheckCircle className="w-3.5 h-3.5" />
-                          Aprobar
-                        </button>
-                      )}
-                      {p.estado === "CONFIRMADO" && (
-                        <button
-                          onClick={() => cambiarEstado(p.id, "EN_PREPARACION")}
-                          className="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-xs font-semibold cursor-pointer"
-                        >
-                          Preparar
-                        </button>
-                      )}
-                      {["CONFIRMADO", "EN_PREPARACION"].includes(p.estado) && (
-                        <button
-                          onClick={() => cambiarEstado(p.id, "DESPACHADO")}
-                          className="px-2.5 py-1 rounded-lg bg-brand-primary text-white text-xs font-semibold cursor-pointer"
-                        >
-                          Despachar
-                        </button>
-                      )}
-                      {p.estado === "DESPACHADO" && (
-                        <button
-                          onClick={() => cambiarEstado(p.id, "ENTREGADO")}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-                        >
-                          Entregado
-                        </button>
-                      )}
-                      {!["ENTREGADO", "CANCELADO"].includes(p.estado) &&
-                        (p.estado !== "DESPACHADO" || admin) && (
-                        <button
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `¿Seguro que querés cancelar el pedido ${p.numero_pedido}?`,
-                              )
-                            ) {
-                              cambiarEstado(p.id, "CANCELADO");
-                            }
-                          }}
-                          className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
-                          title="Cancelar pedido"
-                        >
-                          <XCircle className="w-4 h-4" />
-                        </button>
-                      )}
-                      <button
-                        onClick={() => abrirRemitoPdf(p.id, "a4")}
-                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold cursor-pointer"
-                      >
-                        PDF A4
-                      </button>
-                      <button
-                        onClick={() => abrirRemitoPdf(p.id, "ticket")}
-                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold cursor-pointer"
-                      >
-                        Ticket
-                      </button>
-                      {p.estado !== "CANCELADO" &&
-                        p.estado !== "PENDIENTE_APROBACION" && (
-                          <button
-                            onClick={() => abrirModalDevolucion(p.id)}
-                            className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold cursor-pointer"
-                          >
-                            Devolución
-                          </button>
-                        )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {CONDICION_PAGO[p.condicion_pago] || p.condicion_pago}
+                        {p.camion_asignado ? ` · ${p.camion_asignado}` : ""}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pl-6">{accionesPedido(p)}</div>
+                </li>
+              ))}
+              <li className="p-3 flex justify-between text-sm font-bold border-t border-slate-900">
+                <span>{vigentes.length} vigentes</span>
+                <span className="cifra">{importe(totalVigente)}</span>
+              </li>
+            </ul>
+          </>
+        )}
+      </section>
 
       {/* Modal Devolución */}
       {pedidoDev && (

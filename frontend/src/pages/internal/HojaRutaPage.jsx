@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../../config/api.js";
+import { CONDICION_PAGO } from "../../utils/formato";
 import { useToast } from "../../components/ToastProvider";
 
 const fmt = (n) => `$${Number(n || 0).toLocaleString("es-AR")}`;
@@ -126,7 +127,7 @@ export default function HojaRutaPage() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setRendicionModal(true)}
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
           >
             Cerrar / Rendir Reparto
           </button>
@@ -153,7 +154,7 @@ export default function HojaRutaPage() {
           >
             <div className="bg-slate-900 text-white px-4 py-2.5 flex justify-between items-center">
               <span className="text-xs font-bold uppercase tracking-wide">
-                📍 Zona / Camión: {z.zona}
+                {z.zona}
               </span>
               <span className="text-xs font-semibold text-amber-300">
                 {z.cantidad_paradas} paradas • $
@@ -182,7 +183,7 @@ export default function HojaRutaPage() {
                       <strong>
                         ${Number(p.total).toLocaleString("es-AR")}
                       </strong>{" "}
-                      ({p.condicion_pago.replace("_", " ")})
+                      ({CONDICION_PAGO[p.condicion_pago] || p.condicion_pago})
                       {p.cliente_comercio_id && (
                         <>
                           {" "}
@@ -190,8 +191,8 @@ export default function HojaRutaPage() {
                           <strong
                             className={
                               Number(p.saldo_cuenta_corriente) > 0
-                                ? "text-rose-600"
-                                : "text-emerald-600"
+                                ? "text-slate-900 cifra"
+                                : "text-emerald-700"
                             }
                           >
                             $
@@ -210,7 +211,7 @@ export default function HojaRutaPage() {
                         Number(p.saldo_cuenta_corriente) > 0) && (
                       <button
                         onClick={() => abrirModalCobro(p)}
-                        className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer"
+                        className="px-3 py-2 rounded-xl border border-slate-900 bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold cursor-pointer"
                         title={
                           esCuentaCorriente(p)
                             ? "Registrar pago en la cuenta corriente"
@@ -222,7 +223,7 @@ export default function HojaRutaPage() {
                     )}
                     <button
                       onClick={() => marcarEntregado(p.pedido_id)}
-                      className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
                     >
                       Entregado ✓
                     </button>
@@ -294,7 +295,7 @@ export default function HojaRutaPage() {
               <button
                 type="submit"
                 disabled={guardando}
-                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {guardando ? "Guardando..." : "Confirmar Cobro"}
               </button>
@@ -393,7 +394,7 @@ export default function HojaRutaPage() {
               <button
                 type="submit"
                 disabled={guardandoRendicion}
-                className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {guardandoRendicion ? "Cerrando..." : "Registrar Arqueo"}
               </button>

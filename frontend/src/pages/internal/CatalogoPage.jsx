@@ -234,7 +234,7 @@ export default function CatalogoPage() {
             <button
               type="button"
               onClick={() => setModalNuevoOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
             >
               <PackagePlus className="w-4 h-4" />
               Nuevo Producto
@@ -244,7 +244,7 @@ export default function CatalogoPage() {
               <button
                 type="button"
                 onClick={() => setModalPreciosIAOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-xs font-semibold shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-900 bg-white hover:bg-slate-100 text-slate-900 text-xs font-semibold cursor-pointer"
               >
                 <TrendingUp className="w-4 h-4" />
                 Sugerir Precios IA
@@ -262,7 +262,7 @@ export default function CatalogoPage() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold shadow-sm cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-900 bg-white hover:bg-slate-100 text-slate-900 text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
               <FileSpreadsheet className="w-4 h-4" />
               {uploading ? "Importando..." : "Importar Excel"}
@@ -324,7 +324,7 @@ export default function CatalogoPage() {
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+          <table className="w-full min-w-[760px] text-left border-collapse text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
                 <th className="py-3 px-4">SKU / Producto</th>
@@ -533,7 +533,7 @@ export default function CatalogoPage() {
                     type="button"
                     onClick={handleAplicarPreciosIA}
                     disabled={aplicandoPrecios}
-                    className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
                     {aplicandoPrecios
                       ? "Aplicando..."
