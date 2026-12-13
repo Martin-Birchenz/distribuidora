@@ -132,7 +132,7 @@ ${catalogoCompacto}
     try {
       const response = await conTimeout(
         this.ai.models.generateContent({
-          model: "gemini-3.8-flash",
+          model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
           contents: [
             {
               text: `Mensaje de WhatsApp del cliente:\n"${limpio}"`,
@@ -265,7 +265,7 @@ ${catalogoActual}
     try {
       const response = await conTimeout(
         this.ai.models.generateContent({
-          model: "gemini-3.8-flash",
+          model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
           contents: [
             {
               text: `Lista del proveedor:\n"""\n${limpio}\n"""`,
@@ -357,5 +357,39 @@ ${catalogoActual}
     }
   }
 }
+
+/**
+ * Redacta el resumen semanal a partir de cifras ya calculadas.
+ * La IA no consulta la base: recibe solo estos números y se le pide no inventar otros.
+ */
+AiParserService.prototype.redactarResumenSemanal = async function redactarResumenSemanal(datos, nombreDistribuidora = "") {
+  if (!this.ai) throw new Error(traducirErrorIA({ message: "GEMINI_API_KEY" }));
+  const systemInstruction = `Sos el analista comercial de una distribuidora mayorista argentina${
+    nombreDistribuidora ? ` (${nombreDistribuidora})` : ""
+  }. Escribí el resumen de la semana para el dueño, en español rioplatense, claro y directo.
+
+REGLAS:
+- Usá SOLO las cifras del JSON. No inventes números, porcentajes, nombres ni causas.
+- Si una variación es null, no hay semana anterior para comparar: no la menciones como suba ni baja.
+- Importes en pesos con punto de miles y sin decimales (ej.: $ 1.234.500).
+- Formato: un párrafo de 3 a 5 oraciones con lo más importante de la semana, y después
+  una línea "Para esta semana:" con 2 o 3 acciones concretas en viñetas "- ", sacadas de las alertas
+  y de la reposición urgente. Si no hay alertas ni reposición urgente, decilo en una sola viñeta.
+- Sin títulos, sin emojis, sin markdown aparte de las viñetas. Máximo 140 palabras.`;
+
+  const response = await conTimeout(
+    this.ai.models.generateContent({
+      model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
+      contents: [{ text: `Cifras de la semana (JSON):\n${JSON.stringify(datos)}` }],
+      config: { systemInstruction, temperature: 0.3, maxOutputTokens: 600 },
+    }),
+    30000,
+  ).catch((err) => {
+    throw new Error(traducirErrorIA(err));
+  });
+  const texto = String(response?.text || "").trim();
+  if (!texto) throw new Error("La IA no devolvió el resumen. Probá de nuevo.");
+  return texto;
+};
 
 module.exports = new AiParserService();

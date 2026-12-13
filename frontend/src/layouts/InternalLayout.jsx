@@ -8,7 +8,7 @@ import {
   ArrowLeftRight,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { puedeVer } from "../utils/roles";
+import { puedeVer, puedeVerSeccion } from "../utils/roles";
 import { useToast } from "../components/ToastProvider";
 import { useBandejaPedidos } from "../hooks/useBandejaPedidos";
 import { MarcaLogo } from "../components/Marca";
@@ -21,6 +21,7 @@ const MODULOS = [
   { id: "camiones", to: "/app/camiones", label: "Camiones" },
   { id: "catalogo", to: "/app/catalogo", label: "Artículos" },
   { id: "cuentas-corrientes", to: "/app/cuentas-corrientes", label: "Cuentas" },
+  { id: "inteligencia", to: "/app/inteligencia", label: "Inteligencia" },
   { id: "usuarios", to: "/app/usuarios", label: "Equipo" },
   { id: "configuracion", to: "/app/configuracion", label: "Configuración" },
 ];
@@ -71,7 +72,7 @@ export default function InternalLayout() {
   );
   const bandeja = useBandejaPedidos(user, { onEnviados: alEnviar });
 
-  const modulos = MODULOS.filter((m) => puedeVer(user?.role, m.id));
+  const modulos = MODULOS.filter((m) => puedeVerSeccion(user, m.id));
   const puedeVender = puedeVer(user?.role, "preventa");
 
   // Atajo real: F2 abre la toma de pedido (como en los sistemas de mostrador)

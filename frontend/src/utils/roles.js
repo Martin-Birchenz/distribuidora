@@ -1,8 +1,8 @@
 /** Secciones del panel interno habilitadas por rol (espejo de los permisos del backend). */
 export const SECCIONES_POR_ROL = {
-  SUPERADMIN: ["tablero", "preventa", "pedidos", "hoja-ruta", "camiones", "catalogo", "cuentas-corrientes", "usuarios", "configuracion"],
-  ADMIN: ["tablero", "preventa", "pedidos", "hoja-ruta", "camiones", "catalogo", "cuentas-corrientes", "usuarios", "configuracion"],
-  DEPOSITO: ["pedidos", "camiones", "hoja-ruta", "catalogo"],
+  SUPERADMIN: ["tablero", "preventa", "pedidos", "hoja-ruta", "camiones", "catalogo", "cuentas-corrientes", "inteligencia", "usuarios", "configuracion"],
+  ADMIN: ["tablero", "preventa", "pedidos", "hoja-ruta", "camiones", "catalogo", "cuentas-corrientes", "inteligencia", "usuarios", "configuracion"],
+  DEPOSITO: ["pedidos", "camiones", "hoja-ruta", "catalogo", "inteligencia"],
   PREVENTISTA: ["preventa", "cuentas-corrientes"],
   REPARTIDOR: ["hoja-ruta", "cuentas-corrientes"],
 };
@@ -22,3 +22,10 @@ export function rutaInicial(role) {
 /** El add-on de IA se informa en el login; el SuperAdmin en modo soporte lo ve siempre. */
 export const tieneIA = (user) =>
   user?.role === "SUPERADMIN" || Boolean(user?.hasAiAddon);
+
+/** Secciones que además requieren el add-on de IA contratado. */
+export const SECCIONES_CON_IA = ["inteligencia"];
+
+/** Igual que puedeVer, pero teniendo en cuenta el add-on de IA del usuario. */
+export const puedeVerSeccion = (user, seccion) =>
+  puedeVer(user?.role, seccion) && (!SECCIONES_CON_IA.includes(seccion) || tieneIA(user));

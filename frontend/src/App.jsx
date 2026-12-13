@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider } from "./components/ToastProvider";
-import { puedeVer, rutaInicial } from "./utils/roles";
+import { puedeVerSeccion, rutaInicial } from "./utils/roles";
 
 // Layouts
 import InternalLayout from "./layouts/InternalLayout";
@@ -19,6 +19,7 @@ import PreventaPage from "./pages/internal/PreventaPage";
 import PedidosDepositoPage from "./pages/internal/PedidosDepositoPage";
 import HojaRutaPage from "./pages/internal/HojaRutaPage";
 import CamionesPage from "./pages/internal/CamionesPage";
+import InteligenciaPage from "./pages/internal/InteligenciaPage";
 import CatalogoPage from "./pages/internal/CatalogoPage";
 import CuentasCorrientesPage from "./pages/internal/CuentasCorrientesPage";
 import UsuariosPage from "./pages/internal/UsuariosPage";
@@ -40,7 +41,7 @@ function RequireStaff({ children }) {
 /** Evita que un rol entre por URL a una sección que no le corresponde. */
 function Seccion({ id, children }) {
   const { user } = useAuth();
-  if (!puedeVer(user?.role, id)) {
+  if (!puedeVerSeccion(user, id)) {
     return <Navigate to={rutaInicial(user?.role)} replace />;
   }
   return children;
@@ -119,6 +120,14 @@ export default function App() {
                 element={
                   <Seccion id="catalogo">
                     <CatalogoPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="inteligencia"
+                element={
+                  <Seccion id="inteligencia">
+                    <InteligenciaPage />
                   </Seccion>
                 }
               />
