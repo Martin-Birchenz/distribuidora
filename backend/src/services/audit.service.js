@@ -22,7 +22,7 @@ async function registrarAuditoria({
         accion,
         entidad,
         entidadId || null,
-        String(detalle || "").slice(0, 500),
+        String(detalle || "").slice(0, 255),
       ],
     );
   } catch (err) {

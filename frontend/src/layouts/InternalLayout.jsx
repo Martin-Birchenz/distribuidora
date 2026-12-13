@@ -17,6 +17,7 @@ const MODULOS = [
   { id: "preventa", to: "/app/preventa", label: "Preventa" },
   { id: "pedidos", to: "/app/pedidos", label: "Pedidos" },
   { id: "hoja-ruta", to: "/app/hoja-ruta", label: "Reparto" },
+  { id: "camiones", to: "/app/camiones", label: "Camiones" },
   { id: "catalogo", to: "/app/catalogo", label: "Artículos" },
   { id: "cuentas-corrientes", to: "/app/cuentas-corrientes", label: "Cuentas" },
   { id: "usuarios", to: "/app/usuarios", label: "Equipo" },
@@ -104,7 +105,7 @@ export default function InternalLayout() {
 
   return (
     <div className="tema-df min-h-screen flex flex-col">
-      <header className="bg-[#16191D] text-[#E5E7EB] sticky top-0 z-30">
+      <header className="bg-[#16191D] text-[#E5E7EB] sticky top-0 z-30 print:hidden">
         <div className="flex items-stretch gap-3 px-3 sm:px-4 min-h-11">
           <span className="self-center font-['Archivo_Narrow'] font-bold text-[15px] tracking-[0.08em] text-white whitespace-nowrap">
             GESTOR<span className="text-[#F97316]">·</span>MAYORISTA
@@ -199,7 +200,7 @@ export default function InternalLayout() {
         <Outlet context={{ bandeja }} />
       </main>
 
-      <footer className="bg-[#16191D] text-[#C7CCD3] font-mono text-xs flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-1.5">
+      <footer className="print:hidden bg-[#16191D] text-[#C7CCD3] font-mono text-xs flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-1.5">
         <span className="inline-flex items-center gap-1.5">
           <span
             aria-hidden="true"

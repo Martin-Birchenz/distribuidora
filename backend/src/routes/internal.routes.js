@@ -33,6 +33,7 @@ const {
 const catalogoService = require("../services/catalogo.service");
 const usuarioService = require("../services/usuario.service");
 const configuracionService = require("../services/configuracion.service");
+const camionService = require("../services/camion.service");
 const aiParserService = require("../services/aiParser.service");
 const devolucionService = require("../services/devolucion.service");
 const repartoService = require("../services/reparto.service");
@@ -369,6 +370,70 @@ router.get(
     }
   },
 );
+
+// Control de camiones: carga, despacho en bloque y cierre con control de mercadería
+const depositoOAdmin = requireRole("SUPERADMIN", "ADMIN", "DEPOSITO");
+
+router.get("/reparto/camiones", depositoOAdmin, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await camionService.listarCamiones(req.distribuidoraId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/reparto/camiones/despachar", depositoOAdmin, async (req, res, next) => {
+  try {
+    const r = await camionService.despacharCamion(
+      req.distribuidoraId,
+      req.user.userId,
+      req.user.role,
+      req.body?.camion,
+    );
+    auditar(
+      req,
+      "DESPACHO_CAMION",
+      "camion",
+      null,
+      `${r.camion}: ${r.despachados.length} pedidos despachados${r.errores.length ? `, ${r.errores.length} con error` : ""}`,
+    );
+    return sendSuccess(res, r, `${r.despachados.length} pedidos despachados en ${r.camion}`);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/reparto/camiones/cerrar", depositoOAdmin, async (req, res, next) => {
+  try {
+    const r = await camionService.cerrarCamion(
+      req.distribuidoraId,
+      req.user.userId,
+      req.user.role,
+      req.body,
+    );
+    const m = r.mercaderia;
+    auditar(
+      req,
+      "CIERRE_CAMION",
+      "camion",
+      null,
+      `${r.camion}: ${r.entregados.length} entregados, ${r.reprogramados.length} reprogramados, ${r.anulados.length} anulados. Mercadería: ${m.diferencias.length ? `${m.faltantes.length} faltantes, ${m.sobrantes.length} sobrantes` : "sin diferencias"}${m.sin_contar ? `, ${m.sin_contar} sin contar` : ""}${r.observaciones ? `. Obs.: ${r.observaciones}` : ""}`,
+    );
+    // Una línea por diferencia, para poder consultarlas por producto
+    for (const d of m.diferencias) {
+      auditar(
+        req,
+        d.diferencia < 0 ? "FALTANTE_CAMION" : "SOBRANTE_CAMION",
+        "producto",
+        d.producto_id,
+        `${r.camion}: ${d.sku ? `${d.sku} ` : ""}${d.nombre} esperado ${d.esperado}, contado ${d.contado} (${d.diferencia > 0 ? "+" : ""}${d.diferencia})`,
+      );
+    }
+    return sendSuccess(res, r, `Cierre de ${r.camion} registrado`);
+  } catch (error) {
+    next(error);
+  }
+});
 
 // Equipo: usuarios de la distribuidora (solo Administración)
 const soloAdmin = requireRole("SUPERADMIN", "ADMIN");
