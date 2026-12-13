@@ -48,12 +48,12 @@ export default function DashboardPage() {
       </div>
 
       {/* KPIs Principales */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <p className="text-[11px] font-bold uppercase text-slate-400">
             Vendido Hoy
           </p>
-          <p className="text-xl font-extrabold text-slate-900 mt-1">
+          <p className="text-xl font-semibold text-slate-900 mt-1 cifra">
             {fmt(kpis.ventas_hoy)}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -65,7 +65,7 @@ export default function DashboardPage() {
           <p className="text-[11px] font-bold uppercase text-slate-400">
             Acumulado del Mes
           </p>
-          <p className="text-xl font-extrabold text-emerald-700 mt-1">
+          <p className="text-xl font-semibold text-slate-900 mt-1 cifra">
             {fmt(kpis.ventas_mes)}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -77,7 +77,7 @@ export default function DashboardPage() {
           <p className="text-[11px] font-bold uppercase text-slate-400">
             Dinero en la Calle
           </p>
-          <p className="text-xl font-extrabold text-rose-600 mt-1">
+          <p className="text-xl font-semibold text-slate-900 mt-1 cifra">
             {fmt(kpis.total_en_calle)}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -92,7 +92,7 @@ export default function DashboardPage() {
           <p className="text-[11px] font-bold uppercase text-amber-800">
             Por Aprobar Crédito
           </p>
-          <p className="text-xl font-extrabold text-amber-950 mt-1">
+          <p className="text-xl font-semibold text-amber-900 mt-1 cifra">
             {kpis.pendientes_aprobacion}
           </p>
           <p className="text-xs text-amber-800 mt-0.5">
@@ -135,7 +135,14 @@ export default function DashboardPage() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-extrabold text-rose-600">
+                    <p
+                      className={`cifra ${
+                        Number(c.credit_limit) > 0 &&
+                        Number(c.saldo_actual) > Number(c.credit_limit)
+                          ? "font-bold text-red-700"
+                          : "font-semibold text-slate-900"
+                      }`}
+                    >
                       {fmt(c.saldo_actual)}
                     </p>
                     <p className="text-[11px] text-slate-400">

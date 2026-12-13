@@ -1,6 +1,14 @@
 import { useState, useEffect } from "react";
 import { Wallet, DollarSign, CheckCircle2, Pencil, X } from "lucide-react";
 import api from "../../config/api";
+import { importe, fechaCorta } from "../../utils/formato";
+
+const TIPO_MOVIMIENTO = {
+  DEBITO_PEDIDO: "Pedido",
+  CREDITO_PAGO: "Cobranza",
+  NOTA_CREDITO_DEVOLUCION: "Nota de crédito",
+  AJUSTE_MANUAL: "Ajuste",
+};
 import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
 import { esAdmin } from "../../utils/roles";
@@ -101,11 +109,14 @@ export default function CuentasCorrientesPage() {
           <p className="text-xs uppercase font-bold text-slate-500">
             Total en Calle a Cobrar
           </p>
-          <p className="text-3xl font-extrabold text-red-600 mt-1">
-            ${Number(resumen.total_a_cobrar || 0).toLocaleString("es-AR")}
+          <p className="text-3xl font-semibold text-slate-900 mt-1 cifra">
+            {importe(resumen.total_a_cobrar)}
+          </p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {resumen.comercios_con_saldo ?? 0} comercios con saldo deudor
           </p>
         </div>
-        <div className="p-3.5 rounded-2xl bg-red-50 text-red-600">
+        <div className="p-3.5 rounded bg-slate-100 text-slate-700">
           <Wallet className="w-7 h-7" />
         </div>
       </div>
@@ -114,7 +125,7 @@ export default function CuentasCorrientesPage() {
         {/* Formulario Cobranza en Calle / Mostrador */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
           <h2 className="font-bold text-slate-900 flex items-center gap-2 text-base">
-            <DollarSign className="w-5 h-5 text-emerald-600" />
+            <DollarSign className="w-5 h-5 text-slate-700" aria-hidden="true" />
             Registrar Cobranza
           </h2>
 
@@ -203,7 +214,7 @@ export default function CuentasCorrientesPage() {
 
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm cursor-pointer"
+              className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm cursor-pointer"
             >
               Imputar Pago en Cuenta Corriente
             </button>
@@ -270,11 +281,15 @@ export default function CuentasCorrientesPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       <span
-                        className={`font-bold text-sm ${
-                          deuda > 0 ? "text-red-600" : "text-emerald-700"
+                        className={`cifra text-sm ${
+                          excedido
+                            ? "text-red-700 font-bold"
+                            : deuda > 0
+                              ? "text-slate-900 font-semibold"
+                              : "text-emerald-700"
                         }`}
                       >
-                        ${deuda.toLocaleString("es-AR")}
+                        {deuda > 0 ? importe(deuda) : "al día"}
                       </span>
                       {puedeEditarTope && (
                       <button
@@ -293,39 +308,53 @@ export default function CuentasCorrientesPage() {
               })}
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto text-xs">
-              {movimientos.map((m) => (
-                <div
-                  key={m.id}
-                  className="py-2.5 flex items-center justify-between"
-                >
-                  <div>
-                    <p className="font-semibold text-slate-800">
-                      {m.observaciones || m.tipo}
-                    </p>
-                    <p className="text-slate-400">
-                      {new Date(m.created_at).toLocaleDateString("es-AR")} •{" "}
-                      {m.metodo_pago || "Cta. Cte."}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p
-                      className={`font-bold ${
-                        m.tipo === "CREDITO_PAGO"
-                          ? "text-emerald-600"
-                          : "text-red-600"
-                      }`}
-                    >
-                      {m.tipo === "CREDITO_PAGO" ? "-" : "+"}$
-                      {Number(m.monto).toLocaleString("es-AR")}
-                    </p>
-                    <p className="text-slate-400">
-                      Saldo: $
-                      {Number(m.saldo_posterior).toLocaleString("es-AR")}
-                    </p>
-                  </div>
-                </div>
-              ))}
+            <div className="max-h-96 overflow-auto">
+              {movimientos.length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-500">
+                  Este comercio no tiene movimientos registrados.
+                </p>
+              ) : (
+                <table className="w-full text-left text-xs border-separate border-spacing-0">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="py-2 px-2" style={{ width: "13%" }}>Fecha</th>
+                      <th scope="col" className="py-2 px-2" style={{ width: "36%" }}>Concepto</th>
+                      <th scope="col" className="py-2 px-2 text-right" style={{ width: "17%" }}>Debe</th>
+                      <th scope="col" className="py-2 px-2 text-right" style={{ width: "17%" }}>Haber</th>
+                      <th scope="col" className="py-2 px-2 text-right" style={{ width: "17%" }}>Saldo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {movimientos.map((m) => {
+                      const haber = Number(m.saldo_posterior) < Number(m.saldo_anterior);
+                      return (
+                        <tr key={m.id}>
+                          <td className="py-2 px-2 border-b border-slate-200 cifra whitespace-nowrap">
+                            {fechaCorta(m.created_at)}
+                          </td>
+                          <td className="py-2 px-2 border-b border-slate-200">
+                            <div className="font-medium text-slate-900">
+                              {m.observaciones || TIPO_MOVIMIENTO[m.tipo] || m.tipo}
+                            </div>
+                            {m.metodo_pago && (
+                              <div className="text-[11px] text-slate-500">{m.metodo_pago}</div>
+                            )}
+                          </td>
+                          <td className="py-2 px-2 border-b border-slate-200 text-right cifra whitespace-nowrap">
+                            {haber ? "" : importe(m.monto)}
+                          </td>
+                          <td className="py-2 px-2 border-b border-slate-200 text-right cifra whitespace-nowrap">
+                            {haber ? importe(m.monto) : ""}
+                          </td>
+                          <td className="py-2 px-2 border-b border-slate-200 text-right cifra whitespace-nowrap font-semibold">
+                            {importe(m.saldo_posterior)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
             </div>
           )}
         </div>
@@ -364,7 +393,7 @@ export default function CuentasCorrientesPage() {
               <button
                 type="submit"
                 disabled={guardandoTope}
-                className="w-full py-2.5 rounded-xl bg-brand-primary text-white font-semibold text-sm cursor-pointer disabled:opacity-60"
+                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm cursor-pointer disabled:opacity-60"
               >
                 {guardandoTope ? "Guardando..." : "Guardar Límite"}
               </button>

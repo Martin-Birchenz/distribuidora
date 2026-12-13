@@ -5,7 +5,6 @@ import {
   Plus,
   ExternalLink,
   LogOut,
-  ShieldCheck,
   Power,
   Globe,
   Users,
@@ -144,41 +143,34 @@ export default function SuperAdminDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="bg-slate-950 text-white px-4 sm:px-6 py-4 flex items-center justify-between border-b border-slate-800 shadow-md">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 shadow-xs">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div className="truncate">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
-              MB Software • Control Central
-            </p>
-            <h1 className="font-extrabold text-base sm:text-lg leading-tight truncate">
-              Consola SuperAdmin
-            </h1>
-            <p className="text-xs text-slate-400 truncate">
-              Operador: {user?.fullName}
-            </p>
-          </div>
+    <div className="tema-df min-h-screen">
+      <header className="bg-[#16191D] text-[#E5E7EB] px-4 min-h-11 flex items-center justify-between gap-3 sticky top-0 z-30">
+        <div className="flex items-center gap-4 min-w-0">
+          <span className="font-['Archivo_Narrow'] font-bold text-[15px] tracking-[0.08em] text-white whitespace-nowrap">
+            GESTOR<span className="text-[#F97316]">·</span>MAYORISTA
+          </span>
+          <span className="font-['Archivo_Narrow'] uppercase tracking-[0.06em] text-[13px] font-semibold text-white bg-[#2A2F36] shadow-[inset_0_-2px_0_#F97316] px-3 self-stretch flex items-center">
+            Consola SuperAdmin
+          </span>
         </div>
-
-        <button
-          onClick={() => {
-            logout();
-            navigate("/login");
-          }}
-          className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-rose-950 text-slate-200 hover:text-rose-300 border border-slate-800 text-xs font-semibold transition cursor-pointer shrink-0"
-        >
-          <LogOut className="w-4 h-4" />
-          <span>Salir</span>
-        </button>
+        <div className="flex items-center gap-3 text-xs text-[#C7CCD3] min-w-0">
+          <span className="hidden sm:inline truncate">Operador: {user?.fullName}</span>
+          <button
+            onClick={() => {
+              logout();
+              navigate("/login");
+            }}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#22262B] hover:text-white cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" /> Salir
+          </button>
+        </div>
       </header>
 
-      <main className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
+      <main className="max-w-7xl mx-auto p-3 sm:p-5 space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-slate-900 text-amber-400 shrink-0">
+            <div className="p-3 rounded-xl bg-slate-900 text-white shrink-0">
               <Building2 className="w-6 h-6" />
             </div>
             <div>
@@ -193,7 +185,7 @@ export default function SuperAdminDashboard() {
           </div>
 
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-slate-900 text-amber-400 shrink-0">
+            <div className="p-3 rounded-xl bg-slate-900 text-white shrink-0">
               <Users className="w-6 h-6" />
             </div>
             <div>
@@ -207,7 +199,7 @@ export default function SuperAdminDashboard() {
           </div>
 
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-slate-900 text-amber-400 shrink-0">
+            <div className="p-3 rounded-xl bg-slate-900 text-white shrink-0">
               <ShoppingBag className="w-6 h-6" />
             </div>
             <div>
@@ -232,7 +224,7 @@ export default function SuperAdminDashboard() {
           </div>
           <button
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow-sm transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm cursor-pointer"
           >
             <Plus className="w-5 h-5" />
             Nueva Distribuidora
@@ -243,7 +235,7 @@ export default function SuperAdminDashboard() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-900 border-b border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                <tr className="text-[12px]">
                   <th className="py-3.5 px-4">Distribuidora</th>
                   <th className="py-3.5 px-4">Plan / Canal Web</th>
                   <th className="py-3.5 px-4">Preventistas</th>
@@ -624,7 +616,7 @@ export default function SuperAdminDashboard() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-extrabold cursor-pointer transition disabled:opacity-50 shadow-xs"
+                    className="px-5 py-2.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
                   >
                     {submitting ? "Creando..." : "Crear Distribuidora"}
                   </button>

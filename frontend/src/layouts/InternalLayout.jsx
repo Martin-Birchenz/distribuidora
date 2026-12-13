@@ -1,51 +1,71 @@
-import { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard,
-  ShoppingBag,
-  ClipboardList,
-  Truck,
-  Package,
-  Wallet,
   ExternalLink,
   LogOut,
   Menu,
   X,
   ArrowLeftRight,
-  Users,
-  Settings,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { puedeVer } from "../utils/roles";
 
+const MODULOS = [
+  { id: "tablero", to: "/app", label: "Tablero", end: true },
+  { id: "preventa", to: "/app/preventa", label: "Preventa" },
+  { id: "pedidos", to: "/app/pedidos", label: "Pedidos" },
+  { id: "hoja-ruta", to: "/app/hoja-ruta", label: "Reparto" },
+  { id: "catalogo", to: "/app/catalogo", label: "Artículos" },
+  { id: "cuentas-corrientes", to: "/app/cuentas-corrientes", label: "Cuentas" },
+  { id: "usuarios", to: "/app/usuarios", label: "Equipo" },
+  { id: "configuracion", to: "/app/configuracion", label: "Configuración" },
+];
+
+const ROL_LABEL = {
+  SUPERADMIN: "Soporte",
+  ADMIN: "Administración",
+  DEPOSITO: "Depósito",
+  PREVENTISTA: "Preventa",
+  REPARTIDOR: "Reparto",
+};
+
+function useEnLinea() {
+  const [enLinea, setEnLinea] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const on = () => setEnLinea(true);
+    const off = () => setEnLinea(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+  return enLinea;
+}
+
 export default function InternalLayout() {
   const { user, logout, impersonateDistribuidora } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const enLinea = useEnLinea();
 
-  const navItems = [
-    { id: "tablero", to: "/app", label: "Tablero", icon: LayoutDashboard, end: true },
-    { id: "preventa", to: "/app/preventa", label: "Toma Pedido", icon: ShoppingBag },
-    { id: "pedidos", to: "/app/pedidos", label: "Pedidos y Carga", icon: ClipboardList },
-    { id: "hoja-ruta", to: "/app/hoja-ruta", label: "Hoja de Ruta", icon: Truck },
-    { id: "catalogo", to: "/app/catalogo", label: "Catálogo / Stock", icon: Package },
-    {
-      id: "cuentas-corrientes",
-      to: "/app/cuentas-corrientes",
-      label: "Cuentas Corrientes",
-      icon: Wallet,
-    },
-    { id: "usuarios", to: "/app/usuarios", label: "Equipo", icon: Users },
-    { id: "configuracion", to: "/app/configuracion", label: "Configuración", icon: Settings },
-  ].filter((item) => puedeVer(user?.role, item.id));
+  const modulos = MODULOS.filter((m) => puedeVer(user?.role, m.id));
+  const puedeVender = puedeVer(user?.role, "preventa");
 
-  const ROL_LABEL = {
-    SUPERADMIN: "Soporte (SuperAdmin)",
-    ADMIN: "Administración",
-    DEPOSITO: "Depósito",
-    PREVENTISTA: "Preventa",
-    REPARTIDOR: "Reparto",
-  };
+  // Atajo real: F2 abre la toma de pedido (como en los sistemas de mostrador)
+  useEffect(() => {
+    if (!puedeVender) return undefined;
+    const onKey = (e) => {
+      if (e.key === "F2" && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        navigate("/app/preventa");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navigate, puedeVender]);
 
   const handleLogout = () => {
     logout();
@@ -57,95 +77,123 @@ export default function InternalLayout() {
     navigate("/superadmin");
   };
 
+  const claseModulo = ({ isActive }) =>
+    `font-['Archivo_Narrow'] uppercase tracking-[0.06em] text-[13px] font-semibold px-3 transition ${
+      isActive
+        ? "text-white bg-[#2A2F36] shadow-[inset_0_-2px_0_#F97316]"
+        : "text-[#C7CCD3] hover:text-white hover:bg-[#22262B]"
+    }`;
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
-      <aside className="w-full md:w-64 bg-slate-950 text-white flex flex-col shrink-0 border-r border-slate-800">
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
-              Gestión Mayorista
-            </p>
-            <h2 className="font-extrabold text-white truncate text-sm">
-              {user?.distribuidoraNombre || "Distribuidora"}
-            </h2>
-            <p className="text-[11px] text-slate-400 truncate">
-              {user?.fullName} · {ROL_LABEL[user?.role] || user?.role}
-            </p>
+    <div className="tema-df min-h-screen flex flex-col">
+      <header className="bg-[#16191D] text-[#E5E7EB] sticky top-0 z-30">
+        <div className="flex items-stretch gap-3 px-3 sm:px-4 min-h-11">
+          <span className="self-center font-['Archivo_Narrow'] font-bold text-[15px] tracking-[0.08em] text-white whitespace-nowrap">
+            GESTOR<span className="text-[#F97316]">·</span>MAYORISTA
+          </span>
+
+          <nav aria-label="Módulos" className="hidden lg:flex items-stretch gap-0.5 flex-1 min-w-0">
+            {modulos.map((m) => (
+              <NavLink key={m.to} to={m.to} end={m.end} className={(s) => `${claseModulo(s)} flex items-center`}>
+                {m.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="flex-1 lg:hidden" />
+
+          <div className="hidden md:flex items-center gap-3 text-xs text-[#C7CCD3] min-w-0">
+            <span className="truncate max-w-56" title={user?.distribuidoraNombre}>
+              {user?.distribuidoraNombre || "Modo soporte"}
+            </span>
             {user?.distribuidoraSlug && (
               <a
                 href={`/t/${user.distribuidoraSlug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-1 inline-flex items-center gap-1 text-[11px] text-slate-300 hover:text-amber-300 transition"
+                className="inline-flex items-center gap-1 hover:text-white"
               >
-                Ver Portal B2B <ExternalLink className="w-3 h-3" />
+                Portal <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
             )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            className="md:hidden p-2 rounded-lg bg-slate-900 text-slate-200"
-            aria-label="Abrir menú"
-          >
-            {menuOpen ? (
-              <X className="w-5 h-5" />
-            ) : (
-              <Menu className="w-5 h-5" />
-            )}
-          </button>
-        </div>
-
-        <div
-          className={`${menuOpen ? "flex" : "hidden"} md:flex flex-col flex-1 p-3 justify-between`}
-        >
-          <nav className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs transition ${
-                      isActive
-                        ? "bg-amber-500 text-slate-950 font-bold shadow-xs"
-                        : "text-slate-300 font-medium hover:bg-slate-900 hover:text-white"
-                    }`
-                  }
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {item.label}
-                </NavLink>
-              );
-            })}
-          </nav>
-
-          <div className="pt-4 mt-4 border-t border-slate-800 space-y-2">
             {user?.role === "SUPERADMIN" && (
               <button
                 onClick={handleVolverSuperAdmin}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer transition shadow-xs"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#3A4048] hover:bg-[#22262B] text-white cursor-pointer"
               >
-                <ArrowLeftRight className="w-3.5 h-3.5" /> Volver a SuperAdmin
+                <ArrowLeftRight className="w-3 h-3" aria-hidden="true" /> SuperAdmin
               </button>
             )}
             <button
               onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-900 hover:bg-rose-950 text-rose-400 text-xs font-semibold cursor-pointer transition"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#22262B] hover:text-white cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" /> Cerrar Sesión
+              <LogOut className="w-3.5 h-3.5" aria-hidden="true" /> Salir
             </button>
           </div>
-        </div>
-      </aside>
 
-      <main className="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            className="lg:hidden self-center p-2 -mr-1 rounded text-white hover:bg-[#22262B] cursor-pointer"
+            aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+            aria-expanded={menuOpen}
+          >
+            {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+
+        {menuOpen && (
+          <div className="lg:hidden border-t border-[#2A2F36] pb-2">
+            <nav aria-label="Módulos" className="flex flex-col">
+              {modulos.map((m) => (
+                <NavLink
+                  key={m.to}
+                  to={m.to}
+                  end={m.end}
+                  onClick={() => setMenuOpen(false)}
+                  className={(s) => `${claseModulo(s)} py-3 px-4`}
+                >
+                  {m.label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="md:hidden flex flex-wrap gap-2 px-4 pt-2 text-xs text-[#C7CCD3]">
+              <span className="w-full truncate">{user?.distribuidoraNombre}</span>
+              {user?.distribuidoraSlug && (
+                <a href={`/t/${user.distribuidoraSlug}`} target="_blank" rel="noopener noreferrer" className="px-2 py-2 rounded border border-[#3A4048]">
+                  Ver portal
+                </a>
+              )}
+              {user?.role === "SUPERADMIN" && (
+                <button onClick={handleVolverSuperAdmin} className="px-2 py-2 rounded border border-[#3A4048] text-white cursor-pointer">
+                  Volver a SuperAdmin
+                </button>
+              )}
+              <button onClick={handleLogout} className="px-2 py-2 rounded border border-[#3A4048] cursor-pointer">
+                Cerrar sesión
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      <main key={location.pathname} className="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-4 lg:p-5">
         <Outlet />
       </main>
+
+      <footer className="bg-[#16191D] text-[#C7CCD3] font-mono text-xs flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-1.5">
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className={`w-2 h-2 rounded-full ${enLinea ? "bg-[#4ADE80]" : "bg-[#F87171]"}`}
+          />
+          {enLinea ? "En línea" : "Sin conexión"}
+        </span>
+        <span className="truncate">
+          {user?.fullName} · {ROL_LABEL[user?.role] || user?.role}
+        </span>
+        {puedeVender && <span className="ml-auto hidden sm:inline">F2 Nuevo pedido</span>}
+      </footer>
     </div>
   );
 }

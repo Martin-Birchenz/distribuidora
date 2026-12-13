@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import api from "../../config/api";
+import { importe } from "../../utils/formato";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
 import { esAdmin, tieneIA } from "../../utils/roles";
@@ -485,26 +486,26 @@ export default function PreventaPage() {
                     key={prod.id}
                     className="py-2.5 flex items-center justify-between gap-3"
                   >
-                    <div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-slate-500 cifra">
+                        {prod.sku} · stock {prod.stock_actual}
+                      </div>
                       <div className="text-sm font-semibold text-slate-900">
                         {prod.nombre}
                       </div>
-                      <div className="text-xs text-slate-500">
-                        <span className="font-mono">{prod.sku}</span> •{" "}
-                        {prod.unidad_venta} • Stock:{" "}
-                        <strong>{prod.stock_actual}</strong>
-                      </div>
+                      <div className="text-xs text-slate-500">{prod.unidad_venta}</div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm font-bold text-slate-900">
-                        ${getPrecioProducto(prod).toLocaleString("es-AR")}
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span className="text-sm font-semibold text-slate-900 cifra">
+                        {importe(getPrecioProducto(prod))}
                       </span>
                       <button
                         type="button"
                         onClick={() => agregarAlCarrito(prod, 1)}
-                        className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                        aria-label={`Agregar ${prod.nombre}`}
+                        className="h-11 min-w-11 px-3 rounded border border-slate-900 bg-white hover:bg-slate-100 text-slate-900 text-sm font-semibold cursor-pointer whitespace-nowrap"
                       >
-                        + Agregar
+                        + <span className="hidden sm:inline">Agregar</span>
                       </button>
                     </div>
                   </div>
@@ -654,7 +655,7 @@ export default function PreventaPage() {
             <button
               type="submit"
               disabled={!clienteId || carrito.length === 0 || enviando}
-              className="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer disabled:opacity-50"
             >
               {enviando ? "Registrando..." : "Confirmar Pedido"}
             </button>

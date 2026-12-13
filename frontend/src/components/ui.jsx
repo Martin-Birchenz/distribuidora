@@ -1,0 +1,54 @@
+/* Piezas visuales compartidas del tema D+F */
+import { ESTADOS_PEDIDO } from "../utils/formato";
+
+/** Encabezado de pantalla: título condensado, bajada y acciones a la derecha. */
+export function Encabezado({ titulo, bajada, children }) {
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold text-slate-900 leading-tight">{titulo}</h1>
+        {bajada && <p className="text-xs text-slate-500 mt-0.5">{bajada}</p>}
+      </div>
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+/** Estado de pedido con punto cuadrado de color y texto en castellano. */
+export function EstadoPedido({ estado }) {
+  const e = ESTADOS_PEDIDO[estado] || { label: estado, punto: "#9CA3AF" };
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] ${
+        e.alerta ? "text-amber-700 font-bold" : e.apagado ? "text-slate-500" : "text-slate-800"
+      }`}
+    >
+      <span aria-hidden="true" className="w-2 h-2 shrink-0" style={{ backgroundColor: e.punto }} />
+      {e.label}
+    </span>
+  );
+}
+
+/** Menú desplegable liviano ("Más") para acciones secundarias de una fila. */
+export function MenuMas({ children, etiqueta = "Más acciones" }) {
+  const cerrar = (e) => {
+    const d = e.currentTarget.closest("details");
+    if (d && e.target.closest("button")) d.open = false;
+  };
+  return (
+    <details className="relative group">
+      <summary
+        aria-label={etiqueta}
+        className="list-none [&::-webkit-details-marker]:hidden inline-flex items-center justify-center h-8 px-2.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-900 text-xs font-medium cursor-pointer select-none"
+      >
+        Más ▾
+      </summary>
+      <div
+        onClick={cerrar}
+        className="absolute right-0 top-full mt-1 z-20 min-w-40 bg-white border border-slate-300 rounded shadow-md py-1 flex flex-col [&>button]:w-full [&>button]:justify-start [&>button]:border-0 [&>button]:rounded-none [&>button]:h-9 [&>button]:px-3"
+      >
+        {children}
+      </div>
+    </details>
+  );
+}
