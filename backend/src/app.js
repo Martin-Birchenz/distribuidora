@@ -5,6 +5,7 @@ const { errorHandler } = require("./middlewares/error.middleware");
 const authRoutes = require("./routes/auth.routes");
 const superadminRoutes = require("./routes/superadmin.routes");
 const publicRoutes = require("./routes/public.routes");
+const documentosRoutes = require("./routes/documentos.routes");
 const internalRoutes = require("./routes/internal.routes");
 
 const app = express();
@@ -78,6 +79,7 @@ app.get("/api/v1/health", (req, res) => {
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/superadmin", superadminRoutes);
 app.use("/api/v1/public/t/:slug", publicRoutes);
+app.use("/api/v1/public/documentos", documentosRoutes);
 app.use("/api/v1/internal", internalRoutes);
 
 app.use("/api", (req, res) => {

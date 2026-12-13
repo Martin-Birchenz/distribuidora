@@ -9,6 +9,7 @@ import {
   Loader2,
 } from "lucide-react";
 import api from "../../config/api";
+import { abrirPdf, enviarPorWhatsApp } from "../../utils/documentos";
 import { Encabezado, EstadoPedido, MenuMas, Paginador } from "../../components/ui";
 import { btn } from "../../utils/estilos";
 import {
@@ -205,23 +206,17 @@ export default function PedidosDepositoPage() {
     }
   };
 
-  const abrirRemitoPdf = async (pedidoId, formato = "a4") => {
-    try {
-      const response = await api.get(
-        `/internal/pedidos/${pedidoId}/remito-pdf`,
-        {
-          params: { formato },
-          responseType: "blob",
-        },
-      );
-      const pdfBlob = new Blob([response.data], { type: "application/pdf" });
-      const url = window.URL.createObjectURL(pdfBlob);
-      window.open(url, "_blank", "noopener");
-      setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
-    } catch {
-      toast.error("No se pudo generar el remito PDF");
-    }
-  };
+  const abrirRemitoPdf = (pedidoId, formato = "a4") =>
+    abrirPdf(`/internal/pedidos/${pedidoId}/remito-pdf`, { formato }).catch((err) =>
+      toast.fromError(err, "No se pudo generar el remito PDF"),
+    );
+
+  const remitoPorWhatsApp = (p) =>
+    enviarPorWhatsApp({ tipo: "remito", id: p.id })
+      .then((d) => {
+        if (!d.telefono_whatsapp) toast.info(`${p.cliente_nombre} no tiene un celular cargado: elegí el contacto en WhatsApp.`);
+      })
+      .catch((err) => toast.fromError(err, "No se pudo preparar el envío por WhatsApp"));
 
   const anular = (p) => {
     if (window.confirm(`¿Seguro que querés anular el pedido ${p.numero_pedido}?`)) {
@@ -261,6 +256,9 @@ export default function PedidosDepositoPage() {
           Remito
         </button>
         <MenuMas etiqueta={`Más acciones para ${p.numero_pedido}`}>
+          <button onClick={() => remitoPorWhatsApp(p)} className={btn.chico}>
+            Enviar remito por WhatsApp
+          </button>
           <button onClick={() => abrirRemitoPdf(p.id, "ticket")} className={btn.chico}>
             Remito ticket 80 mm
           </button>

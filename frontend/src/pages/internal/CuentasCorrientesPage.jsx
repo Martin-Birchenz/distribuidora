@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { Wallet, DollarSign, CheckCircle2, Pencil, X } from "lucide-react";
 import api from "../../config/api";
+import { abrirPdf, enviarPorWhatsApp } from "../../utils/documentos";
+import { btn } from "../../utils/estilos";
 import { importe, fechaCorta } from "../../utils/formato";
 
 const TIPO_MOVIMIENTO = {
@@ -44,6 +46,11 @@ export default function CuentasCorrientesPage() {
   const seleccionarComercio = async (id) => {
     setClienteId(id);
     setRecibo(null);
+    return recargarMovimientos(id);
+  };
+
+  // Recarga sin borrar el aviso del recibo recién emitido
+  const recargarMovimientos = async (id) => {
     if (!id) {
       setMovimientos([]);
       return;
@@ -55,6 +62,25 @@ export default function CuentasCorrientesPage() {
       toast.fromError(err, "No se pudieron cargar los movimientos");
     }
   };
+
+  const verRecibo = (id) =>
+    abrirPdf(`/internal/cuentas-corrientes/recibos/${id}/pdf`).catch((err) =>
+      toast.fromError(err, "No se pudo generar el recibo"),
+    );
+  const verEstado = (id) =>
+    abrirPdf(`/internal/cuentas-corrientes/${id}/estado-pdf`).catch((err) =>
+      toast.fromError(err, "No se pudo generar el estado de cuenta"),
+    );
+  const whatsapp = (documento, comercio) =>
+    enviarPorWhatsApp(documento)
+      .then((d) => {
+        if (!d.telefono_whatsapp) {
+          toast.info(`${comercio || "El comercio"} no tiene un celular cargado: elegí el contacto en WhatsApp.`);
+        }
+      })
+      .catch((err) => toast.fromError(err, "No se pudo preparar el envío por WhatsApp"));
+
+  const comercioSeleccionado = resumen.detalle?.find((c) => String(c.id) === String(clienteId));
 
   const registrarPago = async (e) => {
     e.preventDefault();
@@ -72,7 +98,7 @@ export default function CuentasCorrientesPage() {
       setMonto("");
       setReferencia("");
       cargarResumen();
-      seleccionarComercio(clienteId);
+      recargarMovimientos(clienteId);
     } catch (err) {
       toast.fromError(err, "Error al registrar cobranza");
     }
@@ -134,19 +160,31 @@ export default function CuentasCorrientesPage() {
               <div className="flex items-center gap-1.5 font-bold">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 <span>
-                  Recibo #{recibo.recibo_id} emitido para {recibo.comercio}
+                  Recibo R-{String(recibo.recibo_id).padStart(6, "0")} emitido para {recibo.comercio}
                 </span>
               </div>
               <p>
                 Abonado:{" "}
                 <strong>
-                  ${Number(recibo.monto_abonado).toLocaleString("es-AR")}
+                  $ {importe(recibo.monto_abonado)}
                 </strong>{" "}
                 • Nuevo saldo:{" "}
                 <strong>
-                  ${Number(recibo.saldo_actual).toLocaleString("es-AR")}
+                  $ {importe(recibo.saldo_actual)}
                 </strong>
               </p>
+              <div className="flex flex-wrap gap-1.5 pt-1.5">
+                <button type="button" className={btn.chico} onClick={() => verRecibo(recibo.recibo_id)}>
+                  Ver recibo PDF
+                </button>
+                <button
+                  type="button"
+                  className={btn.chico}
+                  onClick={() => whatsapp({ tipo: "recibo", id: recibo.recibo_id }, recibo.comercio)}
+                >
+                  Enviar por WhatsApp
+                </button>
+              </div>
             </div>
           )}
 
@@ -238,6 +276,21 @@ export default function CuentasCorrientesPage() {
               </button>
             )}
           </div>
+          {clienteId && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-slate-500 mr-1">Estado de cuenta (últimos 90 días):</span>
+              <button type="button" className={btn.chico} onClick={() => verEstado(clienteId)}>
+                Ver PDF
+              </button>
+              <button
+                type="button"
+                className={btn.chico}
+                onClick={() => whatsapp({ tipo: "estado", id: Number(clienteId) }, comercioSeleccionado?.nombre_fantasia)}
+              >
+                Enviar por WhatsApp
+              </button>
+            </div>
+          )}
 
           {!clienteId ? (
             <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
@@ -338,6 +391,24 @@ export default function CuentasCorrientesPage() {
                             </div>
                             {m.metodo_pago && (
                               <div className="text-[11px] text-slate-500">{m.metodo_pago}</div>
+                            )}
+                            {m.tipo === "CREDITO_PAGO" && (
+                              <div className="flex gap-2 mt-0.5 text-[11px]">
+                                <button
+                                  type="button"
+                                  onClick={() => verRecibo(m.id)}
+                                  className="text-indigo-700 hover:underline cursor-pointer"
+                                >
+                                  Recibo
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => whatsapp({ tipo: "recibo", id: m.id }, comercioSeleccionado?.nombre_fantasia)}
+                                  className="text-indigo-700 hover:underline cursor-pointer"
+                                >
+                                  WhatsApp
+                                </button>
+                              </div>
                             )}
                           </td>
                           <td className="py-2 px-2 border-b border-slate-200 text-right cifra whitespace-nowrap">

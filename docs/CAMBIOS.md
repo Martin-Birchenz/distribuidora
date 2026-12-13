@@ -200,3 +200,20 @@ Marca propia en lugar del camión genérico de banco de imágenes: **bultos apil
 El logo propio que cada distribuidora carga en Configuración (portal B2B) no cambia.
 
 **Verificación:** lint y build OK; barra revisada a 1024, 1280, 1366, 1440, 1536 y 1600 px sin superposición; favicon e íconos servidos con el tipo correcto.
+
+## Etapa 9: comprobantes en PDF y envío por WhatsApp (rama `mejora/etapa-9-pdf`, parte de la etapa 8)
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Remito** rediseñado (A4 y ticket 80 mm): datos de la distribuidora, caja "X · documento no válido como factura", tabla tipo libro, firmas, marca de agua si está anulado. El ticket ahora crece con la cantidad de artículos (antes tenía alto fijo y se cortaba). | `services/documentosPdf.service.js`, `utils/pdf.js` |
+| **Recibo de cobro** (nuevo): importe en números y en letras, forma de pago, referencia, saldo anterior y posterior. Se ofrece apenas se registra un cobro y desde cada pago del historial. | ídem, `CuentasCorrientesPage.jsx` |
+| **Estado de cuenta** (nuevo): período (últimos 90 días por defecto), saldo inicial, Debe / Haber / Saldo, límite y crédito disponible, y alias/CBU para transferir si están cargados en Configuración. | ídem |
+| **Envío por WhatsApp:** abre el chat del comercio con el mensaje escrito y un enlace al PDF. El enlace va firmado, vence a los 30 días y no sirve para ver otro documento. Si el teléfono no se puede interpretar, WhatsApp pide elegir el contacto. | `utils/enlaceDocumento.js`, `routes/documentos.routes.js` |
+| Tipografías del sistema (IBM Plex, Archivo Narrow) embebidas en los PDF, con sus licencias OFL. | `backend/assets/fonts/` |
+| Corrección: después de registrar un cobro, el aviso "Recibo emitido" se borraba enseguida y nunca se veía. | `CuentasCorrientesPage.jsx` |
+
+**Permisos:** recibos y estados de cuenta, Administración, Preventa y Reparto (no Depósito). Remitos, todo el personal, como antes.
+
+**Configuración opcional:** `PUBLIC_API_URL` en el backend, si la dirección pública del backend no es la que recibe los pedidos (ver `.env.example`).
+
+**Verificación:** 91 tests (8 nuevos: importe en letras, teléfonos, firma y vencimiento de enlaces, permisos, descarga pública). Flujo completo en navegador (computadora y celular): cobro → ver recibo → enviar por WhatsApp.
