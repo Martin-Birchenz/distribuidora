@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { Lock, Mail, PackageCheck } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { rutaInicial } from "../../utils/roles";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -9,8 +10,17 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const { login } = useAuth();
+  const { login, user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+
+  if (isAuthenticated) {
+    return (
+      <Navigate
+        to={user?.role === "SUPERADMIN" ? "/superadmin" : rutaInicial(user?.role)}
+        replace
+      />
+    );
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -21,7 +31,7 @@ export default function LoginPage() {
       if (loggedUser?.role === "SUPERADMIN") {
         navigate("/superadmin");
       } else {
-        navigate("/app");
+        navigate(rutaInicial(loggedUser?.role));
       }
     } catch (err) {
       setError(err.response?.data?.message || "Email o contraseña incorrectos");
@@ -50,7 +60,10 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"
+            >
               {error}
             </div>
           )}
@@ -64,6 +77,8 @@ export default function LoginPage() {
               <input
                 type="email"
                 required
+                autoComplete="username"
+                aria-label="Correo electrónico"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@distribuidora.com"
@@ -81,6 +96,8 @@ export default function LoginPage() {
               <input
                 type="password"
                 required
+                autoComplete="current-password"
+                aria-label="Contraseña"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"

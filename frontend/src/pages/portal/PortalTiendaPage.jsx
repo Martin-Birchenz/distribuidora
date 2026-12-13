@@ -15,11 +15,30 @@ import {
   Truck,
 } from "lucide-react";
 import api from "../../config/api";
+import { useToast } from "../../components/ToastProvider";
+
+const SESION_HORAS = 23; // el token del comercio dura 24 h en el backend
+
+function leerSesionComercio(slug) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`b2b_comercio_${slug}`));
+    if (!saved?.token || !saved.expiresAt || saved.expiresAt < Date.now()) {
+      localStorage.removeItem(`b2b_comercio_${slug}`);
+      return null;
+    }
+    return saved;
+  } catch {
+    return null;
+  }
+}
 
 export default function PublicB2BCatalog() {
   const { slug } = useParams();
   const { bootstrap } = useOutletContext();
+  const toast = useToast();
   const dist = bootstrap?.distribuidora || {};
+  const pagos = bootstrap?.pagos || {};
+  const pedidoMinimo = Number(bootstrap?.pedidoMinimo || 0);
   const primary = bootstrap?.theme?.primaryColor || "#0F4C81";
 
   const [categorias, setCategorias] = useState([]);
@@ -30,14 +49,10 @@ export default function PublicB2BCatalog() {
   const [categoriaActiva, setCategoriaActiva] = useState("ALL");
 
   // Sesión Comercio B2B
-  const [comercioAuth, setComercioAuth] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`b2b_comercio_${slug}`);
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [comercioAuth, setComercioAuth] = useState(() =>
+    leerSesionComercio(slug),
+  );
+  const [listaActiva, setListaActiva] = useState("MINORISTA");
   const [modalLoginOpen, setModalLoginOpen] = useState(false);
   const [cuitOrTel, setCuitOrTel] = useState("");
   const [pin, setPin] = useState("");
@@ -55,29 +70,37 @@ export default function PublicB2BCatalog() {
   const [enviandoPedido, setEnviandoPedido] = useState(false);
   const [pedidoConfirmado, setPedidoConfirmado] = useState(null);
 
+  // El precio depende de quién mira: se recarga al iniciar o cerrar sesión de comercio
+  const tokenComercio = comercioAuth?.token || null;
   useEffect(() => {
-    async function cargarCatalogo() {
-      setLoading(true);
-      try {
-        const { data } = await api.get(`/public/t/${slug}/catalogo`);
+    let activo = true;
+    api
+      .get(`/public/t/${slug}/catalogo`, {
+        headers: tokenComercio ? { Authorization: `Bearer ${tokenComercio}` } : {},
+      })
+      .then(({ data }) => {
+        if (!activo) return;
         setCategorias(data.data?.categorias || []);
         setProductos(data.data?.productos || []);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    cargarCatalogo();
-  }, [slug]);
+        setListaActiva(data.data?.lista_aplicada || "MINORISTA");
+      })
+      .catch((err) => {
+        if (activo) toast.fromError(err, "No se pudo cargar el catálogo");
+      })
+      .finally(() => {
+        if (activo) setLoading(false);
+      });
+    return () => {
+      activo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, tokenComercio]);
 
-  const listaActiva = comercioAuth?.lista_precio_default || "MINORISTA";
-
-  const getPrecio = (prod) => {
-    if (listaActiva === "ESPECIAL") return Number(prod.precio_especial);
-    if (listaActiva === "MAYORISTA") return Number(prod.precio_mayorista);
-    return Number(prod.precio_minorista);
-  };
+  const precioPorId = useMemo(
+    () => new Map(productos.map((p) => [p.id, Number(p.precio || 0)])),
+    [productos],
+  );
+  const getPrecio = (prod) => precioPorId.get(prod.id) ?? Number(prod.precio || 0);
 
   const productosFiltrados = useMemo(() => {
     const q = busqueda.toLowerCase().trim();
@@ -124,9 +147,17 @@ export default function PublicB2BCatalog() {
 
   const totalCarrito = useMemo(
     () =>
-      carrito.reduce((acc, it) => acc + getPrecio(it.prodRef) * it.cantidad, 0),
-    [carrito, listaActiva],
+      carrito.reduce(
+        (acc, it) =>
+          acc + (precioPorId.get(it.producto_id) ?? 0) * it.cantidad,
+        0,
+      ),
+    [carrito, precioPorId],
   );
+  const faltaParaMinimo =
+    pedidoMinimo > 0 && totalCarrito < pedidoMinimo
+      ? pedidoMinimo - totalCarrito
+      : 0;
 
   const totalBultos = useMemo(
     () => carrito.reduce((acc, it) => acc + it.cantidad, 0),
@@ -138,13 +169,20 @@ export default function PublicB2BCatalog() {
     setLoggingIn(true);
     setLoginError("");
     try {
-      const { data } = await api.post(`/public/t/${slug}/comercio-login`, {
+      const { data } = await api.post(`/public/t/${slug}/login-comercio`, {
         identificador: cuitOrTel.trim(),
         pin: pin.trim(),
       });
-      const authData = data.data;
+      const authData = {
+        token: data.data.token,
+        id: data.data.comercio.id,
+        nombre_fantasia: data.data.comercio.nombreFantasia,
+        expiresAt: Date.now() + SESION_HORAS * 60 * 60 * 1000,
+      };
+      setLoading(true);
       setComercioAuth(authData);
       localStorage.setItem(`b2b_comercio_${slug}`, JSON.stringify(authData));
+      toast.success(`Hola ${authData.nombre_fantasia}: ya ves tus precios de lista.`);
       setCondicionPago("CUENTA_CORRIENTE");
       setModalLoginOpen(false);
       setCuitOrTel("");
@@ -157,6 +195,7 @@ export default function PublicB2BCatalog() {
   };
 
   const handleLogoutComercio = () => {
+    setLoading(true);
     setComercioAuth(null);
     localStorage.removeItem(`b2b_comercio_${slug}`);
     setCondicionPago("CONTADO_ENTREGA");
@@ -165,6 +204,12 @@ export default function PublicB2BCatalog() {
   const handleEnviarPedido = async (e) => {
     e.preventDefault();
     if (carrito.length === 0) return;
+    if (faltaParaMinimo > 0) {
+      toast.error(
+        `El pedido mínimo es de $${pedidoMinimo.toLocaleString("es-AR")}. Te faltan $${faltaParaMinimo.toLocaleString("es-AR")}.`,
+      );
+      return;
+    }
 
     setEnviandoPedido(true);
     try {
@@ -193,7 +238,8 @@ export default function PublicB2BCatalog() {
       setNotasPedido("");
       setDrawerOpen(false);
     } catch (err) {
-      alert(err.response?.data?.message || "No se pudo enviar el pedido");
+      if (err.response?.status === 401) handleLogoutComercio();
+      toast.fromError(err, "No se pudo enviar el pedido");
     } finally {
       setEnviandoPedido(false);
     }
@@ -496,7 +542,16 @@ export default function PublicB2BCatalog() {
             <span className="font-semibold text-slate-600">
               {dist.nombreFantasia}
             </span>
-            {dist.direccion && <span>• {dist.direccion}</span>}
+            {dist.whatsapp && (
+              <a
+                href={`https://wa.me/${String(dist.whatsapp).replace(/\D/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-slate-700"
+              >
+                • WhatsApp {dist.whatsapp}
+              </a>
+            )}
           </div>
           <Link to="/login" className="hover:text-slate-700 underline">
             Acceso Equipo Interno
@@ -685,6 +740,22 @@ export default function PublicB2BCatalog() {
                         Transferencia Bancaria
                       </option>
                     </select>
+                    {condicionPago === "TRANSFERENCIA" &&
+                      (pagos.alias || pagos.cbu) && (
+                        <div className="mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 space-y-0.5">
+                          {pagos.alias && (
+                            <p>
+                              Alias: <strong className="select-all">{pagos.alias}</strong>
+                            </p>
+                          )}
+                          {pagos.cbu && (
+                            <p>
+                              CBU: <strong className="select-all font-mono">{pagos.cbu}</strong>
+                            </p>
+                          )}
+                          {pagos.titular && <p>Titular: {pagos.titular}</p>}
+                        </div>
+                      )}
                   </div>
 
                   <input
@@ -707,10 +778,16 @@ export default function PublicB2BCatalog() {
                     ${totalCarrito.toLocaleString("es-AR")}
                   </span>
                 </div>
+                {faltaParaMinimo > 0 && (
+                  <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+                    Pedido mínimo ${pedidoMinimo.toLocaleString("es-AR")}: agregá $
+                    {faltaParaMinimo.toLocaleString("es-AR")} más para confirmar.
+                  </p>
+                )}
                 <button
                   type="submit"
                   form="form-checkout-b2b"
-                  disabled={enviandoPedido}
+                  disabled={enviandoPedido || faltaParaMinimo > 0}
                   style={{ backgroundColor: primary }}
                   className="w-full py-3.5 rounded-xl text-white font-extrabold text-sm shadow-md hover:opacity-95 cursor-pointer disabled:opacity-50"
                 >

@@ -1,8 +1,14 @@
 import { useState, useEffect } from "react";
 import { Wallet, DollarSign, CheckCircle2, Pencil, X } from "lucide-react";
 import api from "../../config/api";
+import { useToast } from "../../components/ToastProvider";
+import { useAuth } from "../../context/AuthContext";
+import { esAdmin } from "../../utils/roles";
 
 export default function CuentasCorrientesPage() {
+  const toast = useToast();
+  const { user } = useAuth();
+  const puedeEditarTope = esAdmin(user?.role);
   const [resumen, setResumen] = useState({ total_a_cobrar: 0, detalle: [] });
   const [clienteId, setClienteId] = useState("");
   const [metodoPago, setMetodoPago] = useState("EFECTIVO");
@@ -16,17 +22,15 @@ export default function CuentasCorrientesPage() {
   const [nuevoTope, setNuevoTope] = useState(0);
   const [guardandoTope, setGuardandoTope] = useState(false);
 
-  const cargarResumen = async () => {
-    try {
-      const { data } = await api.get("/internal/cuentas-corrientes/resumen");
-      setResumen(data.data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
+  const cargarResumen = () =>
+    api
+      .get("/internal/cuentas-corrientes/resumen")
+      .then(({ data }) => setResumen(data.data))
+      .catch((err) => toast.fromError(err, "No se pudo cargar el resumen de cuentas"));
 
   useEffect(() => {
     cargarResumen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const seleccionarComercio = async (id) => {
@@ -40,7 +44,7 @@ export default function CuentasCorrientesPage() {
       const { data } = await api.get(`/internal/cuentas-corrientes/${id}`);
       setMovimientos(data.data.movimientos || []);
     } catch (err) {
-      console.error(err);
+      toast.fromError(err, "No se pudieron cargar los movimientos");
     }
   };
 
@@ -62,7 +66,7 @@ export default function CuentasCorrientesPage() {
       cargarResumen();
       seleccionarComercio(clienteId);
     } catch (err) {
-      alert(err.response?.data?.message || "Error al registrar cobranza");
+      toast.fromError(err, "Error al registrar cobranza");
     }
   };
 
@@ -81,9 +85,10 @@ export default function CuentasCorrientesPage() {
         credit_limit: Number(nuevoTope),
       });
       setEditandoCliente(null);
+      toast.success("Límite de crédito actualizado");
       cargarResumen();
     } catch (err) {
-      alert(err.response?.data?.message || "No se pudo actualizar el límite");
+      toast.fromError(err, "No se pudo actualizar el límite");
     } finally {
       setGuardandoTope(false);
     }
@@ -271,14 +276,17 @@ export default function CuentasCorrientesPage() {
                       >
                         ${deuda.toLocaleString("es-AR")}
                       </span>
+                      {puedeEditarTope && (
                       <button
                         type="button"
                         onClick={(e) => abrirEditorTope(e, c)}
                         title="Modificar límite de crédito"
+                        aria-label={`Modificar límite de crédito de ${c.nombre_fantasia}`}
                         className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-200 text-slate-600 cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
+                      )}
                     </div>
                   </div>
                 );

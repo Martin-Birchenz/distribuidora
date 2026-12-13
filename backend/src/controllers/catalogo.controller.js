@@ -1,6 +1,7 @@
 const catalogoService = require("../services/catalogo.service");
 const { sendSuccess } = require("../middlewares/response.middleware");
 const XLSX = require("xlsx");
+const { auditar } = require("../services/audit.service");
 
 class CatalogoController {
   async getCategorias(req, res, next) {
@@ -40,11 +41,15 @@ class CatalogoController {
     try {
       const [categorias, productos] = await Promise.all([
         catalogoService.listarCategorias(req.distribuidoraId),
-        catalogoService.listarCatalogoPublico(req.distribuidoraId, req.query),
+        catalogoService.listarCatalogoPublico(
+          req.distribuidoraId,
+          req.query,
+          req.comercio?.comercioId || null,
+        ),
       ]);
       return sendSuccess(
         res,
-        { categorias, productos },
+        { categorias, ...productos },
         "Catálogo público obtenido",
       );
     } catch (error) {
@@ -84,6 +89,13 @@ class CatalogoController {
         Number(req.params.id),
         req.body.cantidad,
       );
+      auditar(
+        req,
+        "AJUSTE_STOCK",
+        "producto",
+        data.id,
+        `${data.nombre}: ${data.stock_anterior} → ${data.stock_actual}${req.body.motivo ? ` (${req.body.motivo})` : ""}`,
+      );
       return sendSuccess(res, data, "Stock actualizado");
     } catch (error) {
       next(error);
@@ -100,6 +112,13 @@ class CatalogoController {
       const result = await catalogoService.importarDesdeExcel(
         req.distribuidoraId,
         req.file.buffer,
+      );
+      auditar(
+        req,
+        "IMPORTACION_EXCEL",
+        "producto",
+        null,
+        `Excel "${req.file.originalname}": ${result.creados} nuevos, ${result.actualizados} actualizados`,
       );
       return sendSuccess(res, result, result.mensaje);
     } catch (error) {

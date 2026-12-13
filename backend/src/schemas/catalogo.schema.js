@@ -74,123 +74,114 @@ function pickCol(row, aliases) {
   return undefined;
 }
 
+const ALIAS_EXCEL = {
+  sku: ["sku", "codigo", "cod", "codigoproducto", "id", "articulo_id"],
+  nombre: ["nombre", "producto", "articulo", "descripcion", "detalle", "item"],
+  marca: ["marca", "laboratorio", "fabricante", "linea"],
+  categoria: ["categoria", "rubro", "familia", "seccion", "grupo"],
+  unidad: ["unidad_venta", "unidad", "presentacion", "bulto", "empaque", "pack"],
+  costo: ["costo", "costo_reposicion", "preciocosto", "compra"],
+  mayorista: [
+    "precio_mayorista",
+    "mayorista",
+    "preciocomercio",
+    "comercio",
+    "lista2",
+    "precio2",
+    "precio",
+  ],
+  minorista: [
+    "precio_minorista",
+    "minorista",
+    "preciopublico",
+    "publico",
+    "lista1",
+    "precio1",
+  ],
+  especial: [
+    "precio_especial",
+    "especial",
+    "preciodistribuidor",
+    "lista3",
+    "precio3",
+  ],
+  stock: [
+    "stock_inicial",
+    "stock",
+    "stock_actual",
+    "stockactual",
+    "stockinicial",
+    "cantidad",
+    "cant",
+    "existencia",
+    "existencias",
+    "disponible",
+    "bultos",
+    "unidades",
+  ],
+};
+
+const textoOpcional = z
+  .union([z.string(), z.number()])
+  .transform((v) => String(v).trim())
+  .optional();
+
+const numeroOpcional = z
+  .number({ error: "Debe ser un número válido" })
+  .nonnegative("No puede ser negativo")
+  .optional();
+
+/**
+ * Normaliza una fila de Excel con nombres de columna libres.
+ * Los campos ausentes quedan en `undefined` para que la importación
+ * NO pise datos existentes (stock, costos, precios) que la planilla no trae.
+ */
 const excelProductoRowSchema = z.preprocess(
   (rawRow) => {
     if (!rawRow || typeof rawRow !== "object") return rawRow;
-
-    const mayorista = parseNumeroFlexible(
-      pickCol(rawRow, [
-        "precio_mayorista",
-        "mayorista",
-        "preciocomercio",
-        "comercio",
-        "lista2",
-        "precio2",
-        "precio",
-      ]),
-      0,
-    );
-    const minorista = parseNumeroFlexible(
-      pickCol(rawRow, [
-        "precio_minorista",
-        "minorista",
-        "preciopublico",
-        "publico",
-        "lista1",
-        "precio1",
-      ]),
-      mayorista,
-    );
-    const especial = parseNumeroFlexible(
-      pickCol(rawRow, [
-        "precio_especial",
-        "especial",
-        "preciodistribuidor",
-        "lista3",
-        "precio3",
-      ]),
-      mayorista,
-    );
-    const stockRaw = parseNumeroFlexible(
-      pickCol(rawRow, [
-        "stock_inicial",
-        "stock",
-        "stock_actual",
-        "stockactual",
-        "stockinicial",
-        "cantidad",
-        "cant",
-        "existencia",
-        "existencias",
-        "disponible",
-        "bultos",
-        "unidades",
-      ]),
-      0,
-    );
-
+    const num = (aliases) => {
+      const v = pickCol(rawRow, aliases);
+      return v === undefined ? undefined : parseNumeroFlexible(v, NaN);
+    };
+    const stock = num(ALIAS_EXCEL.stock);
     return {
-      SKU: pickCol(rawRow, [
-        "sku",
-        "codigo",
-        "cod",
-        "codigoproducto",
-        "id",
-        "articulo_id",
-      ]),
-      Nombre: pickCol(rawRow, [
-        "nombre",
-        "producto",
-        "articulo",
-        "descripcion",
-        "detalle",
-        "item",
-      ]),
-      Marca: pickCol(rawRow, ["marca", "laboratorio", "fabricante", "linea"]),
-      Categoria:
-        pickCol(rawRow, [
-          "categoria",
-          "rubro",
-          "familia",
-          "seccion",
-          "grupo",
-        ]) || "General",
-      Unidad_Venta:
-        pickCol(rawRow, [
-          "unidad_venta",
-          "unidad",
-          "presentacion",
-          "bulto",
-          "empaque",
-          "pack",
-        ]) || "Bulto",
-      Costo_Reposicion: parseNumeroFlexible(
-        pickCol(rawRow, ["costo", "costo_reposicion", "preciocosto", "compra"]),
-        0,
-      ),
-      Precio_Minorista: minorista,
-      Precio_Mayorista: mayorista,
-      Precio_Especial: especial,
-      Stock_Inicial: Math.round(stockRaw),
+      SKU: pickCol(rawRow, ALIAS_EXCEL.sku),
+      Nombre: pickCol(rawRow, ALIAS_EXCEL.nombre),
+      Marca: pickCol(rawRow, ALIAS_EXCEL.marca),
+      Categoria: pickCol(rawRow, ALIAS_EXCEL.categoria),
+      Unidad_Venta: pickCol(rawRow, ALIAS_EXCEL.unidad),
+      Costo_Reposicion: num(ALIAS_EXCEL.costo),
+      Precio_Minorista: num(ALIAS_EXCEL.minorista),
+      Precio_Mayorista: num(ALIAS_EXCEL.mayorista),
+      Precio_Especial: num(ALIAS_EXCEL.especial),
+      Stock: stock === undefined ? undefined : Math.round(stock),
     };
   },
   z.object({
     SKU: z
-      .union([z.string(), z.number()])
+      .union([z.string(), z.number()], {
+        error: "Falta el código o SKU del producto",
+      })
       .transform((v) => String(v).trim())
-      .refine((v) => v.length > 0, "Falta el código o SKU del producto"),
-    Nombre: z
-      .union([z.string(), z.number()])
-      .transform((v) => String(v).trim())
-      .refine((v) => v.length >= 2, "Falta el nombre del producto"),
-    Marca: z.string().max(100).trim().optional().nullable(),
-    Categoria: z.string().max(100).trim().default("General"),
-    Unidad_Venta: z.string().max(40).trim().default("Bulto"),
-    Costo_Reposicion: z.number().nonnegative().default(0),
-    Precio_Minorista: z.number().nonnegative().default(0),
-    Precio_Mayorista: z.number().nonnegative().default(0),
-    Precio_Especial: z.number().nonnegative().optional(),
-    Stock_Inicial: z.number().int().default(0),
+      .refine((v) => v.length > 0 && v.length <= 60, "SKU vacío o demasiado largo"),
+    Nombre: textoOpcional.refine(
+      (v) => v === undefined || (v.length >= 2 && v.length <= 180),
+      "Nombre inválido",
+    ),
+    Marca: textoOpcional.refine((v) => v === undefined || v.length <= 100, "Marca demasiado larga"),
+    Categoria: textoOpcional.refine(
+      (v) => v === undefined || v.length <= 100,
+      "Categoría demasiado larga",
+    ),
+    Unidad_Venta: textoOpcional.refine(
+      (v) => v === undefined || v.length <= 40,
+      "Unidad de venta demasiado larga",
+    ),
+    Costo_Reposicion: numeroOpcional,
+    Precio_Minorista: numeroOpcional,
+    Precio_Mayorista: numeroOpcional,
+    Precio_Especial: numeroOpcional,
+    Stock: z.number({ error: "Stock inválido" }).int().optional(),
   }),
 );
 
@@ -200,4 +191,6 @@ module.exports = {
   updateProductoSchema,
   ajusteStockSchema,
   excelProductoRowSchema,
+  pickCol,
+  ALIAS_EXCEL,
 };

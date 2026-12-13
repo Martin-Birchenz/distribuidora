@@ -70,9 +70,9 @@ const FUNCIONALIDADES = [
   },
   {
     icon: FileCheck2,
-    nombre: "Facturación electrónica ARCA y devoluciones",
+    nombre: "Devoluciones y facturación ARCA (en integración)",
     descripcion:
-      "Emisión de comprobantes electrónicos con CAE en lote y gestión de devoluciones parciales o totales con impacto en stock y saldo.",
+      "Devoluciones parciales o totales con impacto automático en stock y saldo. La emisión de comprobantes con CAE de ARCA está en etapa de integración.",
     beneficio:
       "Cierra el circuito administrativo y fiscal desde el mismo panel operativo.",
   },
@@ -89,11 +89,11 @@ const FAQS = [
   },
   {
     q: "¿Qué modalidades existen?",
-    a: "Podés contratar el Plan Core (operación interna completa con preventistas, stock, cuentas corrientes, reparto y facturación ARCA) o el Plan Full, que suma un portal web público propio con los colores y el nombre de tu distribuidora para que tus clientes carguen pedidos online.",
+    a: "Podés contratar el Plan Core (operación interna completa con preventistas, stock, cuentas corrientes, reparto y remitos) o el Plan Full, que suma un portal web público propio con los colores y el nombre de tu distribuidora para que tus clientes carguen pedidos online.",
   },
   {
     q: "¿Se puede integrar atención por WhatsApp con Inteligencia Artificial?",
-    a: "Sí, como módulo opcional integrable. Permite recibir consultas y pedidos en lenguaje natural por WhatsApp vinculados a tu catálogo, precios y stock reales.",
+    a: "Como módulo opcional, la IA ya interpreta los pedidos que te llegan por WhatsApp: pegás el mensaje y arma el carrito con tu catálogo, precios y stock reales. La atención automática directa en WhatsApp está en desarrollo.",
   },
   {
     q: "¿Cómo es la puesta en marcha y el soporte?",
@@ -211,8 +211,8 @@ export default function LandingPage() {
             <p className="text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
               Software de gestión comercial y logística diseñado para
               distribuidoras mayoristas y minoristas. Conectá preventistas en la
-              calle, depósito, administración, portal web para clientes y
-              facturación electrónica ARCA sin planillas dispersas.
+              calle, depósito, administración, reparto y portal web para
+              clientes sin planillas dispersas.
             </p>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
@@ -302,7 +302,7 @@ export default function LandingPage() {
                     Hoja Carga
                   </p>
                   <p className="text-[10px] text-sky-400 mt-0.5">
-                    A4 / Ticket / ARCA
+                    A4 / Ticket
                   </p>
                 </div>
               </div>
@@ -408,7 +408,7 @@ export default function LandingPage() {
               </p>
               <div className="pt-3 border-t border-slate-800 text-xs text-emerald-400 font-semibold">
                 Solución: comanda consolidada de depósito, asignación de camión
-                en lote, remitos A4/ticket y emisión ARCA.
+                en lote y remitos A4/ticket.
               </div>
             </div>
           </div>
@@ -542,7 +542,7 @@ export default function LandingPage() {
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
                 Tablero general, aprobación de crédito, consolidación de carga
-                por camión, impresión de remitos y facturación electrónica ARCA.
+                por camión, impresión de remitos y rendición de caja.
               </p>
             </div>
 
@@ -615,7 +615,7 @@ export default function LandingPage() {
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    Hoja de carga, remitos A4/ticket y facturación ARCA
+                    Hoja de carga, remitos A4/ticket y rendición de caja
                   </li>
                 </ul>
               </div>
@@ -669,11 +669,11 @@ export default function LandingPage() {
                   MÓDULO OPCIONAL
                 </span>
                 <h3 className="text-xl font-extrabold text-white">
-                  Asistente IA en WhatsApp
+                  Pedidos de WhatsApp con IA
                 </h3>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Automatizá la toma de pedidos y consultas frecuentes por
-                  WhatsApp conectado a tu catálogo y stock reales.
+                  Pegá el mensaje del cliente y la IA arma el pedido con tu
+                  catálogo y stock reales. Revisás y confirmás en un clic.
                 </p>
                 <ul className="space-y-2 pt-2 text-xs text-slate-300">
                   <li className="flex items-center gap-2">

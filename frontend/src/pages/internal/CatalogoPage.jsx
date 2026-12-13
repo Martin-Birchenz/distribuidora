@@ -11,6 +11,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import api from "../../config/api";
+import { useToast } from "../../components/ToastProvider";
+import { tieneIA } from "../../utils/roles";
 import { useAuth } from "../../context/AuthContext";
 
 const INITIAL_PRODUCTO = {
@@ -31,7 +33,8 @@ const INITIAL_PRODUCTO = {
 export default function CatalogoPage() {
   const { user } = useAuth();
   const canEdit = ["SUPERADMIN", "ADMIN", "DEPOSITO"].includes(user?.role);
-  const canPriceIA = ["SUPERADMIN", "ADMIN"].includes(user?.role);
+  const toast = useToast();
+  const canPriceIA = ["SUPERADMIN", "ADMIN"].includes(user?.role) && tieneIA(user);
 
   const [productos, setProductos] = useState([]);
   const [categorias, setCategorias] = useState([]);
@@ -55,25 +58,22 @@ export default function CatalogoPage() {
 
   const fileInputRef = useRef(null);
 
-  const fetchProductos = async () => {
-    try {
-      setLoading(true);
-      const [resProd, resCat] = await Promise.all([
-        api.get("/internal/productos", { params: { q } }),
-        api.get("/internal/categorias"),
-      ]);
-      setProductos(resProd.data.data || []);
-      setCategorias(resCat.data.data || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fetchProductos = () =>
+    Promise.all([
+      api.get("/internal/productos", { params: { q } }),
+      api.get("/internal/categorias"),
+    ])
+      .then(([resProd, resCat]) => {
+        setProductos(resProd.data.data || []);
+        setCategorias(resCat.data.data || []);
+      })
+      .catch((err) => toast.fromError(err, "No se pudo cargar el catálogo"))
+      .finally(() => setLoading(false));
 
   useEffect(() => {
     const t = setTimeout(fetchProductos, 250);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
   const handleAjustarStock = async (id, cantidad) => {
@@ -96,7 +96,7 @@ export default function CatalogoPage() {
         ),
       );
     } catch (err) {
-      alert(err.response?.data?.message || "No se pudo ajustar stock");
+      toast.fromError(err, "No se pudo ajustar stock");
     }
   };
 
@@ -124,7 +124,7 @@ export default function CatalogoPage() {
       setNuevoProd(INITIAL_PRODUCTO);
       fetchProductos();
     } catch (err) {
-      alert(err.response?.data?.message || "Error al crear producto");
+      toast.fromError(err, "Error al crear producto");
     } finally {
       setGuardandoProd(false);
     }
@@ -181,10 +181,7 @@ export default function CatalogoPage() {
       setSugerenciasPrecios(listaSug);
       setNoEncontradosIA(data.data?.no_encontrados || []);
     } catch (err) {
-      alert(
-        err.response?.data?.message ||
-          "No pudimos analizar la lista del proveedor.",
-      );
+      toast.fromError(err, "No pudimos analizar la lista del proveedor.");
     } finally {
       setAnalizandoPrecios(false);
     }
@@ -213,10 +210,7 @@ export default function CatalogoPage() {
       setNoEncontradosIA([]);
       fetchProductos();
     } catch (err) {
-      alert(
-        err.response?.data?.message ||
-          "No se pudieron aplicar los nuevos precios.",
-      );
+      toast.fromError(err, "No se pudieron aplicar los nuevos precios.");
     } finally {
       setAplicandoPrecios(false);
     }
@@ -304,11 +298,14 @@ export default function CatalogoPage() {
           </div>
           {importStatus.errors?.length > 0 && (
             <ul className="list-disc pl-5 space-y-0.5">
-              {importStatus.errors.slice(0, 8).map((er, idx) => (
+              {importStatus.errors.slice(0, 15).map((er, idx) => (
                 <li key={idx}>
                   Fila {er.fila}: {er.error}
                 </li>
               ))}
+              {importStatus.errors.length > 15 && (
+                <li>…y {importStatus.errors.length - 15} errores más.</li>
+              )}
             </ul>
           )}
         </div>
