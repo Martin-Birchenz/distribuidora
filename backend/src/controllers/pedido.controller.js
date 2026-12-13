@@ -1,4 +1,5 @@
 const pedidoService = require("../services/pedido.service");
+const pool = require("../config/db");
 const cuentaCorrienteService = require("../services/cuentaCorriente.service");
 const { sendSuccess } = require("../middlewares/response.middleware");
 const remitoPdfService = require("../services/remitoPdf.service");
@@ -50,8 +51,14 @@ class PedidoController {
             ? "TRANSFERENCIA"
             : "CONTADO_ENTREGA";
 
+      const [[settings]] = await pool.query(
+        `SELECT min_order_web FROM distribuidora_settings WHERE distribuidora_id = ? LIMIT 1`,
+        [req.distribuidoraId],
+      );
+
       const result = await pedidoService.crearPedidoTransaccional({
         distribuidoraId: req.distribuidoraId,
+        pedidoMinimo: Number(settings?.min_order_web || 0),
         userId: null,
         payload: {
           ...req.body,

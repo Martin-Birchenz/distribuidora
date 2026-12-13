@@ -44,9 +44,17 @@ const requireInternalTenant = async (req, res, next) => {
       }
     }
 
+    // Se valida también el usuario: desactivarlo o cambiarle el rol tiene efecto
+    // inmediato, sin esperar a que venza su sesión.
     const [rows] = await pool.query(
-      `SELECT ${TENANT_COLUMNS} FROM distribuidoras WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
-      [distribuidoraId],
+      `SELECT d.${TENANT_COLUMNS.split(", ").join(", d.")},
+              u.is_active AS usuario_activo, u.role AS usuario_rol
+       FROM distribuidoras d
+       LEFT JOIN users u ON u.id = ? AND u.deleted_at IS NULL
+         AND (u.role = 'SUPERADMIN' OR u.distribuidora_id = d.id)
+       WHERE d.id = ? AND d.deleted_at IS NULL
+       LIMIT 1`,
+      [req.user.userId, distribuidoraId],
     );
 
     if (rows.length === 0) {
@@ -55,6 +63,14 @@ const requireInternalTenant = async (req, res, next) => {
         message: "Distribuidora no encontrada",
       });
     }
+
+    if (!rows[0].usuario_activo) {
+      return res.status(401).json({
+        success: false,
+        message: "Tu usuario fue desactivado. Pedile acceso al administrador.",
+      });
+    }
+    if (rows[0].usuario_rol) req.user.role = rows[0].usuario_rol;
 
     // El SuperAdmin puede entrar en modo soporte aunque la cuenta esté suspendida
     if (!esSuperAdmin && !rows[0].is_active) {

@@ -32,6 +32,27 @@ function httpError(statusCode, message) {
 
 class PedidoService {
   /**
+   * Numeración correlativa por distribuidora: P-000001, P-000002...
+   * Bloquea la fila de la distribuidora durante la transacción para que dos
+   * pedidos simultáneos no tomen el mismo número. Los números históricos
+   * (PED-xxxxxxx) se conservan y no afectan la secuencia.
+   */
+  async siguienteNumeroPedido(connection, distribuidoraId) {
+    await connection.query(
+      `SELECT id FROM distribuidoras WHERE id = ? FOR UPDATE`,
+      [distribuidoraId],
+    );
+    const [[row]] = await connection.query(
+      `SELECT COALESCE(MAX(CAST(SUBSTRING(numero_pedido, 3) AS UNSIGNED)), 0) AS ultimo
+       FROM pedidos
+       WHERE distribuidora_id = ? AND numero_pedido REGEXP '^P-[0-9]+$'`,
+      [distribuidoraId],
+    );
+    const siguiente = Number(row?.ultimo || 0) + 1;
+    return `P-${String(siguiente).padStart(6, "0")}`;
+  }
+
+  /**
    * @param {object} opts
    * @param {boolean} [opts.usarListaDelCliente] Si es true, ignora la lista enviada
    *   y aplica la lista de precios asignada al comercio (preventistas y portal B2B).
@@ -41,6 +62,7 @@ class PedidoService {
     userId = null,
     payload,
     usarListaDelCliente = false,
+    pedidoMinimo = 0,
   }) {
     const connection = await pool.getConnection();
 
@@ -154,7 +176,17 @@ class PedidoService {
         }
       }
 
-      const numeroPedido = `PED-${Date.now().toString().slice(-7)}-${Math.floor(100 + Math.random() * 900)}`;
+      if (pedidoMinimo > 0 && totalPedido < pedidoMinimo) {
+        throw httpError(
+          400,
+          `El pedido mínimo es de $${pedidoMinimo.toLocaleString("es-AR")}. Tu pedido suma $${totalPedido.toLocaleString("es-AR")}.`,
+        );
+      }
+
+      const numeroPedido = await this.siguienteNumeroPedido(
+        connection,
+        distribuidoraId,
+      );
 
       const [pedResult] = await connection.query(
         `INSERT INTO pedidos (

@@ -20,6 +20,8 @@ import PedidosDepositoPage from "./pages/internal/PedidosDepositoPage";
 import HojaRutaPage from "./pages/internal/HojaRutaPage";
 import CatalogoPage from "./pages/internal/CatalogoPage";
 import CuentasCorrientesPage from "./pages/internal/CuentasCorrientesPage";
+import UsuariosPage from "./pages/internal/UsuariosPage";
+import ConfiguracionPage from "./pages/internal/ConfiguracionPage";
 
 function RequireSuperAdmin({ children }) {
   const { user, isAuthenticated } = useAuth();
@@ -124,6 +126,22 @@ export default function App() {
                 element={
                   <Seccion id="cuentas-corrientes">
                     <CuentasCorrientesPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="usuarios"
+                element={
+                  <Seccion id="usuarios">
+                    <UsuariosPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="configuracion"
+                element={
+                  <Seccion id="configuracion">
+                    <ConfiguracionPage />
                   </Seccion>
                 }
               />

@@ -72,3 +72,20 @@ Los tests usan una base simulada: verifican el SQL que se emite, no que la base 
 - `xlsx` (SheetJS en npm) tiene vulnerabilidades sin parche en npm. Mitigado: solo ADMIN sube archivos, con un máximo de 10 MB y 5000 filas. Se reemplaza en la etapa 2.
 - El rate limiting vive en memoria: con más de una instancia del backend hace falta Redis.
 - La numeración de pedidos sigue siendo aleatoria. Para hacerla correlativa por distribuidora hace falta una migración (etapa 2).
+
+## Etapa 2: operación (rama `mejora/etapa-2-operacion`, parte de la etapa 1)
+
+No requiere cambios en la base de datos.
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Pantalla Equipo**: alta de usuarios con contraseña generada, edición, cambio de rol, reseteo de contraseña y activación o desactivación. | `UsuariosPage.jsx`, `services/usuario.service.js` |
+| Se respeta el **cupo de preventistas del plan** (`max_preventistas`), que antes no se aplicaba. | `services/usuario.service.js` |
+| Siempre queda al menos un administrador activo, y nadie puede desactivarse ni cambiarse el rol a sí mismo. | `services/usuario.service.js` |
+| Solo se ofrecen los roles que admite la base: Repartidor aparece recién cuando se aplica `migrations/001`. | `services/usuario.service.js` |
+| Desactivar a un usuario o cambiarle el rol tiene **efecto inmediato**, aunque su sesión siga vigente. | `middlewares/tenant.middleware.js` |
+| **Pantalla Configuración**: nombre comercial, logo, colores con vista previa en vivo, WhatsApp, alias, CBU, titular, pedido mínimo y enlace de la tienda. | `ConfiguracionPage.jsx`, `services/configuracion.service.js` |
+| El **pedido mínimo** se exige también en el servidor. | `controllers/pedido.controller.js` |
+| **Numeración correlativa** de pedidos por distribuidora (P-000001, P-000002…), sin duplicados entre pedidos simultáneos. Los números anteriores no cambian. | `services/pedido.service.js` |
+
+**Verificación:** 56 tests del backend, lint y build del frontend, y revisión visual de Equipo y Configuración en escritorio y celular (con datos simulados).
