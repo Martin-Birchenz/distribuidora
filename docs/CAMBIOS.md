@@ -217,3 +217,18 @@ El logo propio que cada distribuidora carga en Configuración (portal B2B) no ca
 **Configuración opcional:** `PUBLIC_API_URL` en el backend, si la dirección pública del backend no es la que recibe los pedidos (ver `.env.example`).
 
 **Verificación:** 91 tests (8 nuevos: importe en letras, teléfonos, firma y vencimiento de enlaces, permisos, descarga pública). Flujo completo en navegador (computadora y celular): cobro → ver recibo → enviar por WhatsApp.
+
+## Etapa 10: inteligencia comercial (rama `mejora/etapa-10-ia`, parte de la etapa 9)
+
+Nueva pantalla **Inteligencia** (con el add-on de IA contratado). Las cifras y sugerencias salen de los datos con reglas explícitas; la IA solo redacta el resumen a partir de esas cifras.
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Reposición:** por artículo, venta diaria, días que alcanza el stock y cuánto pedir = venta diaria × (demora del proveedor + días a cubrir) + stock mínimo − stock. Prioridad urgente / pronto / mínimo, costo estimado de la compra, lista imprimible y "mercadería quieta" (stock sin ventas = plata inmovilizada). Parámetros ajustables. | `services/inteligencia.service.js`, `InteligenciaPage.jsx` |
+| **Alertas:** cliente habitual que dejó de comprar (más del doble de su frecuencia), caída de compras de 50% o más, pedido de más de 3 veces el promedio del cliente, límite de crédito excedido, deuda sin pagos hace más de 45 días, **precios por debajo del costo**, stock negativo y pedidos esperando aprobación hace más de un día. Cada una con un botón que lleva adonde se resuelve. | ídem |
+| **Resumen semanal:** ventas, pedidos, ticket promedio, cobranzas y deuda en la calle contra la semana anterior; más vendidos y mejores clientes; y un texto de la IA con 2 o 3 acciones para la semana. Se le pasan solo las cifras y se le pide no inventar. Sin clave de IA, las cifras se ven igual. | ídem, `aiParser.service.js` |
+| Modelo de Gemini configurable con `GEMINI_MODEL` (por defecto el que ya usaba el sistema). | `.env.example` |
+
+**Permisos:** resumen y alertas, Administración; reposición también Depósito. Sin el add-on, la sección no aparece y la API responde 402.
+
+**Verificación:** 95 tests (4 nuevos con los cálculos de reposición, cada tipo de alerta, el resumen con y sin IA, y permisos). Pantallas revisadas en computadora y celular. El texto de la IA no se pudo probar contra Gemini desde acá (sin clave): se probó con un redactor simulado.

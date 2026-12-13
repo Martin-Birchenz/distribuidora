@@ -34,6 +34,7 @@ const catalogoService = require("../services/catalogo.service");
 const usuarioService = require("../services/usuario.service");
 const configuracionService = require("../services/configuracion.service");
 const camionService = require("../services/camion.service");
+const inteligenciaService = require("../services/inteligencia.service");
 const documentosPdfService = require("../services/documentosPdf.service");
 const { numeroRecibo } = require("../services/documentosPdf.service");
 const pool = require("../config/db");
@@ -279,6 +280,38 @@ router.post(
   validate(registrarCobranzaSchema),
   pedidoController.postCobranza,
 );
+
+// Inteligencia comercial (add-on de IA): reposición, alertas y resumen semanal
+const conIA = requireAddon("hasAiAddon", "La inteligencia comercial");
+
+router.get("/inteligencia/reposicion", requireRole("SUPERADMIN", "ADMIN", "DEPOSITO"), conIA, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await inteligenciaService.reposicion(req.distribuidoraId, req.query));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/inteligencia/alertas", requireRole("SUPERADMIN", "ADMIN"), conIA, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await inteligenciaService.alertas(req.distribuidoraId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/inteligencia/resumen-semanal", requireRole("SUPERADMIN", "ADMIN"), ...requireIA, async (req, res, next) => {
+  try {
+    const dist = await documentosPdfService.distribuidora(req.distribuidoraId);
+    const r = await inteligenciaService.resumenSemanal(req.distribuidoraId, {
+      redactor: aiParserService.ai ? (datos) => aiParserService.redactarResumenSemanal(datos, dist.nombre_fantasia) : null,
+    });
+    if (!aiParserService.ai) r.motivo = "Falta configurar la clave de inteligencia artificial en el servidor.";
+    return sendSuccess(res, r);
+  } catch (error) {
+    next(error);
+  }
+});
 
 // Documentos PDF: recibo de cobro, estado de cuenta y enlaces para WhatsApp
 const conCuentas = requireRole("SUPERADMIN", "ADMIN", "PREVENTISTA", "REPARTIDOR");
