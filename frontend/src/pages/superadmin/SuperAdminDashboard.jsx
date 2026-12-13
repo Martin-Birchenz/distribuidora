@@ -1,14 +1,10 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Building2,
   Plus,
   ExternalLink,
   LogOut,
   Power,
-  Globe,
-  Users,
-  ShoppingBag,
   Wrench,
   X,
   Loader2,
@@ -17,6 +13,16 @@ import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
 import { MarcaLogo } from "../../components/Marca";
+import { importe } from "../../utils/formato";
+
+const SALUD = {
+  activa: { label: "Activa", clase: "bg-indigo-600 text-white" },
+  nueva: { label: "Nueva", clase: "bg-slate-200 text-slate-800" },
+  en_riesgo: { label: "En riesgo", clase: "bg-amber-600 text-white" },
+  inactiva: { label: "Inactiva", clase: "bg-amber-800 text-white" },
+  suspendida: { label: "Suspendida", clase: "bg-slate-500 text-white" },
+};
+const ORIGEN_CORTO = { CALLE_APP: "calle", WEB_B2B: "portal", WEB_MINORISTA: "web", ADMIN_MANUAL: "oficina", WHATSAPP_IA: "WhatsApp" };
 
 const INITIAL_FORM = {
   razon_social: "",
@@ -42,6 +48,9 @@ export default function SuperAdminDashboard() {
   const toast = useToast();
 
   const [distribuidoras, setDistribuidoras] = useState([]);
+  const [resumen, setResumen] = useState(null);
+  const [filtroSalud, setFiltroSalud] = useState("");
+  const [cupos, setCupos] = useState({});
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
@@ -50,8 +59,11 @@ export default function SuperAdminDashboard() {
 
   const fetchDistribuidoras = () =>
     api
-      .get("/superadmin/distribuidoras")
-      .then(({ data }) => setDistribuidoras(data.data || []))
+      .get("/superadmin/metricas")
+      .then(({ data }) => {
+        setDistribuidoras(data.data?.distribuidoras || []);
+        setResumen(data.data?.resumen || null);
+      })
       .catch((err) => toast.fromError(err, "No se pudieron cargar las distribuidoras"))
       .finally(() => setLoading(false));
 
@@ -129,19 +141,42 @@ export default function SuperAdminDashboard() {
     }
   };
 
+  const toggleIA = async (dist) => {
+    try {
+      await api.patch(`/superadmin/distribuidoras/${dist.id}`, { has_ai_addon: !dist.has_ai_addon });
+      fetchDistribuidoras();
+    } catch (err) {
+      toast.fromError(err, "No se pudo cambiar el add-on de IA");
+    }
+  };
+
+  const guardarCupo = async (dist) => {
+    const valor = Number(cupos[dist.id]);
+    if (!Number.isInteger(valor) || valor < 1) return toast.error("El cupo tiene que ser 1 o más");
+    try {
+      await api.patch(`/superadmin/distribuidoras/${dist.id}`, { max_preventistas: valor });
+      setCupos((c) => {
+        const n = { ...c };
+        delete n[dist.id];
+        return n;
+      });
+      toast.success(`Cupo de ${dist.nombre_fantasia}: ${valor} preventistas`);
+      fetchDistribuidoras();
+    } catch (err) {
+      toast.fromError(err, "No se pudo cambiar el cupo");
+    }
+  };
+
   const handleEntrarASoporte = (distId) => {
     impersonateDistribuidora(distId);
     navigate("/app/catalogo");
   };
 
-  const totalPreventistas = distribuidoras.reduce(
-    (acc, d) => acc + Number(d.preventistas_activos || 0),
-    0,
-  );
-  const totalPedidos = distribuidoras.reduce(
-    (acc, d) => acc + Number(d.total_pedidos || 0),
-    0,
-  );
+  const visibles = filtroSalud
+    ? distribuidoras.filter((d) =>
+        filtroSalud === "en_riesgo" ? ["en_riesgo", "inactiva"].includes(d.salud) : d.salud === filtroSalud,
+      )
+    : distribuidoras;
 
   return (
     <div className="tema-df min-h-screen">
@@ -166,213 +201,213 @@ export default function SuperAdminDashboard() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto p-3 sm:p-5 space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-slate-900 text-white shrink-0">
-              <Building2 className="w-6 h-6" />
+      <main className="max-w-[1500px] mx-auto p-3 sm:p-5 space-y-5">
+        {/* Totales de la plataforma (últimos 30 días) */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+          {[
+            ["Distribuidoras activas", resumen ? `${resumen.distribuidoras_activas}` : "—", resumen?.suspendidas ? `${resumen.suspendidas} suspendidas` : ""],
+            ["Nuevas (30 días)", resumen?.nuevas_30d ?? "—", resumen?.onboarding_incompleto ? `${resumen.onboarding_incompleto} sin terminar el alta` : ""],
+            ["En riesgo", resumen?.en_riesgo ?? "—", "más de 7 días sin pedidos"],
+            ["Pedidos (30 días)", resumen ? resumen.pedidos_30d.toLocaleString("es-AR") : "—", ""],
+            ["Vendido por clientes (30 días)", resumen ? `$ ${importe(resumen.ventas_30d).replace(/,00$/, "")}` : "—", resumen ? `${resumen.con_portal} con portal · ${resumen.con_ia} con IA` : ""],
+          ].map(([t, v, sub]) => (
+            <div key={t} className="bg-white border border-slate-300 px-3 py-2.5 min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t}</div>
+              <div className="cifra text-xl font-semibold text-slate-900 truncate">{v}</div>
+              {sub && <div className="text-xs text-slate-500 truncate">{sub}</div>}
             </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Distribuidoras activas
-              </p>
-              <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">
-                {distribuidoras.filter((d) => d.is_active).length} /{" "}
-                {distribuidoras.length}
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-slate-900 text-white shrink-0">
-              <Users className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Preventistas en calle
-              </p>
-              <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">
-                {totalPreventistas}
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4">
-            <div className="p-3 rounded-xl bg-slate-900 text-white shrink-0">
-              <ShoppingBag className="w-6 h-6" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Pedidos procesados
-              </p>
-              <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">
-                {totalPedidos}
-              </p>
-            </div>
-          </div>
+          ))}
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl font-extrabold text-slate-900">
-              Distribuidoras
-            </h2>
-            <p className="text-xs text-slate-500">
-              Administrá cuentas, planes, cupos y accesos de soporte.
-            </p>
+            <h2 className="font-['Archivo_Narrow'] uppercase tracking-[0.04em] text-xl font-bold text-slate-900">Distribuidoras</h2>
+            <p className="text-xs text-slate-500">Uso, salud, alta y plan de cada cliente.</p>
           </div>
-          <button
-            onClick={() => setShowModal(true)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm cursor-pointer"
-          >
-            <Plus className="w-5 h-5" />
-            Nueva Distribuidora
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              ["", "Todas"],
+              ["activa", "Activas"],
+              ["en_riesgo", "En riesgo"],
+              ["nueva", "Nuevas"],
+              ["suspendida", "Suspendidas"],
+            ].map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={filtroSalud === v}
+                onClick={() => setFiltroSalud(v)}
+                className={`h-8 px-3 rounded text-xs font-medium cursor-pointer ${
+                  filtroSalud === v ? "bg-slate-900 text-white" : "bg-white border border-slate-300 text-slate-800 hover:bg-slate-100"
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+            <button
+              onClick={() => setShowModal(true)}
+              className="inline-flex items-center justify-center gap-2 h-8 px-3 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Nueva distribuidora
+            </button>
+          </div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="text-[12px]">
-                  <th className="py-3.5 px-4">Distribuidora</th>
-                  <th className="py-3.5 px-4">Plan / Canal Web</th>
-                  <th className="py-3.5 px-4">Preventistas</th>
-                  <th className="py-3.5 px-4 text-center">Pedidos</th>
-                  <th className="py-3.5 px-4">Estado Abono</th>
-                  <th className="py-3.5 px-4 text-right">Acciones</th>
+        <div className="bg-white border border-slate-300 overflow-x-auto">
+          <table className="w-full text-left text-sm min-w-[1080px]">
+            <thead>
+              <tr className="text-xs">
+                <th className="py-2 px-3">Distribuidora</th>
+                <th className="py-2 px-3">Salud</th>
+                <th className="py-2 px-3 text-right">Pedidos 30 d</th>
+                <th className="py-2 px-3 text-right">Vendido 30 d</th>
+                <th className="py-2 px-3">Alta</th>
+                <th className="py-2 px-3">Plan</th>
+                <th className="py-2 px-3">Preventistas</th>
+                <th className="py-2 px-3 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan="8" className="py-10 text-center text-slate-500">
+                    <Loader2 className="w-5 h-5 animate-spin inline mr-2" />
+                    Cargando…
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {loading ? (
-                  <tr>
-                    <td colSpan="6" className="py-12 text-center">
-                      <div className="inline-flex flex-col items-center gap-2.5 text-slate-500">
-                        <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
-                        <span className="text-xs font-medium">
-                          Cargando distribuidoras...
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                ) : distribuidoras.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan="6"
-                      className="py-12 px-4 text-center text-slate-400"
-                    >
-                      Aún no hay distribuidoras creadas. Hacé clic en{" "}
-                      <span className="font-semibold text-slate-700">
-                        "Nueva Distribuidora"
-                      </span>{" "}
-                      para comenzar.
-                    </td>
-                  </tr>
-                ) : (
-                  distribuidoras.map((dist) => (
-                    <tr
-                      key={dist.id}
-                      className="hover:bg-slate-50/90 transition-colors align-middle"
-                    >
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900 leading-snug">
-                          {dist.nombre_fantasia}
+              ) : visibles.length === 0 ? (
+                <tr>
+                  <td colSpan="8" className="py-10 px-4 text-center text-slate-500">
+                    {distribuidoras.length === 0 ? 'Todavía no hay distribuidoras. Creá la primera con "Nueva distribuidora".' : "Ninguna distribuidora en este filtro."}
+                  </td>
+                </tr>
+              ) : (
+                visibles.map((dist) => {
+                  const salud = SALUD[dist.salud] || SALUD.activa;
+                  const tendencia =
+                    dist.pedidos_30d_ant > 0 ? Math.round(((dist.pedidos_30d - dist.pedidos_30d_ant) / dist.pedidos_30d_ant) * 100) : null;
+                  const cupoEditado = cupos[dist.id];
+                  return (
+                    <tr key={dist.id} className="border-b border-slate-200 align-top">
+                      <td className="py-2.5 px-3">
+                        <div className="font-semibold text-slate-900">{dist.nombre_fantasia}</div>
+                        <div className="text-xs text-slate-500 flex flex-wrap gap-x-2">
+                          <span className="cifra">{dist.cuit}</span>
+                          <span className="cifra">/t/{dist.slug}</span>
                         </div>
-                        <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span>CUIT: {dist.cuit}</span>
-                          <span className="text-slate-300">•</span>
-                          <span className="font-mono text-[11px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">
-                            /t/{dist.slug}
+                        <div className="text-[11px] text-slate-500">
+                          {dist.comercios} comercios · {dist.productos} artículos · {dist.usuarios} usuarios
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 ${salud.clase}`}>{salud.label}</span>
+                        <div className="text-[11px] text-slate-500 mt-1">
+                          {dist.dias_sin_pedidos === null
+                            ? "Sin pedidos todavía"
+                            : dist.dias_sin_pedidos === 0
+                              ? "Último pedido: hoy"
+                              : `Último pedido: hace ${dist.dias_sin_pedidos} d`}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <div className="cifra font-semibold">{dist.pedidos_30d}</div>
+                        {tendencia !== null && (
+                          <div className={`text-[11px] cifra ${tendencia >= 0 ? "text-indigo-700" : "text-amber-700"}`}>
+                            {tendencia >= 0 ? "▲" : "▼"} {Math.abs(tendencia)}%
+                          </div>
+                        )}
+                        <div className="text-[11px] text-slate-500">
+                          {Object.entries(dist.origenes_30d || {})
+                            .map(([o, n]) => `${ORIGEN_CORTO[o] || o} ${n}`)
+                            .join(" · ")}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right cifra whitespace-nowrap">{importe(dist.ventas_30d)}</td>
+                      <td className="py-2.5 px-3 min-w-36">
+                        <div className="flex items-center gap-2">
+                          <div className="h-1.5 w-20 bg-slate-200">
+                            <div className="h-1.5 bg-indigo-600" style={{ width: `${dist.onboarding.porcentaje}%` }} />
+                          </div>
+                          <span className="cifra text-xs">
+                            {dist.onboarding.hechos}/{dist.onboarding.total}
                           </span>
                         </div>
+                        {dist.onboarding.pendientes.length > 0 && (
+                          <div className="text-[11px] text-slate-500 mt-1" title={dist.onboarding.pendientes.join("\n")}>
+                            Falta: {dist.onboarding.pendientes[0].replace(/^(Completá|Cargá|Sumá|Tomá|Habilitá) /, "").toLowerCase()}
+                            {dist.onboarding.pendientes.length > 1 ? ` y ${dist.onboarding.pendientes.length - 1} más` : ""}
+                          </div>
+                        )}
                       </td>
-
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <button
-                          onClick={() => toggleWebPortal(dist)}
-                          title="Clic para alternar Plan Core / Plan Full"
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
-                            dist.has_web_portal
-                              ? "bg-amber-100 text-amber-900 hover:bg-amber-200/80"
-                              : "bg-slate-100 text-slate-700 hover:bg-slate-200/80"
-                          }`}
-                        >
-                          <Globe className="w-3.5 h-3.5" />
-                          {dist.has_web_portal
-                            ? "PLAN FULL (Con Web)"
-                            : "PLAN CORE (Interno)"}
-                        </button>
-                      </td>
-
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="font-bold text-slate-800 tabular-nums">
-                          {dist.preventistas_activos}
-                        </span>
-                        <span className="text-slate-400 tabular-nums">
-                          {" "}
-                          / {dist.max_preventistas}
-                        </span>
-                        <span className="text-xs text-slate-500 ml-1">
-                          cupos
-                        </span>
-                      </td>
-
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        <span className="inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-md bg-slate-100 font-bold text-slate-800 tabular-nums">
-                          {dist.total_pedidos}
-                        </span>
-                      </td>
-
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
-                            dist.is_active
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-rose-100 text-rose-700"
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              dist.is_active ? "bg-emerald-600" : "bg-rose-600"
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1">
+                          <button
+                            onClick={() => toggleWebPortal(dist)}
+                            title="Alternar plan Core / Full (portal web)"
+                            className={`text-[11px] font-semibold px-2 py-0.5 border cursor-pointer ${
+                              dist.has_web_portal ? "border-indigo-600 text-indigo-700" : "border-slate-300 text-slate-600"
                             }`}
-                          />
-                          {dist.is_active ? "ACTIVA" : "SUSPENDIDA"}
-                        </span>
+                          >
+                            {dist.has_web_portal ? "FULL · con portal" : "CORE · sin portal"}
+                          </button>
+                          <button
+                            onClick={() => toggleIA(dist)}
+                            title="Activar o quitar el add-on de IA"
+                            className={`text-[11px] font-semibold px-2 py-0.5 border cursor-pointer ${
+                              dist.has_ai_addon ? "border-indigo-600 text-indigo-700" : "border-slate-300 text-slate-600"
+                            }`}
+                          >
+                            {dist.has_ai_addon ? `IA activa · ${dist.uso_ia_30d} usos` : "Sin IA"}
+                          </button>
+                        </div>
                       </td>
-
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="flex items-center gap-1">
+                          <span className={`cifra font-semibold ${dist.excede_cupo ? "text-amber-700" : ""}`}>{dist.preventistas_activos}</span>
+                          <span className="text-slate-400">/</span>
+                          <input
+                            type="number"
+                            min="1"
+                            aria-label={`Cupo de preventistas de ${dist.nombre_fantasia}`}
+                            value={cupoEditado ?? dist.max_preventistas}
+                            onChange={(e) => setCupos((c) => ({ ...c, [dist.id]: e.target.value }))}
+                            className="w-14 h-7 px-1.5 border border-slate-300 rounded text-sm cifra"
+                          />
+                          {cupoEditado !== undefined && Number(cupoEditado) !== dist.max_preventistas && (
+                            <button type="button" onClick={() => guardarCupo(dist)} className="text-xs font-semibold text-indigo-700 hover:underline cursor-pointer">
+                              Guardar
+                            </button>
+                          )}
+                        </div>
+                        {dist.excede_cupo && <div className="text-[11px] text-amber-700">Excede el cupo</div>}
+                      </td>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => handleEntrarASoporte(dist.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-xs transition cursor-pointer"
+                            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs cursor-pointer"
                           >
                             <Wrench className="w-3.5 h-3.5" />
                             Gestionar
                           </button>
-
                           {Boolean(dist.has_web_portal) && (
                             <a
                               href={`/t/${dist.slug}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition"
+                              className="inline-flex items-center gap-1 h-8 px-2.5 rounded border border-slate-300 hover:bg-slate-100 text-slate-800 font-semibold text-xs"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               Tienda
                             </a>
                           )}
-
                           <button
                             onClick={() => toggleStatus(dist)}
-                            title={
-                              dist.is_active
-                                ? "Suspender cuenta"
-                                : "Reactivar cuenta"
-                            }
-                            className={`inline-flex items-center p-1.5 rounded-lg transition cursor-pointer ${
-                              dist.is_active
-                                ? "text-rose-600 hover:bg-rose-50"
-                                : "text-emerald-600 hover:bg-emerald-50"
+                            title={dist.is_active ? "Suspender cuenta" : "Reactivar cuenta"}
+                            aria-label={dist.is_active ? `Suspender ${dist.nombre_fantasia}` : `Reactivar ${dist.nombre_fantasia}`}
+                            className={`inline-flex items-center h-8 px-2 rounded border cursor-pointer ${
+                              dist.is_active ? "border-slate-300 text-slate-600 hover:bg-slate-100" : "border-indigo-600 text-indigo-700"
                             }`}
                           >
                             <Power className="w-4 h-4" />
@@ -380,11 +415,11 @@ export default function SuperAdminDashboard() {
                         </div>
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </main>
 

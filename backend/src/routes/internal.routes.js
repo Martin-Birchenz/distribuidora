@@ -35,6 +35,7 @@ const usuarioService = require("../services/usuario.service");
 const configuracionService = require("../services/configuracion.service");
 const camionService = require("../services/camion.service");
 const inteligenciaService = require("../services/inteligencia.service");
+const onboardingService = require("../services/onboarding.service");
 const documentosPdfService = require("../services/documentosPdf.service");
 const { numeroRecibo } = require("../services/documentosPdf.service");
 const pool = require("../config/db");
@@ -130,6 +131,7 @@ router.post(
         lista_texto,
         margen_porcentaje,
       );
+      auditar(req, "IA_SUGERIR_PRECIOS", "producto", null, "Sugerencia de precios con IA");
       return sendSuccess(res, data, "Sugerencias de precios generadas");
     } catch (error) {
       next(error);
@@ -210,6 +212,7 @@ router.post("/pedidos/parse-whatsapp", ...requireIA, async (req, res, next) => {
       req.distribuidoraId,
       texto,
     );
+    auditar(req, "IA_PEDIDO_WHATSAPP", "pedido", null, "Mensaje de WhatsApp interpretado con IA");
     return sendSuccess(res, data, "Pedido procesado por IA");
   } catch (error) {
     next(error);
@@ -281,6 +284,23 @@ router.post(
   pedidoController.postCobranza,
 );
 
+// Primeros pasos y plan contratado (Administración)
+router.get("/onboarding", requireRole("SUPERADMIN", "ADMIN"), async (req, res, next) => {
+  try {
+    return sendSuccess(res, await onboardingService.estado(req.distribuidoraId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/plan", requireRole("SUPERADMIN", "ADMIN"), async (req, res, next) => {
+  try {
+    return sendSuccess(res, await onboardingService.plan(req.distribuidoraId));
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Inteligencia comercial (add-on de IA): reposición, alertas y resumen semanal
 const conIA = requireAddon("hasAiAddon", "La inteligencia comercial");
 
@@ -307,6 +327,7 @@ router.post("/inteligencia/resumen-semanal", requireRole("SUPERADMIN", "ADMIN"),
       redactor: aiParserService.ai ? (datos) => aiParserService.redactarResumenSemanal(datos, dist.nombre_fantasia) : null,
     });
     if (!aiParserService.ai) r.motivo = "Falta configurar la clave de inteligencia artificial en el servidor.";
+    if (r.texto) auditar(req, "IA_RESUMEN_SEMANAL", "distribuidora", req.distribuidoraId, "Resumen semanal redactado con IA");
     return sendSuccess(res, r);
   } catch (error) {
     next(error);
