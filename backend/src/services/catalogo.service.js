@@ -1,5 +1,5 @@
-const XLSX = require("xlsx");
 const pool = require("../config/db");
+const { leerPlanilla } = require("../utils/planilla");
 const { leerPaginacion, respuestaPaginada, patronLike } = require("../utils/paginacion");
 const {
   excelProductoRowSchema,
@@ -310,23 +310,13 @@ class CatalogoService {
    * - Productos existentes (mismo SKU): solo se actualizan las columnas presentes
    *   en la planilla. Una lista de precios sin columna de stock NO toca el stock.
    */
-  async importarDesdeExcel(distribuidoraId, fileBuffer) {
-    let workbook;
-    try {
-      workbook = XLSX.read(fileBuffer, { type: "buffer", cellFormula: false, cellHTML: false });
-    } catch {
-      const err = new Error("No pudimos leer el archivo. Subí un Excel .xlsx o .xls válido.");
-      err.statusCode = 400;
-      throw err;
-    }
+  async importarDesdeExcel(distribuidoraId, fileBuffer, nombreArchivo = "") {
+    const hojas = await leerPlanilla(fileBuffer, nombreArchivo);
 
+    // Primera hoja con filas de productos
     let rawRows = [];
-    let filaOffset = 2;
-    for (const sheetName of workbook.SheetNames) {
-      const sheetData = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
-        defval: "",
-      });
-      const conDatos = sheetData.filter((r) => !esFilaVaciaOTotal(r));
+    for (const { filas } of hojas) {
+      const conDatos = filas.filter((r) => !esFilaVaciaOTotal(r));
       if (conDatos.length > 0) {
         rawRows = conDatos;
         break;
@@ -353,7 +343,7 @@ class CatalogoService {
     const skusVistos = new Set();
 
     rawRows.forEach((row, index) => {
-      const numeroFila = (row.__rowNum__ ?? index + filaOffset - 1) + 1;
+      const numeroFila = (row.__rowNum__ ?? index + 1) + 1;
       const parsed = excelProductoRowSchema.safeParse(row);
 
       if (!parsed.success) {

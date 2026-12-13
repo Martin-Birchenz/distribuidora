@@ -1,6 +1,6 @@
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const XLSX = require("xlsx");
+const { escribirXlsx } = require("../src/utils/planilla");
 const h = require("./helpers");
 const catalogoService = require("../src/services/catalogo.service");
 
@@ -85,9 +85,7 @@ test("las acciones sensibles quedan en auditoría", async () => {
 });
 
 function excelBuffer(rows) {
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Hoja1");
-  return XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+  return escribirXlsx(rows, "Hoja1");
 }
 
 test("importar una lista de precios sin columna de stock no modifica el stock", async () => {

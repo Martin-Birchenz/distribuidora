@@ -166,3 +166,19 @@ No requiere migraciones. Los faltantes y sobrantes **no ajustan el stock solos**
 **Opcional:** `backend/db/migrations/003_indice_pedidos_fecha.sql` agrega un índice por fecha para que la lista de pedidos siga rápida con muchos registros. Solo agrega un índice; no toca datos.
 
 **Verificación:** 75 tests del backend (6 nuevos). Prueba en navegador, en computadora y celular, con 123 pedidos simulados: paso de página, búsqueda, fechas y filtros de stock.
+
+## Etapa 7: reemplazo de la librería de Excel (rama `mejora/etapa-7-excel`, parte de la etapa 6)
+
+`xlsx` (SheetJS 0.18.5) tenía dos vulnerabilidades altas sin parche en npm (prototype pollution y ReDoS) y procesaba los archivos que suben los usuarios. La versión corregida solo se distribuye fuera de npm.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Lectura de `.xlsx` con `read-excel-file` (mantenida, sin vulnerabilidades conocidas). | `utils/planilla.js` |
+| Lector propio de `.csv`: separador `;`, `,` o tabulación, comillas, y acentos tanto en UTF-8 como en Windows-1252 (lo que guarda Excel en Windows). | ídem |
+| La plantilla de descarga se arma sin librería de escritura (con `fflate`, sin dependencias). Encabezado en negrita, anchos de columna y primera fila fija. | ídem, `catalogo.controller.js` |
+| Se mantiene todo lo anterior: primera hoja con datos, valores de fórmulas, filas vacías y de TOTAL ignoradas, errores con número de fila. | `catalogo.service.js` |
+| **Cambio de comportamiento:** los `.xls` (Excel 97-2003) ya no se importan; se rechazan con instrucciones para guardarlos como `.xlsx`. Leer ese formato binario viejo era justamente la parte más expuesta. | `utils/planilla.js` |
+
+`npm audit --omit=dev` del backend: **0 vulnerabilidades** (antes 1 alta).
+
+**Verificación:** 83 tests (8 nuevos) con archivos reales: un Excel guardado por LibreOffice (portada, fórmulas, formato de miles, acentos, fila TOTAL), un `.xls` y un CSV de Windows con `;`. La plantilla generada abre bien en LibreOffice y openpyxl. No se probó en Microsoft Excel.
