@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { Lock, Mail } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { rutaInicial } from "../../utils/roles";
+import { MarcaLogo } from "../../components/Marca";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -43,9 +44,7 @@ export default function LoginPage() {
   return (
     <div className="tema-df min-h-screen flex flex-col">
       <header className="bg-[#16191D] px-4 min-h-11 flex items-center">
-        <span className="font-['Archivo_Narrow'] font-bold text-[15px] tracking-[0.08em] text-white">
-          GESTOR<span className="text-[#F97316]">·</span>MAYORISTA
-        </span>
+        <MarcaLogo />
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4">

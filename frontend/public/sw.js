@@ -5,7 +5,7 @@
  * - Nunca guarda respuestas de la API: los datos sin conexión los maneja la
  *   preventa (catálogo guardado y bandeja de salida en IndexedDB).
  */
-const VERSION = "gm-v1";
+const VERSION = "gm-v2";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icono-192.png"];
 const MAX_ASSETS = 80;
 
