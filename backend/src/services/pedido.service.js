@@ -24,6 +24,38 @@ const TRANSICIONES_PEDIDO = {
   CANCELADO: [],
 };
 
+// ¿La base tiene la columna pedidos.client_ref? (migrations/002). Se detecta una vez.
+let soporteClientRef = null;
+async function tieneClientRef() {
+  if (soporteClientRef !== null) return soporteClientRef;
+  try {
+    const [rows] = await pool.query(`SHOW COLUMNS FROM pedidos LIKE 'client_ref'`);
+    soporteClientRef = rows.length > 0;
+  } catch {
+    soporteClientRef = false;
+  }
+  return soporteClientRef;
+}
+
+async function buscarPorClientRef(conn, distribuidoraId, clientRef) {
+  const [rows] = await conn.query(
+    `SELECT id, numero_pedido, estado, total, lista_aplicada
+     FROM pedidos WHERE distribuidora_id = ? AND client_ref = ? LIMIT 1`,
+    [distribuidoraId, clientRef],
+  );
+  if (rows.length === 0) return null;
+  const p = rows[0];
+  return {
+    pedidoId: p.id,
+    numeroPedido: p.numero_pedido,
+    estado: p.estado,
+    total: Number(p.total),
+    listaAplicada: p.lista_aplicada,
+    requiereAprobacionCredito: p.estado === "PENDIENTE_APROBACION",
+    duplicado: true,
+  };
+}
+
 function httpError(statusCode, message) {
   const err = new Error(message);
   err.statusCode = statusCode;
@@ -64,6 +96,15 @@ class PedidoService {
     usarListaDelCliente = false,
     pedidoMinimo = 0,
   }) {
+    // Pedidos tomados sin conexión: si la referencia ya llegó, se devuelve el
+    // mismo pedido en lugar de cargarlo dos veces (reintentos tras cortes de señal)
+    const clientRef = payload.client_ref || null;
+    const usarClientRef = Boolean(clientRef) && (await tieneClientRef());
+    if (usarClientRef) {
+      const existente = await buscarPorClientRef(pool, distribuidoraId, clientRef);
+      if (existente) return existente;
+    }
+
     const connection = await pool.getConnection();
 
     try {
@@ -190,13 +231,14 @@ class PedidoService {
 
       const [pedResult] = await connection.query(
         `INSERT INTO pedidos (
-          distribuidora_id, numero_pedido, cliente_comercio_id, preventista_id,
+          distribuidora_id, numero_pedido, ${usarClientRef ? "client_ref, " : ""}cliente_comercio_id, preventista_id,
           origen, lista_aplicada, estado, condicion_pago,
           guest_nombre, guest_telefono, guest_direccion, notas, fecha_entrega_estimada, total
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ${usarClientRef ? "?, " : ""}?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           distribuidoraId,
           numeroPedido,
+          ...(usarClientRef ? [clientRef] : []),
           payload.cliente_comercio_id || null,
           userId,
           payload.origen,
@@ -283,6 +325,11 @@ class PedidoService {
       };
     } catch (error) {
       await connection.rollback();
+      // Dos reintentos simultáneos con la misma referencia: gana el primero
+      if (usarClientRef && error.code === "ER_DUP_ENTRY") {
+        const existente = await buscarPorClientRef(pool, distribuidoraId, clientRef);
+        if (existente) return existente;
+      }
       throw error;
     } finally {
       connection.release();

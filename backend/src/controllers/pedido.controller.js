@@ -12,13 +12,28 @@ class PedidoController {
       const esAdmin = ADMIN_ROLES.includes(req.user.role);
       const origen =
         req.user.role === "PREVENTISTA" ? "CALLE_APP" : "ADMIN_MANUAL";
+      // Pedido tomado sin conexión: se deja constancia de cuándo lo tomó el preventista
+      let notas = req.body.notas || null;
+      if (req.body.tomado_en) {
+        const cuando = new Date(req.body.tomado_en).toLocaleString("es-AR", {
+          timeZone: "America/Argentina/Buenos_Aires",
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        notas = `[Tomado sin conexión ${cuando}]${notas ? ` ${notas}` : ""}`.slice(0, 1000);
+      }
       const result = await pedidoService.crearPedidoTransaccional({
         distribuidoraId: req.distribuidoraId,
         userId: req.user.userId,
-        payload: { ...req.body, origen },
+        payload: { ...req.body, notas, origen },
         // Solo Administración puede aplicar una lista distinta a la asignada al comercio
         usarListaDelCliente: !esAdmin,
       });
+      if (result.duplicado) {
+        return sendSuccess(res, result, "Este pedido ya se había recibido", 200);
+      }
       auditar(
         req,
         "PEDIDO_CREADO",

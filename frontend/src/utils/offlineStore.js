@@ -38,11 +38,24 @@ export async function leerCacheLocal(key) {
   });
 }
 
+/** Referencia única del pedido en este celular: sirve para que el servidor no lo duplique. */
+export function nuevaReferenciaLocal() {
+  const azar = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
+    b.toString(36).padStart(2, "0"),
+  )
+    .join("")
+    .slice(0, 10)
+    .toUpperCase();
+  return `OFF-${Date.now().toString(36).toUpperCase()}-${azar}`;
+}
+
 export async function encolarPedidoOffline(pedidoItem) {
   const db = await openDB();
   const registro = {
+    estado_envio: "PENDIENTE",
+    intentos: 0,
     ...pedidoItem,
-    local_id: `OFF-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+    local_id: pedidoItem.local_id || nuevaReferenciaLocal(),
     created_at: new Date().toISOString(),
   };
   return new Promise((resolve, reject) => {
@@ -70,5 +83,30 @@ export async function eliminarPedidoOffline(localId) {
     tx.objectStore("outbox_pedidos").delete(localId);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function actualizarPedidoOffline(localId, cambios) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("outbox_pedidos", "readwrite");
+    const store = tx.objectStore("outbox_pedidos");
+    const req = store.get(localId);
+    req.onsuccess = () => {
+      if (req.result) store.put({ ...req.result, ...cambios });
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Fecha en que se guardó una clave del caché (para avisar "datos del 13/12 10:42"). */
+export async function leerFechaCacheLocal(key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("cache", "readonly");
+    const req = tx.objectStore("cache").get(key);
+    req.onsuccess = () => resolve(req.result?.updatedAt || null);
+    req.onerror = () => reject(req.error);
   });
 }

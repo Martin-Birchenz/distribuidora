@@ -108,3 +108,25 @@ Diseño elegido en el lienzo de opciones: la estructura de un sistema de mostrad
 El portal B2B y la landing conservan su estilo: el portal usa la marca de cada distribuidora.
 
 **Verificación:** lint y build sin errores, 56 tests del backend, y capturas de las 10 pantallas en escritorio y celular con datos de tu respaldo. También se probaron el menú "Más", el atajo F2 y el libro mayor de una cuenta corriente.
+
+## Etapa 4: preventa sin conexión (rama `mejora/etapa-4-preventa-offline`, parte de la etapa 3)
+
+| Cambio | Archivo(s) |
+|---|---|
+| **App instalable** (manifiesto, íconos, service worker): abre sin señal con la última versión guardada. Nunca guarda respuestas de la API. | `public/sw.js`, `public/manifest.webmanifest`, `main.jsx`, `vercel.json` |
+| La preventa guarda **catálogo y comercios** en el celular cada vez que hay señal. Sin señal, trabaja con esa copia y avisa de qué fecha es. Al volver la señal, la actualiza sola. | `PreventaPage.jsx`, `utils/offlineStore.js` |
+| **Bandeja de salida:** sin señal, o si se corta durante el envío, el pedido queda en el celular con la hora real de la toma. Se envía solo al volver la conexión, cada minuto o con "Enviar ahora". | `utils/sincronizacion.js`, `hooks/useBandejaPedidos.js`, `components/BandejaPedidos.jsx` |
+| Si al llegar el servidor lo rechaza (sin stock, comercio inactivo), el pedido **no se pierde**: queda en rojo con el motivo, para reintentarlo o descartarlo. | `components/BandejaPedidos.jsx` |
+| La barra de estado muestra los pedidos sin enviar y los que tienen error. Cada pedido de la bandeja es del usuario que lo tomó. | `layouts/InternalLayout.jsx` |
+| **Sin duplicados:** cada pedido lleva una referencia única (`client_ref`). Si se reenvía la misma, el servidor devuelve el pedido existente sin volver a cargarlo. | `services/pedido.service.js`, `schemas/pedido.schema.js` |
+| Las notas del pedido dejan constancia: "[Tomado sin conexión 13/12 10:42]". | `controllers/pedido.controller.js` |
+
+**Requiere aplicar `backend/db/migrations/002_pedidos_referencia_offline.sql`** para tener la protección contra duplicados. Agrega una columna opcional y no toca datos. Sin la migración todo funciona igual, salvo esa protección.
+
+**Verificación:** 60 tests del backend (4 nuevos: referencia, reenvío sin duplicar, reintentos simultáneos y referencia inválida). Prueba de punta a punta en un navegador real con la versión de producción:
+1. Abrir con señal.
+2. Cortar la señal y recargar: la app abre con el catálogo guardado.
+3. Tomar un pedido sin señal: queda en la bandeja.
+4. Volver a dar señal: se envía una sola vez, con su referencia y la hora de la toma.
+
+También se probó el rechazo del servidor (el pedido queda marcado con el motivo).

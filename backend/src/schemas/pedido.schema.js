@@ -19,6 +19,13 @@ const crearPedidoInternoSchema = z.object({
   items: z
     .array(itemPedidoSchema)
     .min(1, "El pedido debe tener al menos 1 producto"),
+  // Preventa sin conexión: referencia generada en el celular y momento real de la toma
+  client_ref: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{8,40}$/, "Referencia de pedido inválida")
+    .optional()
+    .nullable(),
+  tomado_en: z.string().datetime({ offset: true }).optional().nullable(),
 });
 
 const crearPedidoPublicoSchema = z.object({

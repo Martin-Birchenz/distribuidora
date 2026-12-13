@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { useOutletContext } from "react-router-dom";
 import {
   Search,
   Store,
@@ -14,7 +15,16 @@ import {
   Sparkles,
 } from "lucide-react";
 import api from "../../config/api";
-import { importe } from "../../utils/formato";
+import { importe, fechaHora } from "../../utils/formato";
+import {
+  guardarCacheLocal,
+  leerCacheLocal,
+  leerFechaCacheLocal,
+  encolarPedidoOffline,
+  nuevaReferenciaLocal,
+} from "../../utils/offlineStore";
+import { esErrorDeConexion } from "../../utils/sincronizacion";
+import BandejaPedidos from "../../components/BandejaPedidos";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
 import { esAdmin, tieneIA } from "../../utils/roles";
@@ -41,6 +51,8 @@ const precioSegunLista = (prod, lista) => {
 export default function PreventaPage() {
   const { user } = useAuth();
   const toast = useToast();
+  const { bandeja } = useOutletContext() || {};
+  const [avisoOffline, setAvisoOffline] = useState(null);
   const puedeCambiarLista = esAdmin(user?.role);
   const iaHabilitada = tieneIA(user);
   const [clientes, setClientes] = useState([]);
@@ -73,22 +85,55 @@ export default function PreventaPage() {
   const [nuevoTopeValor, setNuevoTopeValor] = useState(0);
   const [guardandoTope, setGuardandoTope] = useState(false);
 
+  // Con señal: datos frescos y copia en el celular. Sin señal: la última copia guardada.
+  const claveCache = (k) => `preventa:${user?.distribuidoraId}:${k}`;
   const cargarDatos = () =>
     Promise.all([
-      api.get("/internal/clientes"),
-      api.get("/internal/productos?solo_con_stock=true"),
+      api.get("/internal/clientes", { timeout: 15000 }),
+      api.get("/internal/productos?solo_con_stock=true", { timeout: 15000 }),
     ])
       .then(([resCli, resProd]) => {
-        setClientes(resCli.data.data || []);
-        setProductos(resProd.data.data || []);
+        const cli = resCli.data.data || [];
+        const prod = resProd.data.data || [];
+        setClientes(cli);
+        setProductos(prod);
+        setAvisoOffline(null);
+        guardarCacheLocal(claveCache("clientes"), cli).catch(() => {});
+        guardarCacheLocal(claveCache("productos"), prod).catch(() => {});
       })
-      .catch(() => {
-        setErrorMsg("No pudimos cargar los clientes o el catálogo.");
+      .catch(async (err) => {
+        if (!esErrorDeConexion(err)) {
+          setErrorMsg(err.response?.data?.message || "No pudimos cargar los clientes o el catálogo.");
+          return;
+        }
+        try {
+          const [cli, prod, fecha] = await Promise.all([
+            leerCacheLocal(claveCache("clientes")),
+            leerCacheLocal(claveCache("productos")),
+            leerFechaCacheLocal(claveCache("productos")),
+          ]);
+          if (cli && prod) {
+            setClientes(cli);
+            setProductos(prod);
+            setAvisoOffline(fecha ? fechaHora(new Date(fecha).toISOString()) : "una sesión anterior");
+          } else {
+            setErrorMsg(
+              "Sin conexión y sin catálogo guardado en este celular. Abrí la preventa una vez con señal para poder trabajar sin conexión.",
+            );
+          }
+        } catch {
+          setErrorMsg("Sin conexión: no se pudo leer el catálogo guardado.");
+        }
       })
       .finally(() => setLoading(false));
 
   useEffect(() => {
     cargarDatos();
+    // Al volver la señal, se actualiza el catálogo guardado
+    const alVolver = () => cargarDatos();
+    window.addEventListener("online", alVolver);
+    return () => window.removeEventListener("online", alVolver);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const clienteSeleccionado = useMemo(
@@ -205,17 +250,44 @@ export default function PreventaPage() {
     if (!clienteId || carrito.length === 0) return;
     setEnviando(true);
     setErrorMsg("");
-    try {
-      const { data } = await api.post("/internal/pedidos", {
-        cliente_comercio_id: Number(clienteId),
-        lista_aplicada: listaPrecio,
-        condicion_pago: condicionPago,
-        notas: notas.trim() || undefined,
-        items: carrito.map((c) => ({
-          producto_id: c.producto_id,
-          cantidad: c.cantidad,
-        })),
+    // Referencia única: si la señal se corta durante el envío, el reintento no duplica
+    const payload = {
+      client_ref: nuevaReferenciaLocal(),
+      cliente_comercio_id: Number(clienteId),
+      lista_aplicada: listaPrecio,
+      condicion_pago: condicionPago,
+      notas: notas.trim() || undefined,
+      items: carrito.map((c) => ({
+        producto_id: c.producto_id,
+        cantidad: c.cantidad,
+      })),
+    };
+    const guardarEnBandeja = async () => {
+      await encolarPedidoOffline({
+        local_id: payload.client_ref,
+        user_id: user.id,
+        distribuidora_id: user.distribuidoraId,
+        comercio_nombre: clienteSeleccionado?.nombre_fantasia || "Comercio",
+        bultos: carrito.reduce((acc, c) => acc + c.cantidad, 0),
+        total_estimado: totalPedido,
+        payload: { ...payload, tomado_en: new Date().toISOString() },
       });
+      window.dispatchEvent(new CustomEvent("bandeja-pedidos-cambio"));
+      toast.info(
+        "Sin conexión: el pedido quedó guardado en el celular y se envía solo cuando vuelva la señal.",
+        8000,
+      );
+      setResultadoPedido(null);
+      setCarrito([]);
+      setNotas("");
+      setAmbiguosIA([]);
+    };
+    try {
+      if (!navigator.onLine) {
+        await guardarEnBandeja();
+        return;
+      }
+      const { data } = await api.post("/internal/pedidos", payload, { timeout: 20000 });
       setResultadoPedido(data.data);
       if (data.data?.requiereAprobacionCredito) {
         toast.info(
@@ -228,9 +300,17 @@ export default function PreventaPage() {
       setAmbiguosIA([]);
       await cargarDatos();
     } catch (err) {
-      setErrorMsg(
-        err.response?.data?.message || "No se pudo registrar el pedido.",
-      );
+      if (esErrorDeConexion(err)) {
+        try {
+          await guardarEnBandeja();
+        } catch {
+          setErrorMsg("Sin conexión y no se pudo guardar el pedido en el celular.");
+        }
+      } else {
+        setErrorMsg(
+          err.response?.data?.message || "No se pudo registrar el pedido.",
+        );
+      }
     } finally {
       setEnviando(false);
     }
@@ -304,6 +384,16 @@ export default function PreventaPage() {
           Nuevo Comercio
         </button>
       </div>
+
+      {avisoOffline && (
+        <div role="status" className="p-3 rounded border border-amber-200 bg-amber-50 text-amber-900 text-xs font-semibold">
+          Trabajando sin conexión con el catálogo guardado el {avisoOffline}: los precios y el stock se confirman al enviar.
+        </div>
+      )}
+
+      {bandeja && (
+        <BandejaPedidos user={user} items={bandeja.items} onSincronizar={bandeja.sincronizar} />
+      )}
 
       {errorMsg && (
         <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-center justify-between gap-2">

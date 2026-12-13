@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   ExternalLink,
@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { puedeVer } from "../utils/roles";
+import { useToast } from "../components/ToastProvider";
+import { useBandejaPedidos } from "../hooks/useBandejaPedidos";
 
 const MODULOS = [
   { id: "tablero", to: "/app", label: "Tablero", end: true },
@@ -50,6 +52,22 @@ export default function InternalLayout() {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const enLinea = useEnLinea();
+  const toast = useToast();
+
+  // Pedidos tomados sin conexión: se envían solos y se avisa cuando entran
+  const alEnviar = useCallback(
+    (enviados) => {
+      const numeros = enviados.map((e) => e.numeroPedido).join(", ");
+      toast.success(
+        enviados.length === 1
+          ? `El pedido sin conexión de ${enviados[0].comercio} ya se cargó (${numeros}).`
+          : `${enviados.length} pedidos tomados sin conexión ya se cargaron: ${numeros}.`,
+        8000,
+      );
+    },
+    [toast],
+  );
+  const bandeja = useBandejaPedidos(user, { onEnviados: alEnviar });
 
   const modulos = MODULOS.filter((m) => puedeVer(user?.role, m.id));
   const puedeVender = puedeVer(user?.role, "preventa");
@@ -178,7 +196,7 @@ export default function InternalLayout() {
       </header>
 
       <main key={location.pathname} className="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-4 lg:p-5">
-        <Outlet />
+        <Outlet context={{ bandeja }} />
       </main>
 
       <footer className="bg-[#16191D] text-[#C7CCD3] font-mono text-xs flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-1.5">
@@ -192,6 +210,16 @@ export default function InternalLayout() {
         <span className="truncate">
           {user?.fullName} · {ROL_LABEL[user?.role] || user?.role}
         </span>
+        {bandeja.pendientes.length > 0 && (
+          <span className="text-[#FDBA74]">
+            ⇡ {bandeja.pendientes.length} pedido{bandeja.pendientes.length === 1 ? "" : "s"} sin enviar
+          </span>
+        )}
+        {bandeja.conError.length > 0 && (
+          <span className="text-[#FCA5A5]">
+            {bandeja.conError.length} con error para revisar
+          </span>
+        )}
         {puedeVender && <span className="ml-auto hidden sm:inline">F2 Nuevo pedido</span>}
       </footer>
     </div>
