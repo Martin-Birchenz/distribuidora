@@ -49,7 +49,7 @@ El problema es la **ejecución**: el historial muestra código generado y correg
 - El servidor arranca sin `JWT_SECRET` y falla recién al loguear.
 - `DB_SSL` desactiva la verificación del certificado (`rejectUnauthorized: false`).
 - Pedidos anónimos del portal descuentan stock sin límite: un bot puede vaciar el stock disponible.
-- `xlsx` (npm) tiene vulnerabilidades altas sin parche (prototype pollution, ReDoS) y procesa archivos subidos por usuarios. `cloudinary` vulnerable y **no se usa**.
+- `xlsx` (npm) tiene vulnerabilidades altas sin parche (prototype pollution, ReDoS) y procesa archivos subidos por usuarios. **Resuelto en la etapa 7** (reemplazado por `read-excel-file`). `cloudinary` vulnerable y **no se usa**.
 - `backend/node_modules` (8.011 archivos) está versionado en git.
 
 **Lógica de negocio**

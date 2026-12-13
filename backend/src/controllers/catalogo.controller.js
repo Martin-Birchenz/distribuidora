@@ -1,6 +1,6 @@
 const catalogoService = require("../services/catalogo.service");
 const { sendSuccess } = require("../middlewares/response.middleware");
-const XLSX = require("xlsx");
+const { escribirXlsx } = require("../utils/planilla");
 const { auditar } = require("../services/audit.service");
 
 class CatalogoController {
@@ -105,13 +105,14 @@ class CatalogoController {
   async importExcel(req, res, next) {
     try {
       if (!req.file) {
-        const err = new Error("Adjuntá un archivo Excel (.xlsx o .xls)");
+        const err = new Error("Adjuntá un archivo Excel (.xlsx) o .csv");
         err.statusCode = 400;
         throw err;
       }
       const result = await catalogoService.importarDesdeExcel(
         req.distribuidoraId,
         req.file.buffer,
+        req.file.originalname,
       );
       auditar(
         req,
@@ -171,11 +172,7 @@ class CatalogoController {
         },
       ];
 
-      const worksheet = XLSX.utils.json_to_sheet(ejemploFilas);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Catalogo");
-
-      const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+      const buffer = escribirXlsx(ejemploFilas, "Catalogo");
 
       res.setHeader(
         "Content-Type",

@@ -45,7 +45,7 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024, files: 1 },
   fileFilter: (req, file, cb) => {
-    const ok = /\.(xlsx|xls|csv)$/i.test(file.originalname || "");
+    const ok = /\.(xlsx|xls|csv)$/i.test(file.originalname || ""); // .xls se rechaza después con instrucciones para convertirlo
     if (ok) return cb(null, true);
     const err = new Error("Formato no soportado. Subí un archivo .xlsx, .xls o .csv");
     err.statusCode = 400;
