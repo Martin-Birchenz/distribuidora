@@ -182,3 +182,21 @@ No requiere migraciones. Los faltantes y sobrantes **no ajustan el stock solos**
 `npm audit --omit=dev` del backend: **0 vulnerabilidades** (antes 1 alta).
 
 **Verificación:** 83 tests (8 nuevos) con archivos reales: un Excel guardado por LibreOffice (portada, fórmulas, formato de miles, acentos, fila TOTAL), un `.xls` y un CSV de Windows con `;`. La plantilla generada abre bien en LibreOffice y openpyxl. No se probó en Microsoft Excel.
+
+## Etapa 8: identidad visual (rama `mejora/etapa-8-identidad`, parte de la etapa 7)
+
+Marca propia en lugar del camión genérico de banco de imágenes: **bultos apilados como un gráfico que sube, sobre la doble raya contable**, con el bulto de arriba en naranja. Originales en `docs/marca/` (`lamina.png` muestra cómo se ve en cada lugar).
+
+| Cambio | Archivo(s) |
+|---|---|
+| Favicon nuevo: `.ico` (16, 32 y 48 px; el de 16 está dibujado píxel por píxel para que se lea en la pestaña) y `.svg`. | `public/favicon.ico`, `public/favicon.svg`, `index.html` |
+| Íconos de app (PWA, Android e iPhone) con la marca, incluido el recorte redondo de Android. | `public/icono-*.png`, `public/apple-touch-icon.png` |
+| Logo en la barra del sistema, el login, la consola SuperAdmin y la landing (encabezado y pie). | `components/Marca.jsx` y pantallas |
+| `Distribuidora-Logo3.png` y `logo-distribuidoras.webp` conservan el nombre pero ahora tienen la marca nueva, por si algo de afuera (por ejemplo el bot) las enlaza. | `public/` |
+| Se borraron imágenes de plantilla que no se usaban: `react.svg`, `vite.svg`, `hero.png`, `icons.svg`. | — |
+| Barra superior: desde que se sumó Camiones, en pantallas de 1024 a 1280 px los módulos se pisaban con el nombre de la distribuidora. Ahora, debajo de 1280 px los módulos van al menú, y arriba de eso la barra es un poco más compacta. | `layouts/InternalLayout.jsx` |
+| Caché de la app instalada actualizada (`gm-v2`) para que tome los íconos nuevos. | `public/sw.js` |
+
+El logo propio que cada distribuidora carga en Configuración (portal B2B) no cambia.
+
+**Verificación:** lint y build OK; barra revisada a 1024, 1280, 1366, 1440, 1536 y 1600 px sin superposición; favicon e íconos servidos con el tipo correcto.

@@ -16,6 +16,7 @@ import {
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
+import { MarcaLogo } from "../../components/Marca";
 
 const INITIAL_FORM = {
   razon_social: "",
@@ -146,9 +147,7 @@ export default function SuperAdminDashboard() {
     <div className="tema-df min-h-screen">
       <header className="bg-[#16191D] text-[#E5E7EB] px-4 min-h-11 flex items-center justify-between gap-3 sticky top-0 z-30">
         <div className="flex items-center gap-4 min-w-0">
-          <span className="font-['Archivo_Narrow'] font-bold text-[15px] tracking-[0.08em] text-white whitespace-nowrap">
-            GESTOR<span className="text-[#F97316]">·</span>MAYORISTA
-          </span>
+          <MarcaLogo />
           <span className="font-['Archivo_Narrow'] uppercase tracking-[0.06em] text-[13px] font-semibold text-white bg-[#2A2F36] shadow-[inset_0_-2px_0_#F97316] px-3 self-stretch flex items-center">
             Consola SuperAdmin
           </span>

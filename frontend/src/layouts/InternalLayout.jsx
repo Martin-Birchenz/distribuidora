@@ -11,6 +11,7 @@ import { useAuth } from "../context/AuthContext";
 import { puedeVer } from "../utils/roles";
 import { useToast } from "../components/ToastProvider";
 import { useBandejaPedidos } from "../hooks/useBandejaPedidos";
+import { MarcaLogo } from "../components/Marca";
 
 const MODULOS = [
   { id: "tablero", to: "/app", label: "Tablero", end: true },
@@ -97,7 +98,7 @@ export default function InternalLayout() {
   };
 
   const claseModulo = ({ isActive }) =>
-    `font-['Archivo_Narrow'] uppercase tracking-[0.06em] text-[13px] font-semibold px-3 transition ${
+    `font-['Archivo_Narrow'] uppercase tracking-[0.04em] 2xl:tracking-[0.06em] text-[13px] font-semibold px-2.5 2xl:px-3 transition ${
       isActive
         ? "text-white bg-[#2A2F36] shadow-[inset_0_-2px_0_#F97316]"
         : "text-[#C7CCD3] hover:text-white hover:bg-[#22262B]"
@@ -107,21 +108,19 @@ export default function InternalLayout() {
     <div className="tema-df min-h-screen flex flex-col">
       <header className="bg-[#16191D] text-[#E5E7EB] sticky top-0 z-30 print:hidden">
         <div className="flex items-stretch gap-3 px-3 sm:px-4 min-h-11">
-          <span className="self-center font-['Archivo_Narrow'] font-bold text-[15px] tracking-[0.08em] text-white whitespace-nowrap">
-            GESTOR<span className="text-[#F97316]">·</span>MAYORISTA
-          </span>
+          <MarcaLogo className="self-center" />
 
-          <nav aria-label="Módulos" className="hidden lg:flex items-stretch gap-0.5 flex-1 min-w-0">
+          <nav aria-label="Módulos" className="hidden xl:flex items-stretch gap-0.5 flex-1 min-w-0">
             {modulos.map((m) => (
               <NavLink key={m.to} to={m.to} end={m.end} className={(s) => `${claseModulo(s)} flex items-center`}>
                 {m.label}
               </NavLink>
             ))}
           </nav>
-          <div className="flex-1 lg:hidden" />
+          <div className="flex-1 xl:hidden" />
 
           <div className="hidden md:flex items-center gap-3 text-xs text-[#C7CCD3] min-w-0">
-            <span className="truncate max-w-56" title={user?.distribuidoraNombre}>
+            <span className="hidden md:block xl:hidden 2xl:block truncate max-w-56" title={user?.distribuidoraNombre}>
               {user?.distribuidoraNombre || "Modo soporte"}
             </span>
             {user?.distribuidoraSlug && (
@@ -153,7 +152,7 @@ export default function InternalLayout() {
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
-            className="lg:hidden self-center p-2 -mr-1 rounded text-white hover:bg-[#22262B] cursor-pointer"
+            className="xl:hidden self-center p-2 -mr-1 rounded text-white hover:bg-[#22262B] cursor-pointer"
             aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
             aria-expanded={menuOpen}
           >
@@ -162,7 +161,7 @@ export default function InternalLayout() {
         </div>
 
         {menuOpen && (
-          <div className="lg:hidden border-t border-[#2A2F36] pb-2">
+          <div className="xl:hidden border-t border-[#2A2F36] pb-2">
             <nav aria-label="Módulos" className="flex flex-col">
               {modulos.map((m) => (
                 <NavLink

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  PackageCheck,
   ArrowRight,
   CheckCircle2,
   ClipboardList,
@@ -21,6 +20,7 @@ import {
   Play,
   Send,
 } from "lucide-react";
+import { MarcaIcono } from "../../components/Marca";
 
 const WHATSAPP_NUMBER = "5491176850348";
 const WHATSAPP_DEFAULT_MSG = encodeURIComponent(
@@ -143,9 +143,7 @@ export default function LandingPage() {
       <header className="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <a href="#inicio" className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 shadow-sm">
-              <PackageCheck className="w-5 h-5" />
-            </div>
+            <MarcaIcono size={36} fondo className="shrink-0 rounded-xl ring-1 ring-slate-700" />
             <div className="truncate">
               <span className="font-extrabold text-white tracking-tight text-sm sm:text-base block leading-none">
                 MB Software
@@ -920,9 +918,7 @@ export default function LandingPage() {
       <footer className="bg-slate-900 border-t border-slate-800 py-8 text-xs text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center">
-              <PackageCheck className="w-4 h-4" />
-            </div>
+            <MarcaIcono size={28} fondo className="shrink-0 rounded-lg ring-1 ring-slate-700" />
             <div>
               <span className="font-bold text-white">MB Software</span> •
               Plataforma de Gestión para Distribuidoras
