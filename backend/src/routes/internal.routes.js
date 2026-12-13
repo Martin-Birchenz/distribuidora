@@ -34,6 +34,12 @@ const catalogoService = require("../services/catalogo.service");
 const usuarioService = require("../services/usuario.service");
 const configuracionService = require("../services/configuracion.service");
 const camionService = require("../services/camion.service");
+const documentosPdfService = require("../services/documentosPdf.service");
+const { numeroRecibo } = require("../services/documentosPdf.service");
+const pool = require("../config/db");
+const { firmarEnlace, telefonoWhatsApp, DIAS_VALIDEZ } = require("../utils/enlaceDocumento");
+const { importe: importePdf } = require("../utils/pdf");
+const { fechaValida } = require("../utils/paginacion");
 const aiParserService = require("../services/aiParser.service");
 const devolucionService = require("../services/devolucion.service");
 const repartoService = require("../services/reparto.service");
@@ -273,6 +279,110 @@ router.post(
   validate(registrarCobranzaSchema),
   pedidoController.postCobranza,
 );
+
+// Documentos PDF: recibo de cobro, estado de cuenta y enlaces para WhatsApp
+const conCuentas = requireRole("SUPERADMIN", "ADMIN", "PREVENTISTA", "REPARTIDOR");
+
+function enviarPdf(res, buffer, nombre) {
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `inline; filename="${nombre}"`);
+  res.setHeader("Cache-Control", "private, no-store");
+  return res.send(buffer);
+}
+
+router.get("/cuentas-corrientes/recibos/:id/pdf", conCuentas, async (req, res, next) => {
+  try {
+    const id = Number.parseInt(req.params.id, 10);
+    const buffer = await documentosPdfService.recibo(req.distribuidoraId, id);
+    return enviarPdf(res, buffer, `recibo-${numeroRecibo(id)}.pdf`);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/cuentas-corrientes/:clienteId/estado-pdf", conCuentas, async (req, res, next) => {
+  try {
+    const r = await documentosPdfService.estadoCuenta(req.distribuidoraId, Number.parseInt(req.params.clienteId, 10), {
+      desde: req.query.desde,
+      hasta: req.query.hasta,
+    });
+    return enviarPdf(res, r.buffer, `estado-de-cuenta-${r.hasta}.pdf`);
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Enlace firmado (30 días) para mandar un documento por WhatsApp, con el texto del
+ * mensaje y el número del comercio en formato wa.me cuando se puede interpretar.
+ */
+router.post("/documentos/enlace", async (req, res, next) => {
+  try {
+    const tipo = req.body?.tipo;
+    const id = Number.parseInt(req.body?.id, 10);
+    if (!["remito", "recibo", "estado"].includes(tipo) || !Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ success: false, message: "Documento inválido" });
+    }
+    if (tipo !== "remito" && !["SUPERADMIN", "ADMIN", "PREVENTISTA", "REPARTIDOR"].includes(req.user.role)) {
+      return res.status(403).json({ success: false, message: "No tenés permiso para este documento" });
+    }
+
+    const dist = await documentosPdfService.distribuidora(req.distribuidoraId);
+    let datos;
+    const extra = {};
+    if (tipo === "remito") {
+      const { pedido } = await documentosPdfService.datosRemito(req.distribuidoraId, id);
+      if (req.body?.formato === "ticket") extra.f = "ticket";
+      datos = {
+        comercio: pedido.cliente_nombre,
+        telefono: pedido.cliente_telefono,
+        texto: `te enviamos el remito ${pedido.numero_pedido} por $ ${importePdf(pedido.total)}.`,
+      };
+    } else if (tipo === "recibo") {
+      const [[m]] = await pool.query(
+        `SELECT m.id, m.monto, c.nombre_fantasia, c.telefono
+         FROM cuenta_corriente_movimientos m JOIN clientes_comercios c ON c.id = m.cliente_comercio_id
+         WHERE m.id = ? AND m.distribuidora_id = ? AND m.tipo = 'CREDITO_PAGO' LIMIT 1`,
+        [id, req.distribuidoraId],
+      );
+      if (!m) return res.status(404).json({ success: false, message: "Recibo no encontrado" });
+      datos = {
+        comercio: m.nombre_fantasia,
+        telefono: m.telefono,
+        texto: `te enviamos el recibo ${numeroRecibo(m.id)} por tu pago de $ ${importePdf(m.monto)}. ¡Gracias!`,
+      };
+    } else {
+      const [[c]] = await pool.query(
+        `SELECT nombre_fantasia, telefono, current_balance FROM clientes_comercios
+         WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL LIMIT 1`,
+        [id, req.distribuidoraId],
+      );
+      if (!c) return res.status(404).json({ success: false, message: "Comercio cliente no encontrado" });
+      if (fechaValida(req.body?.desde)) extra.de = req.body.desde;
+      if (fechaValida(req.body?.hasta)) extra.ha = req.body.hasta;
+      datos = {
+        comercio: c.nombre_fantasia,
+        telefono: c.telefono,
+        texto: `te enviamos tu estado de cuenta. Saldo actual: $ ${importePdf(c.current_balance)}.`,
+      };
+    }
+
+    const token = firmarEnlace({ tipo, distribuidoraId: req.distribuidoraId, id, extra });
+    const base = (process.env.PUBLIC_API_URL || `${req.protocol}://${req.get("host")}`).replace(/\/+$/, "");
+    const url = `${base}/api/v1/public/documentos/${token}`;
+    const mensaje = `Hola ${datos.comercio}, ${datos.texto}\n${url}\n\n${dist.nombre_fantasia}`;
+    const numero = telefonoWhatsApp(datos.telefono);
+    return sendSuccess(res, {
+      url,
+      vence_en_dias: DIAS_VALIDEZ,
+      mensaje,
+      telefono_whatsapp: numero,
+      whatsapp_url: `https://wa.me/${numero || ""}?text=${encodeURIComponent(mensaje)}`,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 // Hoja de Ruta, Asignación de Camión, Cobranza en Calle y Cierre de Rendición
 router.get("/reparto/hoja-ruta", async (req, res, next) => {
