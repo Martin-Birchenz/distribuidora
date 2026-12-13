@@ -292,6 +292,10 @@ LEFT JOIN information_schema.columns c
 WHERE c.column_name IS NULL
 ORDER BY e.tabla, e.columna;
 
+-- 1b) Opcional (migrations/002): pedidos.client_ref evita duplicados de la preventa sin conexión
+SELECT COUNT(*) AS tiene_client_ref FROM information_schema.columns
+WHERE table_schema = DATABASE() AND table_name = 'pedidos' AND column_name = 'client_ref';
+
 -- 2) Valores permitidos en columnas ENUM que el código escribe.
 --    Revisar que incluyan:
 --    cuenta_corriente_movimientos.tipo: DEBITO_PEDIDO, CREDITO_PAGO, NOTA_CREDITO_DEVOLUCION, AJUSTE_MANUAL
