@@ -1,5 +1,6 @@
 const XLSX = require("xlsx");
 const pool = require("../config/db");
+const { leerPaginacion, respuestaPaginada, patronLike } = require("../utils/paginacion");
 const {
   excelProductoRowSchema,
   pickCol,
@@ -39,37 +40,57 @@ class CatalogoService {
 
   async listarProductosInterno(
     distribuidoraId,
-    { q = "", categoria_id = null, solo_con_stock = false } = {},
+    { q = "", categoria_id = null, solo_con_stock = false, stock = "", activo = "", ...resto } = {},
   ) {
-    let sql = `
+    let where = ` WHERE p.distribuidora_id = ? AND p.deleted_at IS NULL`;
+    const params = [distribuidoraId];
+
+    const texto = String(q || "").trim().slice(0, 80);
+    if (texto) {
+      where += ` AND (p.nombre LIKE ? OR p.sku LIKE ? OR p.marca LIKE ?)`;
+      const like = patronLike(texto);
+      params.push(like, like, like);
+    }
+
+    if (categoria_id) {
+      where += ` AND p.categoria_id = ?`;
+      params.push(Number(categoria_id));
+    }
+
+    if (solo_con_stock === "true" || solo_con_stock === true) {
+      where += ` AND p.stock_actual > 0 AND p.is_active = 1`;
+    }
+    if (stock === "bajo") where += ` AND p.stock_actual <= p.stock_minimo`;
+    if (stock === "sin") where += ` AND p.stock_actual <= 0`;
+    if (activo === "1" || activo === "0") {
+      where += ` AND p.is_active = ?`;
+      params.push(Number(activo));
+    }
+
+    const consulta = `
       SELECT p.id, p.categoria_id, c.nombre AS categoria_nombre, p.sku, p.nombre, p.marca,
              p.unidad_venta, p.image_url, p.precio_minorista, p.precio_mayorista, p.precio_especial,
              p.costo_reposicion, p.stock_actual, p.stock_minimo, p.visible_en_web, p.is_active
       FROM productos p
       LEFT JOIN categorias c ON p.categoria_id = c.id
-      WHERE p.distribuidora_id = ? AND p.deleted_at IS NULL
-    `;
-    const params = [distribuidoraId];
+      ${where}
+      ORDER BY p.nombre ASC, p.id ASC`;
 
-    if (q) {
-      sql += ` AND (p.nombre LIKE ? OR p.sku LIKE ? OR p.marca LIKE ?)`;
-      const like = `%${q}%`;
-      params.push(like, like, like);
+    const pag = leerPaginacion(resto);
+    if (!pag) {
+      const [rows] = await pool.query(consulta, params);
+      return rows;
     }
-
-    if (categoria_id) {
-      sql += ` AND p.categoria_id = ?`;
-      params.push(Number(categoria_id));
-    }
-
-    if (solo_con_stock === "true" || solo_con_stock === true) {
-      sql += ` AND p.stock_actual > 0 AND p.is_active = 1`;
-    }
-
-    sql += ` ORDER BY p.nombre ASC`;
-
-    const [rows] = await pool.query(sql, params);
-    return rows;
+    const [[{ total }]] = await pool.query(
+      `SELECT COUNT(*) AS total FROM productos p ${where}`,
+      params,
+    );
+    const [rows] = await pool.query(`${consulta} LIMIT ? OFFSET ?`, [
+      ...params,
+      pag.porPagina,
+      pag.offset,
+    ]);
+    return respuestaPaginada(rows, total, pag);
   }
 
   /**

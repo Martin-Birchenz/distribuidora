@@ -52,3 +52,32 @@ export function MenuMas({ children, etiqueta = "Más acciones" }) {
     </details>
   );
 }
+
+/** Paginador de listados: "1–50 de 123" y anterior / siguiente. */
+export function Paginador({ pagina, paginas, total, porPagina, onCambiar, cargando = false }) {
+  if (!total) return null;
+  const desde = (pagina - 1) * porPagina + 1;
+  const hasta = Math.min(pagina * porPagina, total);
+  const boton =
+    "h-8 px-3 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-900 text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+  return (
+    <nav aria-label="Paginación" className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-slate-200 print:hidden">
+      <span className="text-xs text-slate-600 cifra">
+        {desde}–{hasta} de {total}
+      </span>
+      {paginas > 1 && (
+        <div className="flex items-center gap-1.5">
+          <button type="button" className={boton} disabled={cargando || pagina <= 1} onClick={() => onCambiar(pagina - 1)}>
+            ‹ Anterior
+          </button>
+          <span className="text-xs text-slate-600 cifra px-1">
+            Pág. {pagina} de {paginas}
+          </span>
+          <button type="button" className={boton} disabled={cargando || pagina >= paginas} onClick={() => onCambiar(pagina + 1)}>
+            Siguiente ›
+          </button>
+        </div>
+      )}
+    </nav>
+  );
+}

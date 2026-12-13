@@ -9,7 +9,7 @@ import {
   Loader2,
 } from "lucide-react";
 import api from "../../config/api";
-import { Encabezado, EstadoPedido, MenuMas } from "../../components/ui";
+import { Encabezado, EstadoPedido, MenuMas, Paginador } from "../../components/ui";
 import { btn } from "../../utils/estilos";
 import {
   importe,
@@ -22,12 +22,19 @@ import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
 import { esAdmin } from "../../utils/roles";
 
+const POR_PAGINA = 50;
+
 export default function PedidosDepositoPage() {
   const toast = useToast();
   const { user } = useAuth();
   const admin = esAdmin(user?.role);
   const [pedidos, setPedidos] = useState([]);
   const [filtroEstado, setFiltroEstado] = useState("");
+  const [busqueda, setBusqueda] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const [info, setInfo] = useState({ total: 0, paginas: 1, por_pagina: POR_PAGINA, resumen: null });
   const [hojaCarga, setHojaCarga] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -43,24 +50,45 @@ export default function PedidosDepositoPage() {
 
   const cargarPedidos = () =>
     api
-      .get("/internal/pedidos", { params: { estado: filtroEstado } })
+      .get("/internal/pedidos", {
+        params: {
+          estado: filtroEstado || undefined,
+          q: busqueda.trim() || undefined,
+          desde: desde || undefined,
+          hasta: hasta || undefined,
+          pagina,
+          por_pagina: POR_PAGINA,
+        },
+      })
       .then(({ data }) => {
-        setPedidos(data.data || []);
+        const d = data.data || {};
+        setPedidos(d.items || []);
+        setInfo({ total: d.total || 0, paginas: d.paginas || 1, por_pagina: d.por_pagina || POR_PAGINA, resumen: d.resumen });
         setSeleccionados([]);
       })
       .catch((err) => toast.fromError(err, "No se pudieron cargar los pedidos"))
       .finally(() => setLoading(false));
 
+  // La búsqueda por texto espera a que se deje de tipear
   useEffect(() => {
-    cargarPedidos();
+    const t = setTimeout(cargarPedidos, busqueda ? 300 : 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtroEstado]);
+  }, [filtroEstado, busqueda, desde, hasta, pagina]);
 
   const cambiarFiltro = (estado) => {
     if (estado === filtroEstado) return;
     setLoading(true);
+    setPagina(1);
     setFiltroEstado(estado);
   };
+
+  // Cualquier cambio de filtro vuelve a la primera página
+  const conPrimeraPagina = (setter) => (valor) => {
+    setPagina(1);
+    setter(valor);
+  };
+  const hayFiltrosExtra = Boolean(busqueda || desde || hasta);
 
   const toggleSeleccion = (id) => {
     setSeleccionados((prev) =>
@@ -257,9 +285,9 @@ export default function PedidosDepositoPage() {
     );
   };
 
-  const vigentes = pedidos.filter((p) => p.estado !== "CANCELADO");
-  const totalVigente = vigentes.reduce((acc, p) => acc + Number(p.total || 0), 0);
-  const comercios = new Set(pedidos.map((p) => p.cliente_nombre)).size;
+  // Totales de todo lo filtrado (no solo de esta página), calculados en el servidor
+  const totalVigente = info.resumen?.importe_vigente ?? 0;
+  const comercios = info.resumen?.comercios ?? 0;
 
   return (
     <div className="space-y-4">
@@ -310,6 +338,54 @@ export default function PedidosDepositoPage() {
             {f.label}
           </button>
         ))}
+      </div>
+
+      {/* Búsqueda y rango de fechas */}
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="basis-full sm:basis-auto sm:flex-1 sm:min-w-52">
+          <span className="sr-only">Buscar pedido</span>
+          <input
+            type="search"
+            value={busqueda}
+            onChange={(e) => conPrimeraPagina(setBusqueda)(e.target.value)}
+            placeholder="Buscar por número o comercio"
+            className="w-full h-9 px-3 border border-slate-300 rounded bg-white text-sm"
+          />
+        </label>
+        <label className="flex-1 sm:flex-none text-xs text-slate-600">
+          Desde
+          <input
+            type="date"
+            value={desde}
+            max={hasta || undefined}
+            onChange={(e) => conPrimeraPagina(setDesde)(e.target.value)}
+            className="block w-full h-9 px-2 border border-slate-300 rounded bg-white text-sm cifra"
+          />
+        </label>
+        <label className="flex-1 sm:flex-none text-xs text-slate-600">
+          Hasta
+          <input
+            type="date"
+            value={hasta}
+            min={desde || undefined}
+            onChange={(e) => conPrimeraPagina(setHasta)(e.target.value)}
+            className="block w-full h-9 px-2 border border-slate-300 rounded bg-white text-sm cifra"
+          />
+        </label>
+        {hayFiltrosExtra && (
+          <button
+            type="button"
+            className={btn.suave}
+            onClick={() => {
+              setPagina(1);
+              setBusqueda("");
+              setDesde("");
+              setHasta("");
+            }}
+          >
+            Limpiar
+          </button>
+        )}
       </div>
 
       {/* Comanda Consolidada */}
@@ -367,7 +443,9 @@ export default function PedidosDepositoPage() {
           </div>
         ) : pedidos.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-500">
-            No hay pedidos {filtroEstado ? `en "${ESTADOS_PEDIDO[filtroEstado]?.label}"` : "cargados todavía"}.
+            {hayFiltrosExtra
+              ? "Ningún pedido coincide con la búsqueda."
+              : `No hay pedidos ${filtroEstado ? `en "${ESTADOS_PEDIDO[filtroEstado]?.label}"` : "cargados todavía"}.`}
           </div>
         ) : (
           <>
@@ -441,7 +519,7 @@ export default function PedidosDepositoPage() {
                 <tfoot>
                   <tr>
                     <td className="py-2 px-2"><br /></td>
-                    <td className="py-2 px-2 text-xs whitespace-nowrap">{pedidos.length} reg.</td>
+                    <td className="py-2 px-2 text-xs whitespace-nowrap">{info.total} reg.</td>
                     <td className="py-2 px-2"><br /></td>
                     <td className="py-2 px-2 text-xs">{comercios} comercios</td>
                     <td className="py-2 px-2"><br /></td>
@@ -491,12 +569,23 @@ export default function PedidosDepositoPage() {
                 </li>
               ))}
               <li className="p-3 flex justify-between text-sm font-bold border-t border-slate-900">
-                <span>{vigentes.length} vigentes</span>
+                <span>{info.total} pedidos · sin anulados</span>
                 <span className="cifra">{importe(totalVigente)}</span>
               </li>
             </ul>
           </>
         )}
+        <Paginador
+          pagina={pagina}
+          paginas={info.paginas}
+          total={info.total}
+          porPagina={info.por_pagina}
+          cargando={loading}
+          onCambiar={(n) => {
+            setLoading(true);
+            setPagina(n);
+          }}
+        />
       </section>
 
       {/* Modal Devolución */}
