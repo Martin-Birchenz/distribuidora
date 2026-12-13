@@ -18,6 +18,7 @@ import DashboardPage from "./pages/internal/DashboardPage";
 import PreventaPage from "./pages/internal/PreventaPage";
 import PedidosDepositoPage from "./pages/internal/PedidosDepositoPage";
 import HojaRutaPage from "./pages/internal/HojaRutaPage";
+import CamionesPage from "./pages/internal/CamionesPage";
 import CatalogoPage from "./pages/internal/CatalogoPage";
 import CuentasCorrientesPage from "./pages/internal/CuentasCorrientesPage";
 import UsuariosPage from "./pages/internal/UsuariosPage";
@@ -118,6 +119,14 @@ export default function App() {
                 element={
                   <Seccion id="catalogo">
                     <CatalogoPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="camiones"
+                element={
+                  <Seccion id="camiones">
+                    <CamionesPage />
                   </Seccion>
                 }
               />

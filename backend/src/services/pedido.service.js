@@ -19,7 +19,8 @@ const TRANSICIONES_PEDIDO = {
   // que reparten sin registrar el despacho (botón "Entregado" de la hoja de ruta)
   CONFIRMADO: ["EN_PREPARACION", "DESPACHADO", "ENTREGADO", "CANCELADO"],
   EN_PREPARACION: ["DESPACHADO", "ENTREGADO", "CANCELADO"],
-  DESPACHADO: ["ENTREGADO", "CANCELADO"],
+  // DESPACHADO → CONFIRMADO: no se pudo entregar, vuelve al depósito y se reprograma
+  DESPACHADO: ["ENTREGADO", "CONFIRMADO", "CANCELADO"],
   ENTREGADO: [],
   CANCELADO: [],
 };
@@ -468,6 +469,15 @@ class PedidoService {
           403,
           "Solo un Administrador puede autorizar pedidos que superan el límite de crédito",
         );
+      }
+
+      // Reprogramar un pedido que volvió sin entregar: depósito o Administración
+      if (
+        pedido.estado === "DESPACHADO" &&
+        nuevoEstado === "CONFIRMADO" &&
+        !["ADMIN", "SUPERADMIN", "DEPOSITO"].includes(userRole)
+      ) {
+        throw httpError(403, "Solo Depósito o Administración pueden reprogramar un pedido");
       }
 
       // Cancelar un pedido que ya salió del depósito revierte stock y deuda: solo Administración

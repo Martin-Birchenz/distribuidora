@@ -130,3 +130,21 @@ El portal B2B y la landing conservan su estilo: el portal usa la marca de cada d
 4. Volver a dar señal: se envía una sola vez, con su referencia y la hora de la toma.
 
 También se probó el rechazo del servidor (el pedido queda marcado con el motivo).
+
+## Etapa 5: control de camiones (rama `mejora/etapa-5-camiones`, parte de la etapa 4)
+
+Nueva pantalla **Camiones** (Administración y Depósito) que cubre el día completo de cada camión.
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Carga:** por camión, la lista consolidada de lo que falta subir y los remitos, con hoja de carga imprimible. | `pages/internal/CamionesPage.jsx`, `services/camion.service.js` |
+| **Despachar camión:** pasa a "Despachado" todos los pedidos listos del camión de una vez (con confirmación). Si alguno falla, se informa cuál y por qué; los demás salen igual. | `POST /internal/reparto/camiones/despachar` |
+| **Cierre:** cada pedido que quedó en la calle se marca como entregado, reprogramado o anulado. No se puede confirmar con pedidos sin resolver. | `POST /internal/reparto/camiones/cerrar` |
+| **Reprogramar** (nuevo paso Despachado → Confirmado): el pedido vuelve al depósito, queda sin camión y conserva el stock reservado y la deuda. Lo pueden hacer Depósito y Administración; anular un pedido despachado sigue siendo solo de Administración. | `services/pedido.service.js` |
+| **Control de mercadería:** el sistema calcula lo que tiene que volver (lo no entregado), el depósito carga lo contado y ve la diferencia al instante. | `CamionesPage.jsx` |
+| Cada despacho y cierre queda en la auditoría, con **una línea por faltante o sobrante** (producto, esperado, contado). Se ven en la actividad reciente del Tablero. | `routes/internal.routes.js` |
+| Corrección: el detalle de auditoría se recortaba a 500 caracteres, pero la columna admite 255; los registros largos se perdían. | `services/audit.service.js` |
+
+No requiere migraciones. Los faltantes y sobrantes **no ajustan el stock solos**: quedan registrados para que alguien decida (puede ser un error de conteo).
+
+**Verificación:** 69 tests del backend (8 nuevos: listado por camión, permisos, despacho en bloque, cierre incompleto rechazado, cierre con faltante, depósito sin permiso para anular, repartidor sin permiso para reprogramar, conteo negativo). Recorrido completo de la pantalla en navegador, en computadora y celular: despachar, resolver pedidos, contar, confirmar y ver el resumen.
