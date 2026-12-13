@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Settings, Store, Palette, Landmark, Copy, ExternalLink, ShoppingCart } from "lucide-react";
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
+import { PlanContratado } from "../../components/PrimerosPasos";
 
 const CAMPOS = [
   "nombre_fantasia",
@@ -190,6 +191,7 @@ export default function ConfiguracionPage() {
         </div>
 
         <aside className="lg:col-span-2 space-y-4 lg:sticky lg:top-4 self-start">
+          <PlanContratado />
           <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
             <p className="text-xs font-bold text-slate-700">Vista previa de la tienda</p>
             <div className="rounded-xl overflow-hidden border border-slate-200 text-[11px]">

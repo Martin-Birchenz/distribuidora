@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../config/api.js";
+import { PrimerosPasos } from "../../components/PrimerosPasos";
 
 export default function DashboardPage() {
   const [data, setData] = useState(null);
@@ -46,6 +47,8 @@ export default function DashboardPage() {
           Resumen financiero, cartera en calle y alertas de depósito
         </p>
       </div>
+
+      <PrimerosPasos />
 
       {/* KPIs Principales */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">

@@ -232,3 +232,17 @@ Nueva pantalla **Inteligencia** (con el add-on de IA contratado). Las cifras y s
 **Permisos:** resumen y alertas, Administración; reposición también Depósito. Sin el add-on, la sección no aparece y la API responde 402.
 
 **Verificación:** 95 tests (4 nuevos con los cálculos de reposición, cada tipo de alerta, el resumen con y sin IA, y permisos). Pantallas revisadas en computadora y celular. El texto de la IA no se pudo probar contra Gemini desde acá (sin clave): se probó con un redactor simulado.
+
+## Etapa 11: preparación comercial (rama `mejora/etapa-11-comercial`, parte de la etapa 10)
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Primeros pasos** en el Tablero de cada distribuidora nueva: datos y cobro, artículos, comercios, equipo, primer pedido y (si tiene portal) un comercio con acceso web. Se calculan con los datos reales, se tachan solos y la tarjeta desaparece al completarse (o con "Ocultar"). | `services/onboarding.service.js`, `components/PrimerosPasos.jsx` |
+| **Tu plan** en Configuración: qué incluye (portal, IA) y preventistas usados sobre el cupo. | ídem, `ConfiguracionPage.jsx` |
+| **Consola SuperAdmin con métricas:** totales de la plataforma en 30 días (activas, nuevas, en riesgo, pedidos, vendido por los clientes); por distribuidora: salud (activa / nueva / en riesgo / inactiva / suspendida), último pedido, pedidos de 30 días con tendencia y por canal, vendido, avance del alta y qué le falta, uso de IA, cupo de preventistas editable y aviso si lo excede. Filtros por salud. | `services/superadmin.service.js`, `SuperAdminDashboard.jsx` |
+| El add-on de IA se activa o quita desde la consola (antes solo se podía al crear la distribuidora). | `SuperAdminDashboard.jsx` |
+| Cada uso de la IA queda auditado (`IA_PEDIDO_WHATSAPP`, `IA_SUGERIR_PRECIOS`, `IA_RESUMEN_SEMANAL`) para medir el uso real. | `routes/internal.routes.js` |
+
+**Lo que no hay:** importes de abonos ni facturación de MB Software a sus clientes. Para mostrar ingresos mensuales (MRR) hace falta definir los precios de cada plan.
+
+**Verificación:** 99 tests (4 nuevos: pasos del alta, permisos, salud y totales de las métricas). Pantallas revisadas en computadora y celular.
