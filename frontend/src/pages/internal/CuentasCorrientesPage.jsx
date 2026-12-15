@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Wallet, DollarSign, CheckCircle2, Pencil, X } from "lucide-react";
 import api from "../../config/api";
 import { abrirPdf, enviarPorWhatsApp } from "../../utils/documentos";
@@ -20,7 +21,8 @@ export default function CuentasCorrientesPage() {
   const { user } = useAuth();
   const puedeEditarTope = esAdmin(user?.role);
   const [resumen, setResumen] = useState({ total_a_cobrar: 0, detalle: [] });
-  const [clienteId, setClienteId] = useState("");
+  const [params] = useSearchParams();
+  const [clienteId, setClienteId] = useState(() => params.get("cliente") || "");
   const [metodoPago, setMetodoPago] = useState("EFECTIVO");
   const [monto, setMonto] = useState("");
   const [referencia, setReferencia] = useState("");
@@ -62,6 +64,12 @@ export default function CuentasCorrientesPage() {
       toast.fromError(err, "No se pudieron cargar los movimientos");
     }
   };
+  // Llegó con ?cliente= (desde el buscador o el Tablero): abrir sus movimientos
+  useEffect(() => {
+    if (clienteId) recargarMovimientos(clienteId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   const verRecibo = (id) =>
     abrirPdf(`/internal/cuentas-corrientes/recibos/${id}/pdf`).catch((err) =>
