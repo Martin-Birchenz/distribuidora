@@ -22,6 +22,7 @@ import CamionesPage from "./pages/internal/CamionesPage";
 import InteligenciaPage from "./pages/internal/InteligenciaPage";
 import ComprasPage, { NuevaCompraPage } from "./pages/internal/ComprasPage";
 import ProveedoresPage from "./pages/internal/ProveedoresPage";
+import FacturacionPage from "./pages/internal/FacturacionPage";
 import CatalogoPage from "./pages/internal/CatalogoPage";
 import CuentasCorrientesPage from "./pages/internal/CuentasCorrientesPage";
 import UsuariosPage from "./pages/internal/UsuariosPage";
@@ -122,6 +123,14 @@ export default function App() {
                 element={
                   <Seccion id="catalogo">
                     <CatalogoPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="facturacion"
+                element={
+                  <Seccion id="facturacion">
+                    <FacturacionPage />
                   </Seccion>
                 }
               />

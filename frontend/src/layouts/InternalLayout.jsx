@@ -14,6 +14,7 @@ import {
   Package,
   PackagePlus,
   Plus,
+  Receipt,
   Route,
   Search,
   Settings,
@@ -42,6 +43,7 @@ const GRUPOS = [
       { id: "preventa", to: "/app/preventa", label: "Tomar pedido", icono: ShoppingCart },
       { id: "pedidos", to: "/app/pedidos", label: "Pedidos", icono: ClipboardList },
       { id: "cuentas-corrientes", to: "/app/cuentas-corrientes", label: "Cuentas y cobros", icono: Wallet },
+      { id: "facturacion", to: "/app/facturacion", label: "Facturación", icono: Receipt },
     ],
   },
   {
@@ -305,6 +307,7 @@ export default function InternalLayout() {
     puedeVerSeccion(user, "cuentas-corrientes") && { id: "cobro", label: "Registrar un cobro", to: "/app/cuentas-corrientes", icono: Wallet },
     puedeVerSeccion(user, "catalogo") && { id: "importar", label: "Actualizar precios con Excel", to: "/app/catalogo", icono: Package },
     puedeVerSeccion(user, "camiones") && { id: "cerrar-camion", label: "Cerrar un camión", to: "/app/camiones", icono: Truck },
+    puedeVerSeccion(user, "facturacion") && { id: "facturar", label: "Facturar pedidos entregados", to: "/app/facturacion?p=pendientes", icono: Receipt },
     puedeVerSeccion(user, "compras") && { id: "nueva-compra", label: "Cargar una compra", to: "/app/compras/nueva", icono: PackagePlus },
     puedeVerSeccion(user, "proveedores") && { id: "lista-prov", label: "Actualizar lista de un proveedor", to: "/app/proveedores", icono: Factory },
   ].filter(Boolean);
