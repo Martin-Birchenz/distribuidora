@@ -23,6 +23,8 @@ import InteligenciaPage from "./pages/internal/InteligenciaPage";
 import ComprasPage, { NuevaCompraPage } from "./pages/internal/ComprasPage";
 import ProveedoresPage from "./pages/internal/ProveedoresPage";
 import FacturacionPage from "./pages/internal/FacturacionPage";
+import ChequesPage from "./pages/internal/ChequesPage";
+import ConciliacionPage from "./pages/internal/ConciliacionPage";
 import CatalogoPage from "./pages/internal/CatalogoPage";
 import CuentasCorrientesPage from "./pages/internal/CuentasCorrientesPage";
 import UsuariosPage from "./pages/internal/UsuariosPage";
@@ -123,6 +125,22 @@ export default function App() {
                 element={
                   <Seccion id="catalogo">
                     <CatalogoPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="cheques"
+                element={
+                  <Seccion id="cheques">
+                    <ChequesPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="banco"
+                element={
+                  <Seccion id="banco">
+                    <ConciliacionPage />
                   </Seccion>
                 }
               />

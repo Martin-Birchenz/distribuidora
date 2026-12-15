@@ -318,3 +318,22 @@ Traída de GestorCar (WSAA + WSFEv1 por delegación) y adaptada a una distribuid
 **Pendiente:** percepciones de IIBB en la factura (hoy `ImpTrib` va en 0) y notas de crédito parciales por devolución.
 
 **Verificación:** 129 tests (11 nuevos con un ARCA simulado que responde como el real: CUIT, desglose por alícuota, tipo A/B/C, XML enviado, rechazo sin guardar, sin habilitar, doble factura, nota de crédito asociada, libro IVA, PDF y QR, permisos). **No se probó contra ARCA real** (hace falta el certificado).
+
+## Etapa 16: cheques y conciliación bancaria (rama `mejora/etapa-16-cobros`)
+
+**Necesita la migración `006_cheques_conciliacion.sql`** (dos tablas nuevas, no toca datos). Sin ella las cobranzas siguen igual que antes y las pantallas nuevas avisan.
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Cobro con cheques:** al elegir "Cheque" en Cuentas y cobros o en el reparto se cargan banco, número, fecha de pago, importe y si es eCheq (varios por cobro). El importe del cobro es la suma. No acepta el mismo cheque dos veces. | `CargaCheques.jsx`, `cuentaCorriente.service.js`, `reparto.service.js` |
+| El **recibo PDF** lista los cheques recibidos. | `documentosPdf.service.js` |
+| Pantalla **Cheques:** en cartera, para depositar hoy, por vencer (el banco los toma hasta 30 días después de la fecha de pago), calendario de las próximas 8 semanas. **Depositar** y **endosar a un proveedor** en lote (baja la deuda con el proveedor), **acreditados**, y **deshacer** el último paso. | `ChequesPage.jsx`, `cheques.service.js` |
+| **Cheque rechazado:** se le vuelve a cargar al comercio el importe más los gastos del banco; si estaba endosado, también se le vuelve a deber al proveedor. | ídem |
+| Cargar los cheques que ya estaban en la caja antes de usar el sistema (sin mover cuentas). | ídem |
+| Pantalla **Banco:** se sube el extracto del home banking (Excel o CSV de cualquier banco; solo se leen los ingresos; subirlo dos veces no duplica). Para cada ingreso propone de quién es: por **CUIT**, por **nombre**, por **importe**, y por **lo que ya se concilió antes** (aprende). Si un preventista ya había cargado esa transferencia, solo se confirma (no se cobra dos veces). "Confirmar las seguras" de una vez. | `ConciliacionPage.jsx`, `conciliacion.service.js` |
+| **Transferencias cargadas que no aparecen en el banco:** lista de cobros informados por el equipo que todavía no se vieron en ningún extracto. | ídem |
+| Menú: nuevo grupo **Cobranzas** (Cuentas y cobros, Cheques, Banco, Facturación). | `InternalLayout.jsx` |
+
+**Sin servicios externos:** no usa APIs de bancos ni de Mercado Pago; todo sale del archivo que baja el usuario.
+
+**Verificación:** 145 tests (16 nuevos con la base simulada: cheques en la cobranza y en el reparto, suma, repetidos, sin migración, diferidos, endoso, rechazo con gastos y endosado, resumen de cartera, permisos, lectura de extractos con encabezados y formatos argentinos, duplicados, sugerencias, cobro y conciliación en una sola transacción). Pantallas revisadas en el navegador con datos de prueba (escritorio y celular). **No probado contra MySQL real.**

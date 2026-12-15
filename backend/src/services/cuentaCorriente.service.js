@@ -1,4 +1,11 @@
 const pool = require("../config/db");
+const chequesModulo = require("./cheques.service");
+
+function httpError(status, message) {
+  const e = new Error(message);
+  e.statusCode = status;
+  return e;
+}
 
 class CuentaCorrienteService {
   async obtenerMovimientosCliente(distribuidoraId, clienteComercioId) {
@@ -37,69 +44,84 @@ class CuentaCorrienteService {
   }
 
   async registrarCobranza(distribuidoraId, userId, payload) {
+    const cheques = payload.cheques?.length ? payload.cheques : null;
+    if (cheques) {
+      if (payload.metodo_pago !== "CHEQUE") throw httpError(400, "Los datos de cheques van solo con el medio de pago Cheque");
+      await chequesModulo.exigirTabla();
+      chequesModulo.controlarSuma(cheques, payload.monto);
+    }
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-
-      const [cliRows] = await connection.query(
-        `SELECT id, nombre_fantasia, current_balance
-         FROM clientes_comercios
-         WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL
-         FOR UPDATE`,
-        [payload.cliente_comercio_id, distribuidoraId],
-      );
-
-      if (cliRows.length === 0) {
-        const err = new Error("Comercio cliente no encontrado");
-        err.statusCode = 404;
-        throw err;
-      }
-
-      const cliente = cliRows[0];
-      const saldoAnterior = Number(cliente.current_balance);
-      const montoPago = Number(payload.monto);
-      const saldoPosterior = Number((saldoAnterior - montoPago).toFixed(2));
-
-      await connection.query(
-        `UPDATE clientes_comercios SET current_balance = ? WHERE id = ? AND distribuidora_id = ?`,
-        [saldoPosterior, cliente.id, distribuidoraId],
-      );
-
-      const [movRes] = await connection.query(
-        `INSERT INTO cuenta_corriente_movimientos (
-          distribuidora_id, cliente_comercio_id, pedido_id, registrado_por_user_id,
-          tipo, metodo_pago, monto, saldo_anterior, saldo_posterior,
-          referencia_comprobante, observaciones
-        ) VALUES (?, ?, ?, ?, 'CREDITO_PAGO', ?, ?, ?, ?, ?, ?)`,
-        [
+      const r = await this.imputarPago(connection, distribuidoraId, userId, payload);
+      if (cheques) {
+        r.cheques = await chequesModulo.guardarCheques(connection, {
           distribuidoraId,
-          cliente.id,
-          payload.pedido_id || null,
+          clienteId: Number(payload.cliente_comercio_id),
+          movimientoId: r.recibo_id,
           userId,
-          payload.metodo_pago,
-          montoPago,
-          saldoAnterior,
-          saldoPosterior,
-          payload.referencia_comprobante || null,
-          payload.observaciones || `Cobranza ${payload.metodo_pago}`,
-        ],
-      );
-
+          cheques,
+        });
+      }
       await connection.commit();
-
-      return {
-        recibo_id: movRes.insertId,
-        comercio: cliente.nombre_fantasia,
-        monto_abonado: montoPago,
-        saldo_anterior: saldoAnterior,
-        saldo_actual: saldoPosterior,
-      };
+      return r;
     } catch (error) {
       await connection.rollback();
       throw error;
     } finally {
       connection.release();
     }
+  }
+
+  /** Imputa un pago en la cuenta corriente usando una conexión con la transacción ya abierta. */
+  async imputarPago(connection, distribuidoraId, userId, payload) {
+    const [cliRows] = await connection.query(
+      `SELECT id, nombre_fantasia, current_balance
+       FROM clientes_comercios
+       WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL
+       FOR UPDATE`,
+      [payload.cliente_comercio_id, distribuidoraId],
+    );
+
+    if (cliRows.length === 0) throw httpError(404, "Comercio cliente no encontrado");
+
+    const cliente = cliRows[0];
+    const saldoAnterior = Number(cliente.current_balance);
+    const montoPago = Number(payload.monto);
+    const saldoPosterior = Number((saldoAnterior - montoPago).toFixed(2));
+
+    await connection.query(
+      `UPDATE clientes_comercios SET current_balance = ? WHERE id = ? AND distribuidora_id = ?`,
+      [saldoPosterior, cliente.id, distribuidoraId],
+    );
+
+    const [movRes] = await connection.query(
+      `INSERT INTO cuenta_corriente_movimientos (
+        distribuidora_id, cliente_comercio_id, pedido_id, registrado_por_user_id,
+        tipo, metodo_pago, monto, saldo_anterior, saldo_posterior,
+        referencia_comprobante, observaciones
+      ) VALUES (?, ?, ?, ?, 'CREDITO_PAGO', ?, ?, ?, ?, ?, ?)`,
+      [
+        distribuidoraId,
+        cliente.id,
+        payload.pedido_id || null,
+        userId,
+        payload.metodo_pago,
+        montoPago,
+        saldoAnterior,
+        saldoPosterior,
+        payload.referencia_comprobante || null,
+        payload.observaciones || `Cobranza ${payload.metodo_pago}`,
+      ],
+    );
+
+    return {
+      recibo_id: movRes.insertId,
+      comercio: cliente.nombre_fantasia,
+      monto_abonado: montoPago,
+      saldo_anterior: saldoAnterior,
+      saldo_actual: saldoPosterior,
+    };
   }
 
   async resumenSaldosDeudores(distribuidoraId) {
