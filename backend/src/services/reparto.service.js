@@ -1,5 +1,6 @@
 const { z } = require("zod");
 const pool = require("../config/db");
+const chequesModulo = require("./cheques.service");
 
 const registrarCobroSchema = z.object({
   cliente_comercio_id: z.coerce.number().int().positive(),
@@ -9,6 +10,7 @@ const registrarCobroSchema = z.object({
     .enum(["EFECTIVO", "TRANSFERENCIA", "CHEQUE"])
     .default("EFECTIVO"),
   notas: z.string().trim().max(150).optional().nullable(),
+  cheques: z.array(z.record(z.string(), z.any())).max(20).optional(),
 });
 
 const asignarCamionSchema = z.object({
@@ -108,6 +110,16 @@ class RepartoService {
 
   async registrarCobroEnCalle(distribuidoraId, usuarioId, payload) {
     const data = registrarCobroSchema.parse(payload);
+    const cheques = data.cheques?.length ? data.cheques : null;
+    if (cheques) {
+      if (data.metodo_pago !== "CHEQUE") {
+        const err = new Error("Los datos de cheques van solo con el medio de pago Cheque");
+        err.statusCode = 400;
+        throw err;
+      }
+      await chequesModulo.exigirTabla();
+      chequesModulo.controlarSuma(cheques, data.monto);
+    }
     const connection = await pool.getConnection();
 
     try {
@@ -158,7 +170,7 @@ class RepartoService {
         [nuevoSaldo, comercio.id, distribuidoraId],
       );
 
-      await connection.query(
+      const [movRes] = await connection.query(
         `INSERT INTO cuenta_corriente_movimientos (
           distribuidora_id, cliente_comercio_id, pedido_id, registrado_por_user_id,
           tipo, metodo_pago, monto, saldo_anterior, saldo_posterior, observaciones
@@ -176,9 +188,22 @@ class RepartoService {
         ],
       );
 
+      let chequeIds;
+      if (cheques) {
+        chequeIds = await chequesModulo.guardarCheques(connection, {
+          distribuidoraId,
+          clienteId: comercio.id,
+          movimientoId: movRes.insertId,
+          userId: usuarioId,
+          cheques,
+        });
+      }
+
       await connection.commit();
 
       return {
+        recibo_id: movRes.insertId,
+        cheques: chequeIds,
         comercio_id: comercio.id,
         comercio_nombre: comercio.nombre_fantasia,
         monto_cobrado: data.monto,

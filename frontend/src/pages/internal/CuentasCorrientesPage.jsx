@@ -13,6 +13,8 @@ const TIPO_MOVIMIENTO = {
   AJUSTE_MANUAL: "Ajuste",
 };
 import { useToast } from "../../components/ToastProvider";
+import CargaCheques from "../../components/CargaCheques";
+import { chequeVacio, chequesCompletos, chequesIncompletos, totalCheques } from "../../utils/cheques";
 import { useAuth } from "../../context/AuthContext";
 import { esAdmin } from "../../utils/roles";
 
@@ -26,6 +28,8 @@ export default function CuentasCorrientesPage() {
   const [metodoPago, setMetodoPago] = useState("EFECTIVO");
   const [monto, setMonto] = useState("");
   const [referencia, setReferencia] = useState("");
+  const [cheques, setCheques] = useState(() => [chequeVacio()]);
+  const conCheques = metodoPago === "CHEQUE" && chequesCompletos(cheques).length > 0;
   const [recibo, setRecibo] = useState(null);
   const [movimientos, setMovimientos] = useState([]);
 
@@ -92,19 +96,25 @@ export default function CuentasCorrientesPage() {
 
   const registrarPago = async (e) => {
     e.preventDefault();
+    if (metodoPago === "CHEQUE" && chequesIncompletos(cheques).length) {
+      toast.error("Hay un cheque a medio cargar: completá banco, número e importe, o quitalo.");
+      return;
+    }
     try {
       const { data } = await api.post(
         "/internal/cuentas-corrientes/cobranzas",
         {
           cliente_comercio_id: Number(clienteId),
           metodo_pago: metodoPago,
-          monto: Number(monto),
+          monto: conCheques ? totalCheques(cheques) : Number(monto),
           referencia_comprobante: referencia || null,
+          ...(conCheques ? { cheques: chequesCompletos(cheques) } : {}),
         },
       );
       setRecibo(data.data);
       setMonto("");
       setReferencia("");
+      setCheques([chequeVacio()]);
       cargarResumen();
       recargarMovimientos(clienteId);
     } catch (err) {
@@ -241,14 +251,25 @@ export default function CuentasCorrientesPage() {
                   type="number"
                   step="0.01"
                   min="1"
-                  required
-                  value={monto}
+                  required={!conCheques}
+                  readOnly={conCheques}
+                  title={conCheques ? "Es la suma de los cheques" : undefined}
+                  value={conCheques ? String(totalCheques(cheques)) : monto}
                   onChange={(e) => setMonto(e.target.value)}
                   placeholder="0.00"
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold"
                 />
               </div>
             </div>
+
+            {metodoPago === "CHEQUE" && (
+              <div>
+                <p className="text-xs text-slate-600 mb-1">
+                  Datos de los cheques (quedan en la cartera para depositar o endosar). El importe del cobro es la suma.
+                </p>
+                <CargaCheques value={cheques} onChange={setCheques} />
+              </div>
+            )}
 
             <input
               type="text"

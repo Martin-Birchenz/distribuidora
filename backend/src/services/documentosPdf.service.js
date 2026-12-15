@@ -260,6 +260,32 @@ class DocumentosPdfService {
       ["Recibió", m.registrado_por],
     ]);
 
+    // Detalle de los cheques recibidos
+    if (m.metodo_pago === "CHEQUE") {
+      const cheques = await require("./cheques.service").deMovimiento(distribuidoraId, m.id);
+      if (cheques.length) {
+        y += 6;
+        y = tabla(
+          doc,
+          y,
+          [
+            { titulo: "Cheque", clave: "tipo", ancho: 60 },
+            { titulo: "Banco", clave: "banco" },
+            { titulo: "Número", clave: "numero", ancho: 90 },
+            { titulo: "Fecha de pago", clave: "fecha", ancho: 85 },
+            { titulo: "Importe", ancho: 100, alinear: "right", cifra: true, clave: "importe" },
+          ],
+          cheques.map((c) => ({
+            tipo: c.es_echeq ? "eCheq" : "Físico",
+            banco: c.banco,
+            numero: c.numero,
+            fecha: fecha(`${c.fecha_pago}T12:00:00Z`),
+            importe: importe(c.monto),
+          })),
+        );
+      }
+    }
+
     // Situación de la cuenta
     y += 6;
     y = tabla(

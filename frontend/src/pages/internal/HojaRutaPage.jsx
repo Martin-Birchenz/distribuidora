@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../../config/api.js";
+import CargaCheques from "../../components/CargaCheques";
+import { chequeVacio, chequesCompletos, chequesIncompletos, totalCheques } from "../../utils/cheques";
 import { CONDICION_PAGO } from "../../utils/formato";
 import { useToast } from "../../components/ToastProvider";
 
@@ -13,6 +15,8 @@ export default function HojaRutaPage() {
   const [cobroModal, setCobroModal] = useState(null);
   const [monto, setMonto] = useState("");
   const [metodoPago, setMetodoPago] = useState("EFECTIVO");
+  const [cheques, setCheques] = useState(() => [chequeVacio()]);
+  const conCheques = metodoPago === "CHEQUE" && chequesCompletos(cheques).length > 0;
   const [notas, setNotas] = useState("");
   const [guardando, setGuardando] = useState(false);
 
@@ -62,23 +66,30 @@ export default function HojaRutaPage() {
     setMonto(sugerido ? String(sugerido) : "");
     setMetodoPago("EFECTIVO");
     setNotas("");
+    setCheques([chequeVacio()]);
   };
 
   const handleRegistrarCobro = async (e) => {
     e.preventDefault();
     if (!cobroModal?.cliente_comercio_id) return;
+    if (metodoPago === "CHEQUE" && chequesIncompletos(cheques).length) {
+      toast.error("Hay un cheque a medio cargar: completá banco, número e importe, o quitalo.");
+      return;
+    }
+    const montoFinal = conCheques ? totalCheques(cheques) : Number(monto);
     setGuardando(true);
     try {
       const { data } = await api.post("/internal/reparto/cobros", {
         cliente_comercio_id: cobroModal.cliente_comercio_id,
         // Solo se vincula el pedido si es de cuenta corriente; si no, es cobro de deuda previa
         pedido_id: esCuentaCorriente(cobroModal) ? cobroModal.pedido_id : null,
-        monto: Number(monto),
+        monto: montoFinal,
         metodo_pago: metodoPago,
         notas: notas || null,
+        ...(conCheques ? { cheques: chequesCompletos(cheques) } : {}),
       });
       toast.success(
-        `Cobro de ${fmt(monto)} registrado. Nuevo saldo de ${data.data.comercio_nombre}: ${fmt(data.data.nuevo_saldo)}`,
+        `Cobro de ${fmt(montoFinal)} registrado. Nuevo saldo de ${data.data.comercio_nombre}: ${fmt(data.data.nuevo_saldo)}`,
       );
       setCobroModal(null);
       cargarHojaRuta();
@@ -240,7 +251,7 @@ export default function HojaRutaPage() {
         <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
           <form
             onSubmit={handleRegistrarCobro}
-            className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl"
+            className={`bg-white rounded-2xl ${metodoPago === "CHEQUE" ? "max-w-2xl" : "max-w-sm"} w-full p-5 space-y-3 shadow-xl max-h-[92vh] overflow-y-auto`}
           >
             <h3 className="font-bold text-slate-900 text-sm">
               Cobro en Calle — {cobroModal.comercio_nombre}
@@ -252,8 +263,9 @@ export default function HojaRutaPage() {
               <input
                 type="number"
                 step="0.01"
-                required
-                value={monto}
+                required={!conCheques}
+                readOnly={conCheques}
+                value={conCheques ? String(totalCheques(cheques)) : monto}
                 onChange={(e) => setMonto(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold"
               />
@@ -272,6 +284,7 @@ export default function HojaRutaPage() {
                 <option value="CHEQUE">Cheque</option>
               </select>
             </div>
+            {metodoPago === "CHEQUE" && <CargaCheques value={cheques} onChange={setCheques} />}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Observación (opcional)

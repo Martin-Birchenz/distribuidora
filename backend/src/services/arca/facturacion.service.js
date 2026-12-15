@@ -35,19 +35,7 @@ function httpError(status, message, extra) {
   return e;
 }
 const r2 = (n) => Math.round(Number(n || 0) * 100) / 100;
-const soloDigitos = (v) => String(v || "").replace(/\D/g, "");
-
-/** CUIT válido (11 dígitos y dígito verificador). */
-function cuitValido(cuit) {
-  const d = soloDigitos(cuit);
-  if (d.length !== 11) return false;
-  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-  const suma = pesos.reduce((a, p, i) => a + p * Number(d[i]), 0);
-  let dv = 11 - (suma % 11);
-  if (dv === 11) dv = 0;
-  if (dv === 10) dv = 9;
-  return dv === Number(d[10]);
-}
+const { soloDigitos, cuitValido } = require("../../utils/cuit");
 
 /** Fecha de hoy en Argentina (YYYY-MM-DD). */
 const hoyAR = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);

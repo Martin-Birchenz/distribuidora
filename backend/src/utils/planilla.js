@@ -123,7 +123,12 @@ function filasAObjetos(filas) {
  * Lee la planilla y devuelve las hojas como listas de objetos, en orden.
  * @returns {Promise<Array<{ hoja: string, filas: object[] }>>}
  */
-async function leerPlanilla(buffer, nombreArchivo = "") {
+/**
+ * Lee la planilla y devuelve las filas tal cual (arrays), por hoja.
+ * Sirve para archivos con renglones de encabezado antes de los títulos (extractos bancarios).
+ * @returns {Promise<Array<{ hoja: string, filas: any[][] }>>}
+ */
+async function leerFilas(buffer, nombreArchivo = "") {
   const tipo = tipoDeArchivo(buffer, nombreArchivo);
   if (tipo === "xls") {
     throw errorDeArchivo(
@@ -131,17 +136,26 @@ async function leerPlanilla(buffer, nombreArchivo = "") {
     );
   }
   if (tipo === "csv") {
-    return [{ hoja: "CSV", filas: filasAObjetos(parsearCsv(decodificarTexto(buffer))) }];
+    return [{ hoja: "CSV", filas: parsearCsv(decodificarTexto(buffer)) }];
   }
   if (tipo !== "xlsx") {
     throw errorDeArchivo("No pudimos leer el archivo. Subí un Excel .xlsx o un .csv válido.");
   }
   try {
     const hojas = await readXlsxFile(buffer, { trim: false });
-    return hojas.map((h) => ({ hoja: h.sheet, filas: filasAObjetos(h.data) }));
+    return hojas.map((h) => ({ hoja: h.sheet, filas: h.data }));
   } catch {
     throw errorDeArchivo("No pudimos leer el archivo. Subí un Excel .xlsx o un .csv válido.");
   }
+}
+
+/**
+ * Lee la planilla y devuelve las hojas como listas de objetos, en orden.
+ * @returns {Promise<Array<{ hoja: string, filas: object[] }>>}
+ */
+async function leerPlanilla(buffer, nombreArchivo = "") {
+  const hojas = await leerFilas(buffer, nombreArchivo);
+  return hojas.map((h) => ({ hoja: h.hoja, filas: filasAObjetos(h.filas) }));
 }
 
 // ── Escritura: .xlsx mínimo (una hoja, encabezado en negrita) ──
@@ -205,4 +219,4 @@ function escribirXlsx(objetos, nombreHoja = "Hoja1") {
   return Buffer.from(zipSync(entradas, { level: 6 }));
 }
 
-module.exports = { leerPlanilla, escribirXlsx, parsearCsv, filasAObjetos, decodificarTexto };
+module.exports = { leerPlanilla, leerFilas, escribirXlsx, parsearCsv, filasAObjetos, decodificarTexto };
