@@ -121,3 +121,52 @@ export function PlanContratado() {
     </section>
   );
 }
+
+/** Pagos a proveedores vencidos o que vencen esta semana (Tablero). */
+export function VencimientosProveedores() {
+  const [v, setV] = useState(null);
+  useEffect(() => {
+    api
+      .get("/internal/proveedores/vencimientos", { params: { dias: 7 } })
+      .then(({ data }) => setV(data.data))
+      .catch(() => setV(null)); // sin migración 004 o sin permiso: no se muestra
+  }, []);
+  if (!v || (v.vencidas.length === 0 && v.proximas.length === 0)) return null;
+  const fmt = (n) => Number(n).toLocaleString("es-AR", { maximumFractionDigits: 0 });
+  const filas = [...v.vencidas, ...v.proximas].slice(0, 5);
+  return (
+    <section className={`bg-white border border-slate-300 border-l-4 ${v.vencidas.length ? "border-l-amber-600" : "border-l-slate-500"}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
+        <h2 className="font-['Archivo_Narrow'] uppercase tracking-[0.04em] font-bold text-slate-900">Pagos a proveedores</h2>
+        <Link to="/app/proveedores" className="text-xs font-semibold text-indigo-700 hover:underline">
+          Ver proveedores →
+        </Link>
+      </div>
+      <p className="px-4 text-sm text-slate-700">
+        {v.vencidas.length > 0 && (
+          <>
+            Vencido: <strong className="cifra text-amber-800">$ {fmt(v.total_vencido)}</strong>.{" "}
+          </>
+        )}
+        {v.proximas.length > 0 && (
+          <>
+            Vence esta semana: <strong className="cifra">$ {fmt(v.total_proximo)}</strong>.
+          </>
+        )}
+      </p>
+      <ul className="mt-2 border-t border-slate-200 divide-y divide-slate-200">
+        {filas.map((c) => (
+          <li key={c.id} className="flex items-center gap-3 px-4 py-1.5 text-sm">
+            <span className={`cifra text-xs w-16 ${c.vencida ? "text-amber-800 font-semibold" : "text-slate-500"}`}>
+              {String(c.fecha_vencimiento).slice(8, 10)}/{String(c.fecha_vencimiento).slice(5, 7)}
+            </span>
+            <Link to={`/app/proveedores?id=${c.proveedor_id}`} className="flex-1 truncate hover:underline">
+              {c.proveedor} · <span className="cifra text-xs text-slate-500">{c.numero}</span>
+            </Link>
+            <span className="cifra">$ {fmt(c.pendiente)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

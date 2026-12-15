@@ -81,6 +81,9 @@ const aplicarPreciosSchema = z.object({
 
 router.use(authenticate, requireInternalTenant);
 
+// Proveedores, compras y cambios de precios (migración 004)
+router.use(require("./compras.routes")(upload));
+
 // Categorías y Productos
 router.get("/categorias", catalogoController.getCategorias);
 router.post(

@@ -13,3 +13,6 @@ export const btn = {
   peligro:
     "inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded border border-slate-300 bg-white hover:bg-rose-50 text-rose-700 text-xs font-medium cursor-pointer whitespace-nowrap",
 };
+
+/** La API avisa que falta aplicar una migración opcional (503 FALTA_MIGRACION). */
+export const esFaltaMigracion = (err) => err?.response?.status === 503 && err?.response?.data?.codigo === "FALTA_MIGRACION";

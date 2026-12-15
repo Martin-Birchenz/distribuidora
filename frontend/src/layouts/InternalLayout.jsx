@@ -7,10 +7,12 @@ import {
   ChevronsRight,
   ClipboardList,
   ExternalLink,
+  Factory,
   LayoutDashboard,
   LogOut,
   Menu,
   Package,
+  PackagePlus,
   Plus,
   Route,
   Search,
@@ -51,7 +53,11 @@ const GRUPOS = [
   },
   {
     titulo: "Depósito",
-    items: [{ id: "catalogo", to: "/app/catalogo", label: "Artículos y stock", icono: Package }],
+    items: [
+      { id: "catalogo", to: "/app/catalogo", label: "Artículos y stock", icono: Package },
+      { id: "compras", to: "/app/compras", label: "Compras", icono: PackagePlus },
+      { id: "proveedores", to: "/app/proveedores", label: "Proveedores", icono: Factory },
+    ],
   },
   {
     titulo: "Gestión",
@@ -299,6 +305,8 @@ export default function InternalLayout() {
     puedeVerSeccion(user, "cuentas-corrientes") && { id: "cobro", label: "Registrar un cobro", to: "/app/cuentas-corrientes", icono: Wallet },
     puedeVerSeccion(user, "catalogo") && { id: "importar", label: "Actualizar precios con Excel", to: "/app/catalogo", icono: Package },
     puedeVerSeccion(user, "camiones") && { id: "cerrar-camion", label: "Cerrar un camión", to: "/app/camiones", icono: Truck },
+    puedeVerSeccion(user, "compras") && { id: "nueva-compra", label: "Cargar una compra", to: "/app/compras/nueva", icono: PackagePlus },
+    puedeVerSeccion(user, "proveedores") && { id: "lista-prov", label: "Actualizar lista de un proveedor", to: "/app/proveedores", icono: Factory },
   ].filter(Boolean);
 
   const cambiarColapsada = () => {

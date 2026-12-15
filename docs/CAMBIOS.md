@@ -274,3 +274,23 @@ Antes, el bot escribía directo en la base: confirmaba pedidos a cuenta corrient
 **Para ponerlo en marcha:** cargar la misma `BOT_API_KEY` en este backend y en el motor de chatbots (más `MAYORISTA_API_URL` allá), y mergear el PR del repo `chatbot` después de desplegar este. Ver `.env.example`.
 
 **Verificación:** 106 tests (7 nuevos, uno con el servicio de pedidos real). Prueba de punta a punta del adaptador real del bot contra esta API: identifica al comercio, lista mayorista, pedido P-000001, débito en cuenta corriente, stock y auditoría.
+
+## Etapa 14: proveedores, compras e ingreso de mercadería (rama `mejora/etapa-14-compras`)
+
+**Necesita la migración `004_proveedores_compras.sql`** (solo crea tablas nuevas). Mientras no se aplique, Compras y Proveedores muestran un aviso y el resto del sistema sigue igual.
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Proveedores:** ficha con datos, plazo de pago y demora de entrega, saldo inicial, lo que se les debe y botón de WhatsApp. | `services/proveedores.service.js`, `ProveedoresPage.jsx` |
+| **Lista de precios del proveedor:** se sube el Excel o CSV tal como lo manda (reconoce columnas de código, descripción, precio, marca). Antes de guardar muestra nuevos, suben, bajan y la variación promedio. Se indica si los precios traen IVA 21%, 10,5% o son netos. | ídem |
+| **Vincular** cada artículo propio con su renglón de la lista: sugerencias automáticas por código o por nombre parecido, "vincular todas las seguras", y unidades por bulto (factor). | ídem |
+| **Actualizar costos y precios en un paso:** costo neto = precio de lista × factor ÷ (1 + IVA). Opcional: subir los precios de venta manteniendo el margen, con redondeo a $1/$10/$50/$100. Muestra antes y después, y se puede **deshacer** (no pisa lo que se cambió a mano después). | `services/precios.service.js` |
+| **Compras:** orden de compra (se manda al proveedor por WhatsApp) o compra con la mercadería en la mano. Al recibir (total o parcial) suma stock con su movimiento, actualiza el costo de reposición y suma la deuda con el proveedor; de contado registra compra y pago. Vencimiento automático según el plazo del proveedor. Anular revierte stock y deuda, sin dejar stock negativo. Numeración C-000001. | `services/compras.service.js`, `ComprasPage.jsx` |
+| **Cuenta corriente con proveedores:** compras, pagos (efectivo, transferencia, cheque), notas de crédito y saldo. | ídem |
+| **Vencimientos:** en el Tablero, lo vencido y lo que vence esta semana. | `components/PrimerosPasos.jsx` |
+| Desde **Inteligencia → Reposición**, "Armar orden de compra" precarga los artículos sugeridos. | `InteligenciaPage.jsx` |
+| Avisos con botón (por ejemplo "Deshacer"); diálogo, buscador de artículos y fecha sin zona horaria compartidos. | `components/` |
+
+**Permisos:** Depósito ve proveedores y carga y recibe compras; Administración además importa listas, actualiza costos, paga y anula.
+
+**Verificación:** 118 tests (12 nuevos: migración faltante, permisos, importación con vista previa, costo neto con IVA y factor, margen y redondeo, deshacer sin pisar, compra a cuenta corriente y de contado, recepción parcial, anulación sin stock negativo, vencimientos). Recorrido en navegador en computadora y celular.

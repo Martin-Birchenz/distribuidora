@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../../config/api";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
@@ -204,6 +204,19 @@ function PestanaAlertas({ alertas, cargando }) {
 
 function PestanaReposicion() {
   const toast = useToast();
+  const navigate = useNavigate();
+  const armarOrden = () =>
+    navigate("/app/compras/nueva", {
+      state: {
+        items: r.sugerencias.map((s) => ({
+          producto_id: s.producto_id,
+          sku: s.sku,
+          nombre: s.nombre,
+          cantidad: s.sugerido,
+          costo: s.sugerido > 0 && s.costo_estimado ? Math.round((s.costo_estimado / s.sugerido) * 100) / 100 : "",
+        })),
+      },
+    });
   const [param, setParam] = useState({ dias: 28, demora: 7, cubrir: 14 });
   const [r, setR] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -256,6 +269,9 @@ function PestanaReposicion() {
         </button>
         <button type="button" className={btn.suave} onClick={() => window.print()} disabled={!r?.sugerencias.length}>
           Imprimir lista
+        </button>
+        <button type="button" className={btn.primario} onClick={armarOrden} disabled={!r?.sugerencias.length}>
+          Armar orden de compra
         </button>
       </form>
 
