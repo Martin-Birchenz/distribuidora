@@ -97,6 +97,9 @@ class PedidoService {
     payload,
     usarListaDelCliente = false,
     pedidoMinimo = 0,
+    // El pedido queda "a aprobar" aunque no supere el crédito (por ejemplo, un número
+    // de WhatsApp que no es de ningún comercio cargado)
+    revisionObligatoria = false,
   }) {
     // Pedidos tomados sin conexión: si la referencia ya llegó, se devuelve el
     // mismo pedido en lugar de cargarlo dos veces (reintentos tras cortes de señal)
@@ -218,6 +221,8 @@ class PedidoService {
           estadoPedido = "PENDIENTE_APROBACION";
         }
       }
+
+      if (revisionObligatoria) estadoPedido = "PENDIENTE_APROBACION";
 
       if (pedidoMinimo > 0 && totalPedido < pedidoMinimo) {
         throw httpError(
