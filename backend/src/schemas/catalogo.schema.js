@@ -192,5 +192,6 @@ module.exports = {
   ajusteStockSchema,
   excelProductoRowSchema,
   pickCol,
+  parseNumeroFlexible,
   ALIAS_EXCEL,
 };

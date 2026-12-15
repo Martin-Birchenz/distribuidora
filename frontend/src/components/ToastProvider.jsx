@@ -31,9 +31,9 @@ export function ToastProvider({ children }) {
   }, []);
 
   const mostrar = useCallback(
-    (tipo, mensaje, duracion = tipo === "error" ? 7000 : 4000) => {
+    (tipo, mensaje, duracion = tipo === "error" ? 7000 : 4000, accion = null) => {
       const id = siguienteId++;
-      setToasts((prev) => [...prev.slice(-3), { id, tipo, mensaje }]);
+      setToasts((prev) => [...prev.slice(-3), { id, tipo, mensaje, accion }]);
       if (duracion > 0) setTimeout(() => cerrar(id), duracion);
       return id;
     },
@@ -42,9 +42,10 @@ export function ToastProvider({ children }) {
 
   const api = useMemo(
     () => ({
-      success: (m, d) => mostrar("success", m, d),
-      error: (m, d) => mostrar("error", m, d),
-      info: (m, d) => mostrar("info", m, d),
+      // accion opcional: { label: "Deshacer", onClick }
+      success: (m, d, accion) => mostrar("success", m, d ?? (accion ? 10000 : undefined), accion),
+      error: (m, d, accion) => mostrar("error", m, d, accion),
+      info: (m, d, accion) => mostrar("info", m, d ?? (accion ? 10000 : undefined), accion),
       /** Muestra el mensaje del backend o un texto por defecto. */
       fromError: (err, porDefecto = "Ocurrió un error inesperado") =>
         mostrar("error", err?.response?.data?.message || porDefecto),
@@ -70,6 +71,18 @@ export function ToastProvider({ children }) {
             >
               <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${estilo.iconColor}`} />
               <span className="flex-1 leading-relaxed">{t.mensaje}</span>
+              {t.accion && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    cerrar(t.id);
+                    t.accion.onClick();
+                  }}
+                  className="shrink-0 px-2 py-0.5 rounded border border-current/30 hover:bg-black/5 cursor-pointer underline-offset-2"
+                >
+                  {t.accion.label}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => cerrar(t.id)}

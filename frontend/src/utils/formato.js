@@ -61,3 +61,13 @@ export const LISTA_PRECIO = {
   MAYORISTA: "Mayorista",
   ESPECIAL: "Especial",
 };
+
+/**
+ * Fecha sin hora (columnas DATE: vencimientos, fecha de compra). Se toma el día tal
+ * cual, sin pasar por la zona horaria: "2026-12-15" o "2026-12-15T00:00:00Z" → 15/12/26.
+ */
+export const fechaDia = (valor) => {
+  if (!valor) return "";
+  const m = String(valor).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : fechaCorta(valor);
+};

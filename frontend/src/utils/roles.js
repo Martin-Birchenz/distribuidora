@@ -1,8 +1,8 @@
 /** Secciones del panel interno habilitadas por rol (espejo de los permisos del backend). */
 export const SECCIONES_POR_ROL = {
-  SUPERADMIN: ["tablero", "preventa", "pedidos", "hoja-ruta", "camiones", "catalogo", "cuentas-corrientes", "inteligencia", "usuarios", "configuracion"],
-  ADMIN: ["tablero", "preventa", "pedidos", "hoja-ruta", "camiones", "catalogo", "cuentas-corrientes", "inteligencia", "usuarios", "configuracion"],
-  DEPOSITO: ["pedidos", "camiones", "hoja-ruta", "catalogo", "inteligencia"],
+  SUPERADMIN: ["tablero", "preventa", "pedidos", "hoja-ruta", "camiones", "catalogo", "cuentas-corrientes", "inteligencia", "compras", "proveedores", "usuarios", "configuracion"],
+  ADMIN: ["tablero", "preventa", "pedidos", "hoja-ruta", "camiones", "catalogo", "cuentas-corrientes", "inteligencia", "compras", "proveedores", "usuarios", "configuracion"],
+  DEPOSITO: ["pedidos", "camiones", "hoja-ruta", "catalogo", "compras", "proveedores", "inteligencia"],
   PREVENTISTA: ["preventa", "cuentas-corrientes"],
   REPARTIDOR: ["hoja-ruta", "cuentas-corrientes"],
 };
