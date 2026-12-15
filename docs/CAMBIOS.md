@@ -259,3 +259,18 @@ Nueva pantalla **Inteligencia** (con el add-on de IA contratado). Las cifras y s
 | Los pedidos sin enviar se ven como número sobre "Tomar pedido". | ídem |
 
 **Verificación:** lint y build OK. Prueba en navegador: buscador con teclado (buscar, moverse, abrir), F2, achicar el menú, cajón en celular, y sin desbordes a 1024 y 1280 px.
+## Etapa 13: el bot de WhatsApp carga pedidos por la API (rama `mejora/etapa-13-bot-api`)
+
+Antes, el bot escribía directo en la base: confirmaba pedidos a cuenta corriente sin debitar la cuenta (de ahí el saldo mal de Autoservicio La Esquina), usaba numeración `PED-`, no auditaba y tapaba el stock negativo. Ahora pide todo al sistema.
+
+| Cambio | Archivo(s) |
+|---|---|
+| API para el bot en `/api/v1/bot/:distribuidoraId`: `GET /contexto` (quién escribe, por teléfono), `GET /productos` (catálogo con su lista), `POST /pedidos` (carga con las reglas del sistema) y `GET /pedidos` (últimos pedidos de ese teléfono). | `routes/bot.routes.js` |
+| Autenticación servidor a servidor con `BOT_API_KEY` (32+ caracteres, comparación en tiempo constante) y verificación de que la distribuidora esté activa. | `middlewares/botAuth.middleware.js` |
+| El teléfono se compara normalizado (acepta 0, 15 y +54 9). Si dos comercios tienen el mismo número, no se adivina. | `routes/bot.routes.js` |
+| Comercio conocido: su lista, cuenta corriente, límite de crédito (queda a aprobar si lo supera), débito, stock y numeración P-000001. Número desconocido: precio minorista, contado y **siempre a aprobar**, sin tocar stock ni deuda. | `services/pedido.service.js` (`revisionObligatoria`) |
+| Reintentos sin duplicados (referencia del borrador) y auditoría de cada pedido del bot. | `routes/bot.routes.js` |
+
+**Para ponerlo en marcha:** cargar la misma `BOT_API_KEY` en este backend y en el motor de chatbots (más `MAYORISTA_API_URL` allá), y mergear el PR del repo `chatbot` después de desplegar este. Ver `.env.example`.
+
+**Verificación:** 106 tests (7 nuevos, uno con el servicio de pedidos real). Prueba de punta a punta del adaptador real del bot contra esta API: identifica al comercio, lista mayorista, pedido P-000001, débito en cuenta corriente, stock y auditoría.
