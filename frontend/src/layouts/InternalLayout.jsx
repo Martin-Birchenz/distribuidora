@@ -1,29 +1,66 @@
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
+  ArrowLeftRight,
+  BrainCircuit,
+  ChevronsLeft,
+  ChevronsRight,
+  ClipboardList,
   ExternalLink,
+  LayoutDashboard,
   LogOut,
   Menu,
+  Package,
+  Plus,
+  Route,
+  Search,
+  Settings,
+  ShoppingCart,
+  Truck,
+  Users,
+  Wallet,
   X,
-  ArrowLeftRight,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { puedeVer, puedeVerSeccion } from "../utils/roles";
 import { useToast } from "../components/ToastProvider";
 import { useBandejaPedidos } from "../hooks/useBandejaPedidos";
-import { MarcaLogo } from "../components/Marca";
+import { MarcaIcono, MarcaLogo } from "../components/Marca";
+import BuscadorRapido from "../components/BuscadorRapido";
 
-const MODULOS = [
-  { id: "tablero", to: "/app", label: "Tablero", end: true },
-  { id: "preventa", to: "/app/preventa", label: "Preventa" },
-  { id: "pedidos", to: "/app/pedidos", label: "Pedidos" },
-  { id: "hoja-ruta", to: "/app/hoja-ruta", label: "Reparto" },
-  { id: "camiones", to: "/app/camiones", label: "Camiones" },
-  { id: "catalogo", to: "/app/catalogo", label: "Artículos" },
-  { id: "cuentas-corrientes", to: "/app/cuentas-corrientes", label: "Cuentas" },
-  { id: "inteligencia", to: "/app/inteligencia", label: "Inteligencia" },
-  { id: "usuarios", to: "/app/usuarios", label: "Equipo" },
-  { id: "configuracion", to: "/app/configuracion", label: "Configuración" },
+/**
+ * Secciones agrupadas por cómo trabaja una distribuidora:
+ * vender → mover la mercadería → tener el depósito al día → administrar.
+ */
+const GRUPOS = [
+  { titulo: null, items: [{ id: "tablero", to: "/app", label: "Tablero", icono: LayoutDashboard, end: true }] },
+  {
+    titulo: "Ventas",
+    items: [
+      { id: "preventa", to: "/app/preventa", label: "Tomar pedido", icono: ShoppingCart },
+      { id: "pedidos", to: "/app/pedidos", label: "Pedidos", icono: ClipboardList },
+      { id: "cuentas-corrientes", to: "/app/cuentas-corrientes", label: "Cuentas y cobros", icono: Wallet },
+    ],
+  },
+  {
+    titulo: "Logística",
+    items: [
+      { id: "camiones", to: "/app/camiones", label: "Camiones", icono: Truck },
+      { id: "hoja-ruta", to: "/app/hoja-ruta", label: "Reparto del día", icono: Route },
+    ],
+  },
+  {
+    titulo: "Depósito",
+    items: [{ id: "catalogo", to: "/app/catalogo", label: "Artículos y stock", icono: Package }],
+  },
+  {
+    titulo: "Gestión",
+    items: [
+      { id: "inteligencia", to: "/app/inteligencia", label: "Inteligencia", icono: BrainCircuit },
+      { id: "usuarios", to: "/app/usuarios", label: "Equipo", icono: Users },
+      { id: "configuracion", to: "/app/configuracion", label: "Configuración", icono: Settings },
+    ],
+  },
 ];
 
 const ROL_LABEL = {
@@ -33,6 +70,16 @@ const ROL_LABEL = {
   PREVENTISTA: "Preventa",
   REPARTIDOR: "Reparto",
 };
+
+const CLAVE_COLAPSADA = "gm:barra-colapsada";
+
+function leerColapsada() {
+  try {
+    return localStorage.getItem(CLAVE_COLAPSADA) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function useEnLinea() {
   const [enLinea, setEnLinea] = useState(() => navigator.onLine);
@@ -49,11 +96,179 @@ function useEnLinea() {
   return enLinea;
 }
 
+const esMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "");
+
+/** Contenido de la barra: se usa fija en escritorio y como cajón en el celular. */
+function ContenidoBarra({ grupos, colapsada, puedeVender, pendientes, onNavegar, onBuscar, user, onSalir, onVolverSuperAdmin }) {
+  const claseItem = ({ isActive }) =>
+    `group relative flex items-center gap-3 h-9 rounded-[3px] text-[13.5px] transition-colors ${
+      colapsada ? "justify-center px-0" : "px-2.5"
+    } ${
+      isActive
+        ? "bg-[#2A2F36] text-white before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:bg-[#F97316]"
+        : "text-[#B5BBC3] hover:text-white hover:bg-[#20242A]"
+    }`;
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Marca y distribuidora */}
+      <div className={`flex items-center h-14 shrink-0 ${colapsada ? "justify-center" : "px-4"}`}>
+        {colapsada ? <MarcaIcono size={24} titulo="Gestor Mayorista" /> : <MarcaLogo />}
+      </div>
+      {!colapsada && (
+        <div className="px-4 pb-3 -mt-1">
+          <div className="text-[12px] text-[#E5E7EB] font-medium truncate" title={user?.distribuidoraNombre}>
+            {user?.distribuidoraNombre || "Modo soporte"}
+          </div>
+          <div className="text-[11px] text-[#8A919B] uppercase tracking-wider">
+            Plan {user?.planType === "FULL" ? "Full" : "Core"}
+            {user?.hasAiAddon ? " · IA" : ""}
+          </div>
+        </div>
+      )}
+
+      {/* Acciones principales: siempre a mano */}
+      <div className={`space-y-1.5 pb-3 ${colapsada ? "px-2" : "px-3"}`}>
+        {puedeVender && (
+          <NavLink
+            to="/app/preventa"
+            onClick={onNavegar}
+            title="Nuevo pedido (F2)"
+            className={`flex items-center gap-2 h-9 rounded-[3px] bg-[#F97316] hover:bg-[#EA6A0C] text-[#16191D] font-semibold text-[13.5px] ${
+              colapsada ? "justify-center" : "px-2.5"
+            }`}
+          >
+            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {!colapsada && (
+              <>
+                <span className="flex-1">Nuevo pedido</span>
+                <kbd className="text-[10px] font-mono border border-[#16191D]/30 px-1">F2</kbd>
+              </>
+            )}
+            {colapsada && <span className="sr-only">Nuevo pedido</span>}
+          </NavLink>
+        )}
+        <button
+          type="button"
+          onClick={onBuscar}
+          title={`Buscar (${esMac ? "⌘" : "Ctrl"}+K)`}
+          className={`w-full flex items-center gap-2 h-9 rounded-[3px] border border-[#2F353D] text-[#B5BBC3] hover:text-white hover:border-[#4A515B] text-[13px] cursor-pointer ${
+            colapsada ? "justify-center" : "px-2.5"
+          }`}
+        >
+          <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+          {!colapsada && (
+            <>
+              <span className="flex-1 text-left">Buscar…</span>
+              <kbd className="text-[10px] font-mono border border-[#3A4048] px-1">{esMac ? "⌘K" : "Ctrl K"}</kbd>
+            </>
+          )}
+          {colapsada && <span className="sr-only">Buscar</span>}
+        </button>
+      </div>
+
+      {/* Secciones */}
+      <nav aria-label="Secciones" className={`flex-1 overflow-y-auto pb-3 ${colapsada ? "px-2" : "px-3"}`}>
+        {grupos.map((g, gi) => (
+          <div key={g.titulo || gi} className={gi > 0 ? "mt-4" : ""}>
+            {g.titulo &&
+              (colapsada ? (
+                <div className="mx-2 mb-2 border-t border-[#2A2F36]" aria-hidden="true" />
+              ) : (
+                <div className="px-2.5 mb-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#6E7680]">{g.titulo}</div>
+              ))}
+            <ul className="space-y-0.5">
+              {g.items.map((m) => {
+                const Icono = m.icono;
+                const badge = m.id === "preventa" && pendientes > 0 ? pendientes : null;
+                return (
+                  <li key={m.id}>
+                    <NavLink to={m.to} end={m.end} onClick={onNavegar} className={claseItem} title={colapsada ? m.label : undefined}>
+                      <Icono className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                      {colapsada ? <span className="sr-only">{m.label}</span> : <span className="flex-1 truncate">{m.label}</span>}
+                      {badge && (
+                        <span
+                          className={`text-[10px] font-mono font-semibold bg-[#F97316] text-[#16191D] px-1.5 ${
+                            colapsada ? "absolute top-0.5 right-0.5 px-1" : ""
+                          }`}
+                          title={`${badge} pedido(s) sin enviar`}
+                        >
+                          {badge}
+                        </span>
+                      )}
+                    </NavLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      {/* Usuario */}
+      <div className={`border-t border-[#2A2F36] py-2 space-y-0.5 ${colapsada ? "px-2" : "px-3"}`}>
+        {user?.distribuidoraSlug && (
+          <a
+            href={`/t/${user.distribuidoraSlug}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Ver el portal de pedidos de los comercios"
+            className={`flex items-center gap-3 h-8 rounded-[3px] text-[13px] text-[#B5BBC3] hover:text-white hover:bg-[#20242A] ${colapsada ? "justify-center" : "px-2.5"}`}
+          >
+            <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {colapsada ? <span className="sr-only">Portal de comercios</span> : "Portal de comercios"}
+          </a>
+        )}
+        {user?.role === "SUPERADMIN" && (
+          <button
+            type="button"
+            onClick={onVolverSuperAdmin}
+            className={`w-full flex items-center gap-3 h-8 rounded-[3px] text-[13px] text-[#FDBA74] hover:bg-[#20242A] cursor-pointer ${colapsada ? "justify-center" : "px-2.5"}`}
+          >
+            <ArrowLeftRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {colapsada ? <span className="sr-only">Volver a SuperAdmin</span> : "Volver a SuperAdmin"}
+          </button>
+        )}
+        <div className={`flex items-center gap-2.5 pt-1.5 ${colapsada ? "flex-col" : "px-1"}`}>
+          <span
+            className="w-8 h-8 shrink-0 rounded-[3px] bg-[#2A2F36] text-white text-xs font-semibold flex items-center justify-center"
+            aria-hidden="true"
+          >
+            {(user?.fullName || "?")
+              .split(" ")
+              .map((p) => p[0])
+              .slice(0, 2)
+              .join("")
+              .toUpperCase()}
+          </span>
+          {!colapsada && (
+            <div className="flex-1 min-w-0">
+              <div className="text-[13px] text-white truncate">{user?.fullName}</div>
+              <div className="text-[11px] text-[#8A919B]">{ROL_LABEL[user?.role] || user?.role}</div>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onSalir}
+            title="Cerrar sesión"
+            className="p-1.5 rounded-[3px] text-[#B5BBC3] hover:text-white hover:bg-[#20242A] cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+            <span className="sr-only">Cerrar sesión</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function InternalLayout() {
   const { user, logout, impersonateDistribuidora } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [cajon, setCajon] = useState(false);
+  const [colapsada, setColapsada] = useState(leerColapsada);
+  const [buscador, setBuscador] = useState(false);
   const enLinea = useEnLinea();
   const toast = useToast();
 
@@ -72,157 +287,162 @@ export default function InternalLayout() {
   );
   const bandeja = useBandejaPedidos(user, { onEnviados: alEnviar });
 
-  const modulos = MODULOS.filter((m) => puedeVerSeccion(user, m.id));
+  const grupos = GRUPOS.map((g) => ({ ...g, items: g.items.filter((m) => puedeVerSeccion(user, m.id)) })).filter(
+    (g) => g.items.length > 0,
+  );
+  const secciones = grupos.flatMap((g) => g.items.map((m) => ({ ...m, grupo: g.titulo })));
   const puedeVender = puedeVer(user?.role, "preventa");
+  const actual = secciones.find((s) => (s.end ? location.pathname === s.to : location.pathname.startsWith(s.to)));
 
-  // Atajo real: F2 abre la toma de pedido (como en los sistemas de mostrador)
+  const acciones = [
+    puedeVender && { id: "nuevo-pedido", label: "Nuevo pedido", to: "/app/preventa", icono: Plus, atajo: "F2" },
+    puedeVerSeccion(user, "cuentas-corrientes") && { id: "cobro", label: "Registrar un cobro", to: "/app/cuentas-corrientes", icono: Wallet },
+    puedeVerSeccion(user, "catalogo") && { id: "importar", label: "Actualizar precios con Excel", to: "/app/catalogo", icono: Package },
+    puedeVerSeccion(user, "camiones") && { id: "cerrar-camion", label: "Cerrar un camión", to: "/app/camiones", icono: Truck },
+  ].filter(Boolean);
+
+  const cambiarColapsada = () => {
+    setColapsada((v) => {
+      try {
+        localStorage.setItem(CLAVE_COLAPSADA, v ? "0" : "1");
+      } catch {
+        /* sin almacenamiento: solo por esta vez */
+      }
+      return !v;
+    });
+  };
+
+  // Atajos: F2 nuevo pedido, Ctrl/⌘+K buscador
   useEffect(() => {
-    if (!puedeVender) return undefined;
     const onKey = (e) => {
-      if (e.key === "F2" && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.key === "F2" && puedeVender && !e.altKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         navigate("/app/preventa");
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setBuscador((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate, puedeVender]);
 
-  const handleLogout = () => {
+  // Cajón del celular: se cierra con Escape
+  useEffect(() => {
+    if (!cajon) return undefined;
+    const onKey = (e) => e.key === "Escape" && setCajon(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cajon]);
+
+  const salir = () => {
     logout();
     navigate("/login");
   };
-
-  const handleVolverSuperAdmin = () => {
+  const volverSuperAdmin = () => {
     impersonateDistribuidora(null);
     navigate("/superadmin");
   };
 
-  const claseModulo = ({ isActive }) =>
-    `font-['Archivo_Narrow'] uppercase tracking-[0.04em] 2xl:tracking-[0.06em] text-[13px] font-semibold px-2.5 2xl:px-3 transition ${
-      isActive
-        ? "text-white bg-[#2A2F36] shadow-[inset_0_-2px_0_#F97316]"
-        : "text-[#C7CCD3] hover:text-white hover:bg-[#22262B]"
-    }`;
+  const props = {
+    grupos,
+    puedeVender,
+    pendientes: bandeja.pendientes.length + bandeja.conError.length,
+    user,
+    onBuscar: () => {
+      setCajon(false);
+      setBuscador(true);
+    },
+    onSalir: salir,
+    onVolverSuperAdmin: volverSuperAdmin,
+  };
 
   return (
-    <div className="tema-df min-h-screen flex flex-col">
-      <header className="bg-[#16191D] text-[#E5E7EB] sticky top-0 z-30 print:hidden">
-        <div className="flex items-stretch gap-3 px-3 sm:px-4 min-h-11">
-          <MarcaLogo className="self-center" />
+    <div className="tema-df min-h-screen lg:flex">
+      {/* Barra lateral (escritorio) */}
+      <aside
+        className={`hidden lg:block print:hidden shrink-0 bg-[#16191D] sticky top-0 h-screen transition-[width] duration-150 ${
+          colapsada ? "w-[60px]" : "w-[236px]"
+        }`}
+      >
+        <ContenidoBarra {...props} colapsada={colapsada} onNavegar={undefined} />
+        <button
+          type="button"
+          onClick={cambiarColapsada}
+          title={colapsada ? "Expandir menú" : "Achicar menú"}
+          className="absolute top-[18px] -right-3 w-6 h-6 rounded-full bg-white border border-slate-300 text-slate-600 hover:text-slate-900 shadow-sm flex items-center justify-center cursor-pointer"
+        >
+          {colapsada ? <ChevronsRight className="w-3.5 h-3.5" /> : <ChevronsLeft className="w-3.5 h-3.5" />}
+          <span className="sr-only">{colapsada ? "Expandir menú" : "Achicar menú"}</span>
+        </button>
+      </aside>
 
-          <nav aria-label="Módulos" className="hidden xl:flex items-stretch gap-0.5 flex-1 min-w-0">
-            {modulos.map((m) => (
-              <NavLink key={m.to} to={m.to} end={m.end} className={(s) => `${claseModulo(s)} flex items-center`}>
-                {m.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="flex-1 xl:hidden" />
-
-          <div className="hidden md:flex items-center gap-3 text-xs text-[#C7CCD3] min-w-0">
-            <span className="hidden md:block xl:hidden 2xl:block truncate max-w-56" title={user?.distribuidoraNombre}>
-              {user?.distribuidoraNombre || "Modo soporte"}
-            </span>
-            {user?.distribuidoraSlug && (
-              <a
-                href={`/t/${user.distribuidoraSlug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 hover:text-white"
-              >
-                Portal <ExternalLink className="w-3 h-3" aria-hidden="true" />
-              </a>
-            )}
-            {user?.role === "SUPERADMIN" && (
-              <button
-                onClick={handleVolverSuperAdmin}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#3A4048] hover:bg-[#22262B] text-white cursor-pointer"
-              >
-                <ArrowLeftRight className="w-3 h-3" aria-hidden="true" /> SuperAdmin
-              </button>
-            )}
-            <button
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#22262B] hover:text-white cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" aria-hidden="true" /> Salir
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setMenuOpen((v) => !v)}
-            className="xl:hidden self-center p-2 -mr-1 rounded text-white hover:bg-[#22262B] cursor-pointer"
-            aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
-            aria-expanded={menuOpen}
-          >
-            {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
-
-        {menuOpen && (
-          <div className="xl:hidden border-t border-[#2A2F36] pb-2">
-            <nav aria-label="Módulos" className="flex flex-col">
-              {modulos.map((m) => (
-                <NavLink
-                  key={m.to}
-                  to={m.to}
-                  end={m.end}
-                  onClick={() => setMenuOpen(false)}
-                  className={(s) => `${claseModulo(s)} py-3 px-4`}
-                >
-                  {m.label}
-                </NavLink>
-              ))}
-            </nav>
-            <div className="md:hidden flex flex-wrap gap-2 px-4 pt-2 text-xs text-[#C7CCD3]">
-              <span className="w-full truncate">{user?.distribuidoraNombre}</span>
-              {user?.distribuidoraSlug && (
-                <a href={`/t/${user.distribuidoraSlug}`} target="_blank" rel="noopener noreferrer" className="px-2 py-2 rounded border border-[#3A4048]">
-                  Ver portal
-                </a>
-              )}
-              {user?.role === "SUPERADMIN" && (
-                <button onClick={handleVolverSuperAdmin} className="px-2 py-2 rounded border border-[#3A4048] text-white cursor-pointer">
-                  Volver a SuperAdmin
-                </button>
-              )}
-              <button onClick={handleLogout} className="px-2 py-2 rounded border border-[#3A4048] cursor-pointer">
-                Cerrar sesión
-              </button>
-            </div>
-          </div>
+      {/* Barra superior (celular y tablet) */}
+      <header className="lg:hidden print:hidden sticky top-0 z-30 bg-[#16191D] text-white flex items-center gap-2 h-12 px-2">
+        <button
+          type="button"
+          onClick={() => setCajon(true)}
+          className="p-2 rounded hover:bg-[#22262B] cursor-pointer"
+          aria-label="Abrir menú"
+          aria-expanded={cajon}
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <span className="font-['Archivo_Narrow'] uppercase tracking-[0.06em] text-[14px] font-bold truncate flex-1">
+          {actual?.label || "Gestor Mayorista"}
+        </span>
+        <button type="button" onClick={() => setBuscador(true)} className="p-2 rounded hover:bg-[#22262B] cursor-pointer" aria-label="Buscar">
+          <Search className="w-5 h-5" />
+        </button>
+        {puedeVender && (
+          <NavLink to="/app/preventa" className="h-8 px-2.5 rounded-[3px] bg-[#F97316] text-[#16191D] font-semibold text-[13px] flex items-center gap-1">
+            <Plus className="w-4 h-4" aria-hidden="true" /> Pedido
+          </NavLink>
         )}
       </header>
 
-      <main key={location.pathname} className="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-4 lg:p-5">
-        <Outlet context={{ bandeja }} />
-      </main>
+      {/* Cajón (celular) */}
+      {cajon && (
+        <div className="lg:hidden fixed inset-0 z-40 print:hidden" role="dialog" aria-modal="true" aria-label="Menú">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setCajon(false)} aria-hidden="true" />
+          <aside className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] bg-[#16191D] shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setCajon(false)}
+              className="absolute top-3 right-2 p-2 text-[#B5BBC3] hover:text-white cursor-pointer"
+              aria-label="Cerrar menú"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <ContenidoBarra {...props} colapsada={false} onNavegar={() => setCajon(false)} />
+          </aside>
+        </div>
+      )}
 
-      <footer className="print:hidden bg-[#16191D] text-[#C7CCD3] font-mono text-xs flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-1.5">
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className={`w-2 h-2 rounded-full ${enLinea ? "bg-[#4ADE80]" : "bg-[#F87171]"}`}
-          />
-          {enLinea ? "En línea" : "Sin conexión"}
-        </span>
-        <span className="truncate">
-          {user?.fullName} · {ROL_LABEL[user?.role] || user?.role}
-        </span>
-        {bandeja.pendientes.length > 0 && (
-          <span className="text-[#FDBA74]">
-            ⇡ {bandeja.pendientes.length} pedido{bandeja.pendientes.length === 1 ? "" : "s"} sin enviar
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen lg:min-h-0">
+        <main key={location.pathname} className="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-4 lg:p-6">
+          <Outlet context={{ bandeja }} />
+        </main>
+
+        <footer className="print:hidden border-t border-slate-300 bg-[#E4E4E0] text-slate-600 font-mono text-[11px] flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-1.5 lg:sticky lg:bottom-0">
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className={`w-2 h-2 rounded-full ${enLinea ? "bg-green-600" : "bg-red-600"}`} />
+            {enLinea ? "En línea" : "Sin conexión: los pedidos se guardan y se envían solos"}
           </span>
-        )}
-        {bandeja.conError.length > 0 && (
-          <span className="text-[#FCA5A5]">
-            {bandeja.conError.length} con error para revisar
+          {bandeja.pendientes.length > 0 && (
+            <span className="text-amber-800">
+              ⇡ {bandeja.pendientes.length} pedido{bandeja.pendientes.length === 1 ? "" : "s"} sin enviar
+            </span>
+          )}
+          {bandeja.conError.length > 0 && <span className="text-red-700">{bandeja.conError.length} con error para revisar</span>}
+          <span className="ml-auto hidden sm:inline">
+            {puedeVender && "F2 nuevo pedido · "}
+            {esMac ? "⌘K" : "Ctrl+K"} buscar
           </span>
-        )}
-        {puedeVender && <span className="ml-auto hidden sm:inline">F2 Nuevo pedido</span>}
-      </footer>
+        </footer>
+      </div>
+
+      {buscador && <BuscadorRapido onCerrar={() => setBuscador(false)} secciones={secciones} acciones={acciones} />}
     </div>
   );
 }

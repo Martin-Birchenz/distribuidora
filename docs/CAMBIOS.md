@@ -246,3 +246,16 @@ Nueva pantalla **Inteligencia** (con el add-on de IA contratado). Las cifras y s
 **Lo que no hay:** importes de abonos ni facturación de MB Software a sus clientes. Para mostrar ingresos mensuales (MRR) hace falta definir los precios de cada plan.
 
 **Verificación:** 99 tests (4 nuevos: pasos del alta, permisos, salud y totales de las métricas). Pantallas revisadas en computadora y celular.
+
+## Etapa 12: menú lateral y navegación ágil (rama `mejora/etapa-12-menu-lateral`)
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Menú lateral** fijo a la izquierda, agrupado por cómo trabaja una distribuidora: Ventas, Logística, Depósito y Gestión. Se puede achicar a solo íconos (queda recordado). | `layouts/InternalLayout.jsx` |
+| Arriba, siempre a mano: **Nuevo pedido (F2)** y **Buscar (Ctrl+K)**. Abajo: portal de comercios, usuario y salir. | ídem |
+| **Buscador rápido (Ctrl+K / ⌘K):** ir a cualquier pantalla, hacer una acción, o encontrar un comercio, un pedido o un artículo y abrirlo directo, todo con el teclado. | `components/BuscadorRapido.jsx` |
+| En el celular: barra superior con el nombre de la pantalla, buscar y "+ Pedido"; el menú se abre como cajón desde la izquierda. | `layouts/InternalLayout.jsx` |
+| Las pantallas aceptan enlaces directos: `/app/pedidos?q=`, `/app/catalogo?q=`, `/app/cuentas-corrientes?cliente=` y `/app/preventa?cliente=` (preselecciona el comercio). | páginas |
+| Los pedidos sin enviar se ven como número sobre "Tomar pedido". | ídem |
+
+**Verificación:** lint y build OK. Prueba en navegador: buscador con teclado (buscar, moverse, abrir), F2, achicar el menú, cajón en celular, y sin desbordes a 1024 y 1280 px.
