@@ -14,6 +14,74 @@ import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
 import { MarcaLogo } from "../../components/Marca";
 import { importe } from "../../utils/formato";
+import { Dialogo } from "../../components/ui";
+import { btn } from "../../utils/estilos";
+
+/** Control de facturación ARCA de una distribuidora (solo SuperAdmin). */
+function ControlArca({ dist, onCerrar }) {
+  const toast = useToast();
+  const [c, setC] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    api
+      .get(`/superadmin/distribuidoras/${dist.id}/arca`)
+      .then(({ data }) => setC(data.data))
+      .catch((err) => setError(err?.response?.data?.message || "No se pudo leer la configuración"));
+  }, [dist.id]);
+  const cambiar = (ambiente, habilitada) =>
+    api
+      .patch(`/superadmin/distribuidoras/${dist.id}/arca`, { ambiente, habilitada })
+      .then(({ data }) => {
+        setC((x) => ({ ...x, ...data.data }));
+        toast.success(data.message || "Listo");
+      })
+      .catch((err) => toast.fromError(err));
+  return (
+    <Dialogo titulo={`ARCA · ${dist.nombre_fantasia}`} onCerrar={onCerrar}>
+      {error ? (
+        <p className="text-sm text-amber-800">{error}</p>
+      ) : !c ? (
+        <p className="text-sm text-slate-500">Cargando…</p>
+      ) : (
+        <div className="space-y-3 text-sm">
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+            <dt className="text-slate-500">CUIT</dt>
+            <dd className="cifra">{c.cuit || "—"}</dd>
+            <dt className="text-slate-500">Punto de venta</dt>
+            <dd className="cifra">{c.punto_venta || "—"}</dd>
+            <dt className="text-slate-500">Condición</dt>
+            <dd>{c.condicion_iva}</dd>
+            <dt className="text-slate-500">Dice que delegó</dt>
+            <dd>{c.delegacion_confirmada ? "Sí" : "No"}</dd>
+          </dl>
+          {c.faltantes.filter((f) => f !== "Habilitación de MB Software").length > 0 && (
+            <p className="text-amber-800">Falta: {c.faltantes.filter((f) => f !== "Habilitación de MB Software").join(", ")}</p>
+          )}
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button type="button" className={c.habilitada && c.ambiente === "HOMO" ? btn.primario : btn.suave} onClick={() => cambiar("HOMO", true)}>
+              Habilitar en pruebas
+            </button>
+            <button
+              type="button"
+              className={c.habilitada && c.ambiente === "PROD" ? btn.primario : btn.suave}
+              onClick={() => window.confirm("¿Pasar a producción? Desde ahora las facturas tienen validez fiscal.") && cambiar("PROD", true)}
+            >
+              Pasar a producción
+            </button>
+            {c.habilitada && (
+              <button type="button" className={btn.peligro} onClick={() => cambiar(c.ambiente, false)}>
+                Deshabilitar
+              </button>
+            )}
+          </div>
+          <p className="text-xs text-slate-500">
+            Estado: {c.habilitada ? `habilitada en ${c.ambiente === "PROD" ? "producción" : "pruebas"}` : "deshabilitada"}. Antes de producción, que la distribuidora use “Probar conexión”.
+          </p>
+        </div>
+      )}
+    </Dialogo>
+  );
+}
 
 const SALUD = {
   activa: { label: "Activa", clase: "bg-indigo-600 text-white" },
@@ -51,6 +119,7 @@ export default function SuperAdminDashboard() {
   const [resumen, setResumen] = useState(null);
   const [filtroSalud, setFiltroSalud] = useState("");
   const [cupos, setCupos] = useState({});
+  const [arca, setArca] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
@@ -391,6 +460,13 @@ export default function SuperAdminDashboard() {
                             <Wrench className="w-3.5 h-3.5" />
                             Gestionar
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setArca(dist)}
+                            className="inline-flex items-center h-8 px-2.5 rounded border border-slate-300 hover:bg-slate-100 text-slate-800 font-semibold text-xs cursor-pointer"
+                          >
+                            ARCA
+                          </button>
                           {Boolean(dist.has_web_portal) && (
                             <a
                               href={`/t/${dist.slug}`}
@@ -422,6 +498,7 @@ export default function SuperAdminDashboard() {
           </table>
         </div>
       </main>
+      {arca && <ControlArca dist={arca} onCerrar={() => setArca(null)} />}
 
       {/* Modal Alta Rápida de Distribuidora */}
       {showModal && (

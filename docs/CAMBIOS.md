@@ -294,3 +294,27 @@ Antes, el bot escribía directo en la base: confirmaba pedidos a cuenta corrient
 **Permisos:** Depósito ve proveedores y carga y recibe compras; Administración además importa listas, actualiza costos, paga y anula.
 
 **Verificación:** 118 tests (12 nuevos: migración faltante, permisos, importación con vista previa, costo neto con IVA y factor, margen y redondeo, deshacer sin pisar, compra a cuenta corriente y de contado, recepción parcial, anulación sin stock negativo, vencimientos). Recorrido en navegador en computadora y celular.
+
+## Etapa 15: facturación electrónica ARCA (rama `mejora/etapa-15-arca`)
+
+Traída de GestorCar (WSAA + WSFEv1 por delegación) y adaptada a una distribuidora. **Necesita la migración `005_facturacion_arca.sql`** (dos tablas nuevas y dos columnas con valor por defecto).
+
+| Cambio | Archivo(s) |
+|---|---|
+| Conexión real con ARCA: firma con el certificado de MB Software, ticket de acceso compartido (~12 h), último autorizado y CAE. Mismo esquema que GestorCar: **sirve el mismo certificado** (la delegación es al CUIT, no al sistema). | `services/arca/arca.ws.js` |
+| **Tipo automático:** emisor Responsable Inscripto → A si el comercio es RI con CUIT, si no B. Monotributo o Exento → C. Concepto "productos" (sin fechas de servicio). | `services/arca/facturacion.service.js` |
+| **IVA por artículo** (21%, 10,5%, 27%…): se discrimina por alícuota desde precios finales, y neto + IVA da exacto el total del pedido (coincide con la cuenta corriente). | ídem |
+| **Numeración sin saltos:** las emisiones de una distribuidora se hacen de a una; el número lo da ARCA. Nunca se guarda un comprobante sin CAE aprobado. | ídem |
+| **Notas de crédito** asociadas a la factura (anulación total). | ídem |
+| **PDF oficial** con letra y código, emisor y receptor, IVA por alícuota (A) o "IVA contenido" Ley 27.743 (B), CAE y **QR**. En pruebas sale marcado "sin validez fiscal". | `services/arca/facturaPdf.service.js` |
+| **Libro IVA ventas** del mes en CSV para el contador (notas de crédito en negativo, columnas por alícuota). | ídem |
+| Pantalla **Facturación:** pedidos para facturar (de a uno o varios), comprobantes del mes con PDF y nota de crédito, y **Configurar ARCA** con los pasos (punto de venta, delegación al CUIT de MB Software) y **Probar conexión**. "Facturar (ARCA)" también desde Pedidos. | `FacturacionPage.jsx` |
+| Si al comercio le falta la condición frente al IVA, se pide en el momento y queda guardada. | ídem |
+| **SuperAdmin:** botón ARCA por distribuidora para habilitar en pruebas o pasar a producción. La distribuidora no puede ponerse sola en producción. | `SuperAdminDashboard.jsx` |
+| Se quitó el servicio viejo que respondía "no implementado". La tabla vieja `comprobantes_fiscales` no se toca. | — |
+
+**Variables nuevas** (ver `.env.example`): `ARCA_HOMO_CERT_B64`, `ARCA_HOMO_KEY_B64`, `ARCA_PROD_CERT_B64`, `ARCA_PROD_KEY_B64`, `ARCA_CUIT_REPRESENTANTE`. Script para generar el pedido de certificado: `backend/scripts/generar-certificado-arca.sh`.
+
+**Pendiente:** percepciones de IIBB en la factura (hoy `ImpTrib` va en 0) y notas de crédito parciales por devolución.
+
+**Verificación:** 129 tests (11 nuevos con un ARCA simulado que responde como el real: CUIT, desglose por alícuota, tipo A/B/C, XML enviado, rechazo sin guardar, sin habilitar, doble factura, nota de crédito asociada, libro IVA, PDF y QR, permisos). **No se probó contra ARCA real** (hace falta el certificado).

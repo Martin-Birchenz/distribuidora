@@ -142,14 +142,15 @@ test("las funciones de IA requieren el add-on contratado", async () => {
   assert.equal(res.status, 402);
 });
 
-test("la facturación ARCA simulada está desactivada y no escribe comprobantes", async () => {
+test("sin facturación ARCA configurada no se escribe ningún comprobante (ni se inventa un CAE)", async () => {
   h.tenantActivo();
+  require("../src/utils/esquema")._limpiarCache();
   const res = await h.request("POST", "/internal/facturacion/lote", {
     token: h.staffToken("ADMIN"),
     body: { pedido_ids: [1, 2] },
   });
-  assert.equal(res.status, 501);
-  assert.equal(h.db.queries(/comprobantes_fiscales/).length, 0);
+  assert.ok([409, 503].includes(res.status) || res.body.data?.emitidas === 0, JSON.stringify(res.body));
+  assert.equal(h.db.queries(/INSERT INTO (comprobantes_fiscales|facturas_arca)/).length, 0);
 });
 
 test("rutas inexistentes de la API devuelven 404 JSON", async () => {

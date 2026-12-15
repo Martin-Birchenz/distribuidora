@@ -46,7 +46,6 @@ const aiParserService = require("../services/aiParser.service");
 const devolucionService = require("../services/devolucion.service");
 const repartoService = require("../services/reparto.service");
 const dashboardService = require("../services/dashboard.service");
-const arcaFacturacionService = require("../services/arcaFacturacion.service");
 
 const router = Router();
 const upload = multer({
@@ -83,6 +82,8 @@ router.use(authenticate, requireInternalTenant);
 
 // Proveedores, compras y cambios de precios (migración 004)
 router.use(require("./compras.routes")(upload));
+// Facturación electrónica ARCA (migración 005)
+router.use(require("./facturacion.routes")());
 
 // Categorías y Productos
 router.get("/categorias", catalogoController.getCategorias);
@@ -255,26 +256,6 @@ router.post(
     }
   },
 );
-router.post(
-  "/facturacion/lote",
-  requireRole("SUPERADMIN", "ADMIN"),
-  async (req, res, next) => {
-    try {
-      const result = await arcaFacturacionService.emitirLoteFacturas(
-        req.distribuidoraId,
-        req.body,
-      );
-      return sendSuccess(
-        res,
-        result,
-        `Lote ARCA procesado: ${result.total_emitidos} emitidos`,
-      );
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
 // Cuentas Corrientes y Cobranzas
 router.get("/cuentas-corrientes/resumen", pedidoController.getResumenDeudores);
 router.get(

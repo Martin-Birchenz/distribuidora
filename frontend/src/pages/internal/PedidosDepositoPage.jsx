@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import api from "../../config/api";
 import { abrirPdf, enviarPorWhatsApp } from "../../utils/documentos";
+import { FacturarPedido } from "./FacturacionPage";
 import { Encabezado, EstadoPedido, MenuMas, Paginador } from "../../components/ui";
 import { btn } from "../../utils/estilos";
 import {
@@ -34,6 +35,7 @@ export default function PedidosDepositoPage() {
   const [filtroEstado, setFiltroEstado] = useState("");
   const [params] = useSearchParams();
   const [busqueda, setBusqueda] = useState(() => params.get("q") || "");
+  const [facturando, setFacturando] = useState(null);
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [pagina, setPagina] = useState(1);
@@ -261,6 +263,11 @@ export default function PedidosDepositoPage() {
           <button onClick={() => remitoPorWhatsApp(p)} className={btn.chico}>
             Enviar remito por WhatsApp
           </button>
+          {admin && !["CANCELADO", "PENDIENTE_APROBACION"].includes(p.estado) && (
+            <button onClick={() => setFacturando(p.id)} className={btn.chico}>
+              Facturar (ARCA)
+            </button>
+          )}
           <button onClick={() => abrirRemitoPdf(p.id, "ticket")} className={btn.chico}>
             Remito ticket 80 mm
           </button>
@@ -587,6 +594,8 @@ export default function PedidosDepositoPage() {
           }}
         />
       </section>
+
+      {facturando && <FacturarPedido pedidoId={facturando} onCerrar={() => setFacturando(null)} />}
 
       {/* Modal Devolución */}
       {pedidoDev && (
