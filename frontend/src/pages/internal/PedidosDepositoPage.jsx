@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Truck,
   CheckCircle,
@@ -31,7 +32,8 @@ export default function PedidosDepositoPage() {
   const admin = esAdmin(user?.role);
   const [pedidos, setPedidos] = useState([]);
   const [filtroEstado, setFiltroEstado] = useState("");
-  const [busqueda, setBusqueda] = useState("");
+  const [params] = useSearchParams();
+  const [busqueda, setBusqueda] = useState(() => params.get("q") || "");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [pagina, setPagina] = useState(1);

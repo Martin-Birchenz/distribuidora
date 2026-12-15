@@ -39,7 +39,7 @@ export function MenuMas({ children, etiqueta = "Más acciones" }) {
     <details className="relative group">
       <summary
         aria-label={etiqueta}
-        className="list-none [&::-webkit-details-marker]:hidden inline-flex items-center justify-center h-8 px-2.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-900 text-xs font-medium cursor-pointer select-none"
+        className="list-none [&::-webkit-details-marker]:hidden inline-flex items-center justify-center h-8 px-2.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-900 text-xs font-medium cursor-pointer select-none whitespace-nowrap shrink-0"
       >
         Más ▾
       </summary>

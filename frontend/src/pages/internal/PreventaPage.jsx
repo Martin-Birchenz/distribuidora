@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import {
   Search,
   Store,
@@ -59,7 +59,8 @@ export default function PreventaPage() {
   const [productos, setProductos] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [clienteId, setClienteId] = useState("");
+  const [params] = useSearchParams();
+  const [clienteId, setClienteId] = useState(() => params.get("cliente") || "");
   const [listaPrecio, setListaPrecio] = useState("MAYORISTA");
   const [condicionPago, setCondicionPago] = useState("CUENTA_CORRIENTE");
   const [notas, setNotas] = useState("");

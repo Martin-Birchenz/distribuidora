@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Search,
   Plus,
@@ -41,7 +42,8 @@ export default function CatalogoPage() {
 
   const [productos, setProductos] = useState([]);
   const [categorias, setCategorias] = useState([]);
-  const [q, setQ] = useState("");
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(() => params.get("q") || "");
   const [filtroStock, setFiltroStock] = useState("");
   const [pagina, setPagina] = useState(1);
   const [info, setInfo] = useState({ total: 0, paginas: 1, por_pagina: POR_PAGINA });
