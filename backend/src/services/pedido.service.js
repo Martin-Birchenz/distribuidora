@@ -1,5 +1,6 @@
 const pool = require("../config/db");
 const promocionesService = require("./promociones.service");
+const depositoService = require("./deposito.service");
 const { precioRenglon } = require("../utils/promos");
 const { leerPaginacion, respuestaPaginada, patronLike, fechaValida } = require("../utils/paginacion");
 
@@ -677,6 +678,16 @@ class PedidoService {
         `UPDATE pedidos SET estado = ? WHERE id = ? AND distribuidora_id = ?`,
         [nuevoEstado, pedidoId, distribuidoraId],
       );
+
+      // Al entregar, el comercio queda debiendo los envases retornables (migración 008)
+      if (nuevoEstado === "ENTREGADO" && (await depositoService.habilitado())) {
+        await depositoService.registrarEntregaPedido(connection, {
+          distribuidoraId,
+          pedidoId,
+          clienteId: pedido.cliente_comercio_id,
+          userId,
+        });
+      }
 
       await connection.commit();
       return {

@@ -1,5 +1,6 @@
 const { z } = require("zod");
 const pool = require("../config/db");
+const deposito = require("./deposito.service");
 const { moverCuenta } = require("./proveedores.service");
 const { fechaValida } = require("../utils/paginacion");
 const precios = require("./precios.service");
@@ -23,6 +24,9 @@ const itemSchema = z.object({
   producto_id: z.coerce.number().int().positive(),
   cantidad: z.coerce.number().int().positive("La cantidad tiene que ser mayor a 0").max(1000000),
   costo_unitario: z.coerce.number().min(0).max(999999999),
+  // Vencimiento y lote de lo que entra (migración 008; opcionales)
+  vencimiento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha de vencimiento inválida").optional().nullable(),
+  lote: z.string().trim().max(40).optional().nullable(),
 });
 
 const compraSchema = z.object({
@@ -42,7 +46,14 @@ const compraSchema = z.object({
 
 const recepcionSchema = z.object({
   items: z
-    .array(z.object({ producto_id: z.coerce.number().int().positive(), cantidad_recibida: z.coerce.number().int().min(0) }))
+    .array(
+      z.object({
+        producto_id: z.coerce.number().int().positive(),
+        cantidad_recibida: z.coerce.number().int().min(0),
+        vencimiento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha de vencimiento inválida").optional().nullable(),
+        lote: z.string().trim().max(40).optional().nullable(),
+      }),
+    )
     .optional(),
   tipo_comprobante: compraSchema.shape.tipo_comprobante,
   numero_comprobante: compraSchema.shape.numero_comprobante,
@@ -220,7 +231,10 @@ class ComprasService {
     }
     // Si llegó con la mercadería, se recibe completa en el mismo paso
     if (data.estado === "RECIBIDA") {
-      return this.recibir(distribuidoraId, userId, compraId, { actualizar_costos: data.actualizar_costos });
+      return this.recibir(distribuidoraId, userId, compraId, {
+        actualizar_costos: data.actualizar_costos,
+        items: data.items.map((i) => ({ producto_id: i.producto_id, cantidad_recibida: i.cantidad, vencimiento: i.vencimiento, lote: i.lote })),
+      });
     }
     return this.obtener(distribuidoraId, compraId);
   }
@@ -231,6 +245,10 @@ class ComprasService {
     const compra = await this.obtener(distribuidoraId, id);
     if (compra.estado !== "PEDIDA") throw httpError(400, `La compra ${compra.numero} ya está ${compra.estado.toLowerCase()}`);
     const recibidas = new Map((data.items || []).map((i) => [i.producto_id, i.cantidad_recibida]));
+    const vencimientos = (data.items || []).filter((i) => i.vencimiento);
+    if (vencimientos.length && !(await deposito.habilitado())) {
+      throw httpError(503, "Para guardar vencimientos hay que aplicar la migración 008. Podés recibir sin cargar vencimientos.");
+    }
 
     const conn = await pool.getConnection();
     let cambiosCosto = [];
@@ -247,6 +265,14 @@ class ComprasService {
             cambiosCosto.push({ producto_id: it.producto_id, campo: "costo_reposicion", nuevo: it.costo_unitario });
           }
         }
+      }
+      if (vencimientos.length) {
+        await deposito.guardarLotesCompra(conn, {
+          distribuidoraId,
+          compraId: id,
+          userId,
+          items: vencimientos.map((v) => ({ ...v, cantidad: v.cantidad_recibida })),
+        });
       }
       subtotal = r2(subtotal);
       const iva = data.iva !== undefined ? r2(data.iva) : compra.iva;

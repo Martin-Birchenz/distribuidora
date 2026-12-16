@@ -1,4 +1,5 @@
 const catalogoService = require("../services/catalogo.service");
+const depositoService = require("../services/deposito.service");
 const { sendSuccess } = require("../middlewares/response.middleware");
 const { escribirXlsx } = require("../utils/planilla");
 const { auditar } = require("../services/audit.service");
@@ -84,11 +85,10 @@ class CatalogoController {
 
   async postAjusteStock(req, res, next) {
     try {
-      const data = await catalogoService.ajustarStock(
-        req.distribuidoraId,
-        Number(req.params.id),
-        req.body.cantidad,
-      );
+      // Con la migración 008 el ajuste queda registrado con motivo y valor (mermas)
+      const data = (await depositoService.habilitado())
+        ? await depositoService.ajusteRapido(req.distribuidoraId, req.user.userId, Number(req.params.id), req.body.cantidad, req.body.motivo)
+        : await catalogoService.ajustarStock(req.distribuidoraId, Number(req.params.id), req.body.cantidad);
       auditar(
         req,
         "AJUSTE_STOCK",

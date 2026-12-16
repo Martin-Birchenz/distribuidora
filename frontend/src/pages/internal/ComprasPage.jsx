@@ -43,6 +43,7 @@ function DetalleCompra({ id, onCerrar, onCambio }) {
   const [c, setC] = useState(null);
   const [recibiendo, setRecibiendo] = useState(false);
   const [recibidas, setRecibidas] = useState({});
+  const [vencen, setVencen] = useState({});
   const [comprobante, setComprobante] = useState({ tipo_comprobante: "", numero_comprobante: "", fecha_vencimiento: "" });
   const [enviando, setEnviando] = useState(false);
 
@@ -60,7 +61,11 @@ function DetalleCompra({ id, onCerrar, onCambio }) {
     setEnviando(true);
     api
       .post(`/internal/compras/${id}/recibir`, {
-        items: c.items.map((i) => ({ producto_id: i.producto_id, cantidad_recibida: Number(recibidas[i.producto_id] ?? i.cantidad) })),
+        items: c.items.map((i) => ({
+          producto_id: i.producto_id,
+          cantidad_recibida: Number(recibidas[i.producto_id] ?? i.cantidad),
+          ...(vencen[i.producto_id] ? { vencimiento: vencen[i.producto_id] } : {}),
+        })),
         tipo_comprobante: comprobante.tipo_comprobante || null,
         numero_comprobante: comprobante.numero_comprobante || null,
         fecha_vencimiento: comprobante.fecha_vencimiento || null,
@@ -166,6 +171,7 @@ function DetalleCompra({ id, onCerrar, onCambio }) {
             <th className="py-2 px-2">Artículo</th>
             <th className="py-2 px-2 text-right w-24">Pedido</th>
             <th className="py-2 px-2 text-right w-28">{recibiendo ? "Llegó" : "Recibido"}</th>
+            {recibiendo && <th className="py-2 px-2 w-36">Vence (opcional)</th>}
             <th className="py-2 px-2 text-right w-28 hidden sm:table-cell">Costo</th>
             <th className="py-2 px-2 text-right w-32 hidden sm:table-cell">Subtotal</th>
           </tr>
@@ -194,6 +200,17 @@ function DetalleCompra({ id, onCerrar, onCambio }) {
                   </span>
                 )}
               </td>
+              {recibiendo && (
+                <td className="py-1 px-2">
+                  <input
+                    type="date"
+                    aria-label={`Vencimiento de ${i.descripcion}`}
+                    value={vencen[i.producto_id] || ""}
+                    onChange={(e) => setVencen((v) => ({ ...v, [i.producto_id]: e.target.value }))}
+                    className="w-36 h-8 px-2 cifra border border-slate-300 rounded"
+                  />
+                </td>
+              )}
               <td className="py-1.5 px-2 text-right cifra hidden sm:table-cell">{importe(i.costo_unitario)}</td>
               <td className="py-1.5 px-2 text-right cifra hidden sm:table-cell">{importe(i.subtotal)}</td>
             </tr>
@@ -408,7 +425,12 @@ export function NuevaCompraPage() {
         fecha_vencimiento: form.fecha_vencimiento || null,
         iva: Number(form.iva || 0),
         otros_impuestos: Number(form.otros_impuestos || 0),
-        items: items.map((i) => ({ producto_id: i.producto_id, cantidad: Number(i.cantidad), costo_unitario: Number(i.costo_unitario || 0) })),
+        items: items.map((i) => ({
+          producto_id: i.producto_id,
+          cantidad: Number(i.cantidad),
+          costo_unitario: Number(i.costo_unitario || 0),
+          ...(form.estado === "RECIBIDA" && i.vencimiento ? { vencimiento: i.vencimiento } : {}),
+        })),
       })
       .then(({ data }) => {
         const c = data.data;
@@ -519,6 +541,7 @@ export function NuevaCompraPage() {
                   <th className="py-2 px-3">Artículo</th>
                   <th className="py-2 px-3 text-right w-28">Cantidad</th>
                   <th className="py-2 px-3 text-right w-36">Costo unit. (neto)</th>
+                  {form.estado === "RECIBIDA" && <th className="py-2 px-3 w-36">Vence (opcional)</th>}
                   <th className="py-2 px-3 text-right w-36">Subtotal</th>
                   <th className="w-10" />
                 </tr>
@@ -551,6 +574,17 @@ export function NuevaCompraPage() {
                         className="w-28 h-8 px-2 text-right cifra border border-slate-300 rounded"
                       />
                     </td>
+                    {form.estado === "RECIBIDA" && (
+                      <td className="py-1 px-3">
+                        <input
+                          type="date"
+                          aria-label={`Vencimiento de ${i.nombre}`}
+                          value={i.vencimiento || ""}
+                          onChange={(e) => setItems((its) => its.map((x, k) => (k === n ? { ...x, vencimiento: e.target.value } : x)))}
+                          className="w-36 h-8 px-2 cifra border border-slate-300 rounded"
+                        />
+                      </td>
+                    )}
                     <td className="py-1.5 px-3 text-right cifra">{importe(Number(i.cantidad || 0) * Number(i.costo_unitario || 0))}</td>
                     <td className="text-center">
                       <button

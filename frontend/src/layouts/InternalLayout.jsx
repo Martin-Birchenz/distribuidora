@@ -24,6 +24,7 @@ import {
   Wallet,
   X,
   Banknote,
+  CalendarClock,
   BadgePercent,
   Landmark,
 } from "lucide-react";
@@ -68,6 +69,7 @@ const GRUPOS = [
     titulo: "Depósito",
     items: [
       { id: "catalogo", to: "/app/catalogo", label: "Artículos y stock", icono: Package },
+      { id: "deposito", to: "/app/deposito", label: "Control de stock", icono: CalendarClock },
       { id: "compras", to: "/app/compras", label: "Compras", icono: PackagePlus },
       { id: "proveedores", to: "/app/proveedores", label: "Proveedores", icono: Factory },
     ],
@@ -318,6 +320,9 @@ export default function InternalLayout() {
     puedeVerSeccion(user, "cuentas-corrientes") && { id: "cobro", label: "Registrar un cobro", to: "/app/cuentas-corrientes", icono: Wallet },
     puedeVerSeccion(user, "catalogo") && { id: "importar", label: "Actualizar precios con Excel", to: "/app/catalogo", icono: Package },
     puedeVerSeccion(user, "camiones") && { id: "cerrar-camion", label: "Cerrar un camión", to: "/app/camiones", icono: Truck },
+    puedeVerSeccion(user, "deposito") && { id: "vencimientos", label: "Ver qué está por vencer", to: "/app/deposito", icono: CalendarClock },
+    puedeVerSeccion(user, "deposito") && { id: "conteo", label: "Contar inventario", to: "/app/deposito?p=conteo", icono: CalendarClock },
+    puedeVerSeccion(user, "deposito") && { id: "envases", label: "Envases que deben los comercios", to: "/app/deposito?p=envases", icono: CalendarClock },
     puedeVerSeccion(user, "precios") && { id: "aumento", label: "Aumentar precios", to: "/app/precios?p=aumentos", icono: BadgePercent },
     puedeVerSeccion(user, "precios") && { id: "promo", label: "Nueva promoción", to: "/app/precios", icono: BadgePercent },
     puedeVerSeccion(user, "banco") && { id: "extracto", label: "Conciliar el extracto del banco", to: "/app/banco", icono: Landmark },

@@ -25,6 +25,7 @@ import ProveedoresPage from "./pages/internal/ProveedoresPage";
 import FacturacionPage from "./pages/internal/FacturacionPage";
 import ChequesPage from "./pages/internal/ChequesPage";
 import PreciosPage from "./pages/internal/PreciosPage";
+import DepositoPage from "./pages/internal/DepositoPage";
 import ConciliacionPage from "./pages/internal/ConciliacionPage";
 import CatalogoPage from "./pages/internal/CatalogoPage";
 import CuentasCorrientesPage from "./pages/internal/CuentasCorrientesPage";
@@ -126,6 +127,14 @@ export default function App() {
                 element={
                   <Seccion id="catalogo">
                     <CatalogoPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="deposito"
+                element={
+                  <Seccion id="deposito">
+                    <DepositoPage />
                   </Seccion>
                 }
               />

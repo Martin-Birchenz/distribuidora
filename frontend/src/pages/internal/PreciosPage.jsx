@@ -71,9 +71,17 @@ function alcanceTexto(p) {
 
 function Promociones() {
   const toast = useToast();
+  const [params, setParams] = useSearchParams();
   const [lista, setLista] = useState(null);
   const [falta, setFalta] = useState(null);
-  const [editando, setEditando] = useState(null);
+  // Desde Depósito → Vencimientos: «Armar promo para liquidar» abre la promo con el artículo elegido
+  const [editando, setEditando] = useState(() =>
+    params.get("nueva") ? { alcance: "PRODUCTO", producto_id: Number(params.get("nueva")), producto_nombre: params.get("nombre") || "", porcentaje: 20, nombre: "Liquidación por vencimiento" } : null,
+  );
+  const cerrarEdicion = () => {
+    setEditando(null);
+    if (params.get("nueva")) setParams({}, { replace: true });
+  };
 
   const cargar = useCallback(
     () =>
@@ -184,7 +192,7 @@ function Promociones() {
           </tbody>
         </table>
       </div>
-      {editando && <EditarPromo inicial={editando} onCerrar={() => setEditando(null)} onListo={cargar} />}
+      {editando && <EditarPromo inicial={editando} onCerrar={cerrarEdicion} onListo={cargar} />}
     </div>
   );
 }
