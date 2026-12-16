@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import api from "../../config/api";
+import { precioRenglon, proximaEscala, promosDe } from "../../utils/promos";
 import { importe, fechaHora } from "../../utils/formato";
 import {
   guardarCacheLocal,
@@ -57,6 +58,7 @@ export default function PreventaPage() {
   const iaHabilitada = tieneIA(user);
   const [clientes, setClientes] = useState([]);
   const [productos, setProductos] = useState([]);
+  const [promosInfo, setPromosInfo] = useState({ promos: [], bonificaciones: {} });
   const [loading, setLoading] = useState(true);
 
   const [params] = useSearchParams();
@@ -92,8 +94,14 @@ export default function PreventaPage() {
     Promise.all([
       api.get("/internal/clientes", { timeout: 15000 }),
       api.get("/internal/productos?solo_con_stock=true", { timeout: 15000 }),
+      // Promos del día: si falla, se sigue a precio de lista (el servidor calcula igual al guardar)
+      api.get("/internal/promociones/vigentes", { timeout: 15000 }).then((r) => r.data.data).catch(() => null),
     ])
-      .then(([resCli, resProd]) => {
+      .then(([resCli, resProd, promosHoy]) => {
+        if (promosHoy) {
+          setPromosInfo(promosHoy);
+          guardarCacheLocal(claveCache("promos"), promosHoy).catch(() => {});
+        }
         const cli = resCli.data.data || [];
         const prod = resProd.data.data || [];
         setClientes(cli);
@@ -116,6 +124,9 @@ export default function PreventaPage() {
           if (cli && prod) {
             setClientes(cli);
             setProductos(prod);
+            leerCacheLocal(claveCache("promos"))
+              .then((pr) => pr && setPromosInfo(pr))
+              .catch(() => {});
             setAvisoOffline(fecha ? fechaHora(new Date(fecha).toISOString()) : "una sesión anterior");
           } else {
             setErrorMsg(
@@ -152,6 +163,12 @@ export default function PreventaPage() {
   };
 
   const getPrecioProducto = (prod) => precioSegunLista(prod, listaPrecio);
+  const bonificacion = Number(promosInfo.bonificaciones?.[clienteId] || 0);
+  /** Precio del renglón con la mejor promo o bonificación (igual que calcula el servidor). */
+  const calcularRenglon = (prod, cantidad) => {
+    const args = { producto: prod, cantidad, precio: getPrecioProducto(prod), lista: listaPrecio, promos: promosInfo.promos || [], bonificacion };
+    return { ...precioRenglon(args), proxima: proximaEscala(args) };
+  };
 
   const productosFiltrados = useMemo(() => {
     const q = busquedaProd.toLowerCase().trim();
@@ -226,13 +243,25 @@ export default function PreventaPage() {
     }
   };
 
-  const totalPedido = useMemo(() => {
-    return carrito.reduce(
-      (acc, item) =>
-        acc + precioSegunLista(item.prodRef, listaPrecio) * item.cantidad,
-      0,
-    );
-  }, [carrito, listaPrecio]);
+  const renglones = useMemo(
+    () =>
+      new Map(
+        carrito.map((item) => [
+          item.producto_id,
+          calcularRenglon(item.prodRef, item.cantidad),
+        ]),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [carrito, listaPrecio, promosInfo, bonificacion],
+  );
+  const totalPedido = useMemo(
+    () => Math.round([...renglones.values()].reduce((acc, r) => acc + r.subtotal, 0) * 100) / 100,
+    [renglones],
+  );
+  const ahorroPedido = useMemo(
+    () => Math.round([...renglones.values()].reduce((acc, r) => acc + r.ahorro, 0) * 100) / 100,
+    [renglones],
+  );
 
   const excedeCredito = useMemo(() => {
     if (!clienteSeleccionado || condicionPago !== "CUENTA_CORRIENTE")
@@ -584,7 +613,14 @@ export default function PreventaPage() {
                       <div className="text-sm font-semibold text-slate-900">
                         {prod.nombre}
                       </div>
-                      <div className="text-xs text-slate-500">{prod.unidad_venta}</div>
+                      <div className="text-xs text-slate-500">
+                        {prod.unidad_venta}
+                        {promosDe(prod, promosInfo.promos || [], listaPrecio).map((pr) => (
+                          <span key={pr.id} className="ml-1.5 inline-block px-1 text-[10px] font-semibold border border-orange-300 text-orange-700 bg-orange-50">
+                            {pr.texto}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                     <div className="flex items-center gap-2.5 shrink-0">
                       <span className="text-sm font-semibold text-slate-900 cifra">
@@ -635,7 +671,7 @@ export default function PreventaPage() {
             ) : (
               <div className="space-y-2.5 max-h-72 overflow-y-auto">
                 {carrito.map((item) => {
-                  const unitPrice = getPrecioProducto(item.prodRef);
+                  const r = renglones.get(item.producto_id) || calcularRenglon(item.prodRef, item.cantidad);
                   return (
                     <div
                       key={item.producto_id}
@@ -646,15 +682,26 @@ export default function PreventaPage() {
                           {item.nombre}
                         </div>
                         <div className="text-slate-500">
-                          ${unitPrice.toLocaleString("es-AR")} x {item.cantidad}{" "}
-                          ={" "}
-                          <strong className="text-slate-800">
-                            $
-                            {(unitPrice * item.cantidad).toLocaleString(
-                              "es-AR",
-                            )}
-                          </strong>
+                          {r.promo ? (
+                            <s className="text-slate-400">${r.precio_lista.toLocaleString("es-AR")}</s>
+                          ) : null}{" "}
+                          ${r.precio_unitario.toLocaleString("es-AR")} x {item.cantidad} ={" "}
+                          <strong className="text-slate-800">${r.subtotal.toLocaleString("es-AR")}</strong>
                         </div>
+                        {r.promo && (
+                          <div className="text-emerald-700 font-semibold">
+                            {r.promo.texto} · ahorra ${r.ahorro.toLocaleString("es-AR")}
+                          </div>
+                        )}
+                        {r.proxima && item.cantidad + r.proxima.faltan <= item.stock_max && (
+                          <button
+                            type="button"
+                            onClick={() => agregarAlCarrito(item.prodRef, r.proxima.faltan)}
+                            className="text-orange-700 font-semibold hover:underline cursor-pointer text-left"
+                          >
+                            +{r.proxima.faltan} y tiene {r.proxima.texto}
+                          </button>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
@@ -734,6 +781,12 @@ export default function PreventaPage() {
               </div>
             )}
 
+            {ahorroPedido > 0 && (
+              <div className="flex items-center justify-between pt-2 border-t text-xs text-emerald-700 font-semibold">
+                <span>{bonificacion > 0 ? `Promos y bonificación del comercio (${bonificacion}%)` : "Ahorro por promociones"}</span>
+                <span className="cifra">− ${ahorroPedido.toLocaleString("es-AR")}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between pt-2 border-t">
               <span className="text-sm font-semibold text-slate-600">
                 Total Estimado

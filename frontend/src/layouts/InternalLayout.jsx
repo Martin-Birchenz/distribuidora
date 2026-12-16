@@ -24,6 +24,7 @@ import {
   Wallet,
   X,
   Banknote,
+  BadgePercent,
   Landmark,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -44,6 +45,7 @@ const GRUPOS = [
     items: [
       { id: "preventa", to: "/app/preventa", label: "Tomar pedido", icono: ShoppingCart },
       { id: "pedidos", to: "/app/pedidos", label: "Pedidos", icono: ClipboardList },
+      { id: "precios", to: "/app/precios", label: "Precios y promos", icono: BadgePercent },
     ],
   },
   {
@@ -316,6 +318,8 @@ export default function InternalLayout() {
     puedeVerSeccion(user, "cuentas-corrientes") && { id: "cobro", label: "Registrar un cobro", to: "/app/cuentas-corrientes", icono: Wallet },
     puedeVerSeccion(user, "catalogo") && { id: "importar", label: "Actualizar precios con Excel", to: "/app/catalogo", icono: Package },
     puedeVerSeccion(user, "camiones") && { id: "cerrar-camion", label: "Cerrar un camión", to: "/app/camiones", icono: Truck },
+    puedeVerSeccion(user, "precios") && { id: "aumento", label: "Aumentar precios", to: "/app/precios?p=aumentos", icono: BadgePercent },
+    puedeVerSeccion(user, "precios") && { id: "promo", label: "Nueva promoción", to: "/app/precios", icono: BadgePercent },
     puedeVerSeccion(user, "banco") && { id: "extracto", label: "Conciliar el extracto del banco", to: "/app/banco", icono: Landmark },
     puedeVerSeccion(user, "cheques") && { id: "depositar", label: "Cheques para depositar", to: "/app/cheques", icono: Banknote },
     puedeVerSeccion(user, "facturacion") && { id: "facturar", label: "Facturar pedidos entregados", to: "/app/facturacion?p=pendientes", icono: Receipt },

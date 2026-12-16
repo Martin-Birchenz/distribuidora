@@ -142,7 +142,16 @@ module.exports = function comprasRoutes(upload) {
     }, "Compra anulada"),
   );
 
-  // Cambios masivos de precios: historial y deshacer
+  // Aumentos masivos (con vista previa) y cambios con historial para deshacer
+  router.post(
+    "/precios/aumento",
+    admin,
+    ok(async (req) => {
+      const r = await precios.aumento(req.distribuidoraId, req.user.userId, req.body);
+      if (req.body?.confirmar) auditar(req, "PRECIOS_AUMENTO", "precios", null, `${r.motivo}: ${r.aplicados} precios`);
+      return r;
+    }),
+  );
   router.get("/precios/cambios", admin, ok((req) => precios.ultimosLotes(req.distribuidoraId)));
   router.post(
     "/precios/cambios/:lote/deshacer",

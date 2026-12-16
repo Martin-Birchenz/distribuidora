@@ -1,4 +1,6 @@
 const pool = require("../config/db");
+const promocionesService = require("./promociones.service");
+const { precioRenglon } = require("../utils/promos");
 const { leerPaginacion, respuestaPaginada, patronLike, fechaValida } = require("../utils/paginacion");
 
 const { netoDebitadoPedido } = require("./cuentaCorrienteHelpers");
@@ -156,10 +158,14 @@ class PedidoService {
 
       let totalPedido = 0;
       const itemsProcesados = [];
+      // Promociones vigentes y bonificación del comercio (migración 007; si no está, precio de lista)
+      const conPromos = await promocionesService.habilitadas();
+      const promos = conPromos ? await promocionesService.vigentes(distribuidoraId, connection) : [];
+      const bonificacion = conPromos && cliente ? await promocionesService.bonificacion(distribuidoraId, cliente.id, connection) : 0;
 
       for (const item of itemsOrdenados) {
         const [prodRows] = await connection.query(
-          `SELECT id, sku, nombre, unidad_venta, stock_actual, is_active, ${precioCol} AS precio_lista
+          `SELECT id, sku, nombre, marca, categoria_id, unidad_venta, stock_actual, is_active, ${precioCol} AS precio_lista
            FROM productos
            WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL
            FOR UPDATE`,
@@ -183,8 +189,15 @@ class PedidoService {
           throw err;
         }
 
-        const precioUnitario = Number(prod.precio_lista);
-        const subtotal = Number((precioUnitario * item.cantidad).toFixed(2));
+        const calculo = precioRenglon({
+          producto: prod,
+          cantidad: item.cantidad,
+          precio: Number(prod.precio_lista),
+          lista: listaAplicada,
+          promos,
+          bonificacion,
+        });
+        const subtotal = calculo.subtotal;
         totalPedido = Number((totalPedido + subtotal).toFixed(2));
 
         itemsProcesados.push({
@@ -193,8 +206,10 @@ class PedidoService {
           nombre_snapshot: prod.nombre,
           unidad_snapshot: prod.unidad_venta,
           cantidad: item.cantidad,
-          precio_unitario: precioUnitario,
+          precio_unitario: calculo.precio_unitario,
           subtotal,
+          precio_lista: calculo.precio_lista,
+          promo_texto: calculo.promo ? calculo.promo.texto.slice(0, 120) : null,
         });
       }
 
@@ -267,8 +282,8 @@ class PedidoService {
         await connection.query(
           `INSERT INTO pedido_items (
             pedido_id, producto_id, sku_snapshot, nombre_snapshot,
-            unidad_snapshot, cantidad, precio_unitario, subtotal
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            unidad_snapshot, cantidad, precio_unitario, subtotal${conPromos ? ", precio_lista, promo_texto" : ""}
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?${conPromos ? ", ?, ?" : ""})`,
           [
             pedidoId,
             it.producto_id,
@@ -278,6 +293,7 @@ class PedidoService {
             it.cantidad,
             it.precio_unitario,
             it.subtotal,
+            ...(conPromos ? [it.precio_lista, it.promo_texto] : []),
           ],
         );
 
@@ -440,9 +456,10 @@ class PedidoService {
       throw err;
     }
 
+    const conPromos = await promocionesService.habilitadas();
     const [items] = await pool.query(
       `SELECT id, producto_id, sku_snapshot, nombre_snapshot, unidad_snapshot,
-              cantidad, precio_unitario, subtotal
+              cantidad, precio_unitario, subtotal${conPromos ? ", precio_lista, promo_texto" : ""}
        FROM pedido_items
        WHERE pedido_id = ?`,
       [pedidoId],
