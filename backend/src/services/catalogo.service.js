@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const promocionesService = require("./promociones.service");
 const { leerPlanilla } = require("../utils/planilla");
 const { leerPaginacion, respuestaPaginada, patronLike } = require("../utils/paginacion");
 const {
@@ -148,7 +149,12 @@ class CatalogoService {
     sql += ` ORDER BY c.orden ASC, p.nombre ASC`;
 
     const [rows] = await pool.query(sql, params);
-    return { lista_aplicada: lista, productos: rows };
+    // Promociones de hoy para esta lista (y bonificación del comercio logueado), para que el
+    // carrito muestre el mismo precio que se va a cobrar
+    const promos = await promocionesService.vigentes(distribuidoraId);
+    const deLista = promos.filter((p) => !p.listas || !p.listas.length || p.listas.includes(lista));
+    const bonificacion = comercioId ? await promocionesService.bonificacion(distribuidoraId, comercioId) : 0;
+    return { lista_aplicada: lista, productos: rows, promociones: deLista, bonificacion };
   }
 
   async crearProducto(distribuidoraId, data) {

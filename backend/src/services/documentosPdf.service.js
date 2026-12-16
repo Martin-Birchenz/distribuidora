@@ -72,8 +72,9 @@ class DocumentosPdfService {
       [pedidoId, distribuidoraId],
     );
     if (pedRows.length === 0) throw noEncontrado("Pedido no encontrado");
+    const conPromos = await require("./promociones.service").habilitadas();
     const [items] = await pool.query(
-      `SELECT sku_snapshot, nombre_snapshot, unidad_snapshot, cantidad, precio_unitario, subtotal
+      `SELECT sku_snapshot, nombre_snapshot, unidad_snapshot, cantidad, precio_unitario, subtotal${conPromos ? ", promo_texto" : ""}
        FROM pedido_items WHERE pedido_id = ? ORDER BY id ASC`,
       [pedidoId],
     );
@@ -114,7 +115,7 @@ class DocumentosPdfService {
       y,
       [
         { titulo: "Código", ancho: 64, cifra: true, clave: "sku_snapshot" },
-        { titulo: "Artículo", clave: "nombre_snapshot" },
+        { titulo: "Artículo", valor: (it) => (it.promo_texto ? `${it.nombre_snapshot} (${it.promo_texto})` : it.nombre_snapshot) },
         { titulo: "Unidad", ancho: 74, clave: "unidad_snapshot" },
         { titulo: "Cant.", ancho: 40, alinear: "right", cifra: true, clave: "cantidad" },
         { titulo: "P. unit.", ancho: 74, alinear: "right", cifra: true, valor: (it) => importe(it.precio_unitario) },
@@ -192,7 +193,7 @@ class DocumentosPdfService {
     for (const it of items) {
       doc.font("TextoSemi").fontSize(8).text(`${it.cantidad} × ${it.nombre_snapshot}`, { width: w });
       const y = doc.y;
-      doc.font("Cifra").fontSize(7.5).text(`${it.unidad_snapshot} · ${importe(it.precio_unitario)} c/u`, 18, y, { width: 120 });
+      doc.font("Cifra").fontSize(7.5).text(`${it.unidad_snapshot} · ${importe(it.precio_unitario)} c/u${it.promo_texto ? " · promo" : ""}`, 18, y, { width: 140 });
       doc.text(importe(it.subtotal), 12, y, { width: w, align: "right" });
       doc.moveDown(0.25);
     }

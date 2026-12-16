@@ -337,3 +337,26 @@ Traída de GestorCar (WSAA + WSFEv1 por delegación) y adaptada a una distribuid
 **Sin servicios externos:** no usa APIs de bancos ni de Mercado Pago; todo sale del archivo que baja el usuario.
 
 **Verificación:** 145 tests (16 nuevos con la base simulada: cheques en la cobranza y en el reparto, suma, repetidos, sin migración, diferidos, endoso, rechazo con gastos y endosado, resumen de cartera, permisos, lectura de extractos con encabezados y formatos argentinos, duplicados, sugerencias, cobro y conciliación en una sola transacción). Pantallas revisadas en el navegador con datos de prueba (escritorio y celular). **No probado contra MySQL real.**
+
+## Etapa 17: precios y promociones (rama `mejora/etapa-17-precios`)
+
+**Necesita la migración `007_promociones.sql`** (una tabla nueva y tres columnas con valor por defecto; no toca datos). Sin ella los pedidos se calculan a precio de lista, como siempre.
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Promociones:** % de descuento desde cierta cantidad (varias del mismo artículo = **escalas**) y **lleva X paga Y** (12x11, 3x2). Para un artículo, una categoría, una marca o todo; por lista de precios; con fechas de inicio y fin; se pueden pausar o duplicar. | `PreciosPage.jsx`, `promociones.service.js` |
+| **Bonificación por comercio:** un % general sobre su lista. | ídem |
+| **No se acumulan:** a cada renglón se le aplica lo que más le conviene al cliente (la mejor promo o la bonificación). | `utils/promos.js` |
+| El **pedido** guarda el precio de lista y la promo de cada renglón; el precio unitario es el final. Se ve en el remito. La factura ARCA y la cuenta corriente usan el total con promos. | `pedido.service.js`, `documentosPdf.service.js` |
+| **Preventa:** etiqueta de promo en el catálogo, precio tachado y ahorro en el carrito, y el aviso **"+2 y tiene 10%"** (un toque suma lo que falta). Funciona sin conexión (las promos se guardan en el celular). | `PreventaPage.jsx` |
+| **Portal:** el mismo cálculo y los mismos avisos en el carrito del comercio. | `PortalTiendaPage.jsx`, `catalogo.service.js` |
+| **Bot:** la lista de productos muestra las promos y, al confirmar, el ahorro (PR del repo chatbot). | `bot.routes.js` |
+| **Aumentos masivos:** % a una categoría, marca, proveedor o todo, con redondeo; primero la **vista previa** con precio viejo → nuevo, y después se aplica. Lista de **últimos cambios con Deshacer**. | `precios.service.js`, `PreciosPage.jsx` |
+| Arreglo: el redondeo a $10 subía de más en algunos casos (100 × 1,1 daba 120). | `precios.service.js` |
+| Arreglo: devolver todo un renglón con promo acredita exactamente lo cobrado. | `devolucion.service.js` |
+
+**El mismo cálculo en servidor y pantalla:** `frontend/src/utils/promos.js` es copia de `backend/src/utils/promos.js`; un test compara los dos con 54 casos.
+
+**Pendiente (próxima etapa, depósito):** lotes con vencimiento y envases retornables.
+
+**Verificación:** 155 tests (10 nuevos). Pantallas revisadas en el navegador con datos de prueba. **No probado contra MySQL real.**

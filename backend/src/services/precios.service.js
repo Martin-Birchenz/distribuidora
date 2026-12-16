@@ -18,8 +18,10 @@ function httpError(status, message) {
 /** Redondeo comercial: 0 = centavos; 10 / 50 / 100 = al múltiplo superior. */
 function redondear(valor, a = 0) {
   const v = Number(valor);
-  if (!a) return Math.round(v * 100) / 100;
-  return Math.ceil(v / a) * a;
+  const centavos = Math.round(v * 100) / 100;
+  if (!a) return centavos;
+  // Se redondea primero a centavos: 100 × 1,1 da 110,00000000000001 y no debe subir a 120
+  return Math.ceil(centavos / a - 1e-9) * a;
 }
 
 /**
@@ -131,4 +133,77 @@ function preciosConMismoMargen(producto, costoNuevo, redondeo = 0) {
   return Object.fromEntries(LISTAS.map((c) => [c, redondear(Number(producto[c]) * k, redondeo)]));
 }
 
-module.exports = { aplicarCambios, deshacer, ultimosLotes, preciosConMismoMargen, redondear, LISTAS, CAMPOS };
+
+/**
+ * Aumento (o rebaja) por porcentaje de un grupo de artículos: todos, una categoría, una marca
+ * o lo que trae un proveedor. Sin `confirmar` devuelve la vista previa; con `confirmar` lo
+ * aplica con historial (se puede deshacer).
+ */
+async function aumento(distribuidoraId, usuarioId, body = {}) {
+  const alcance = ["TODOS", "CATEGORIA", "MARCA", "PROVEEDOR"].includes(body.alcance) ? body.alcance : null;
+  if (!alcance) throw httpError(400, "Elegí a qué artículos aplicar el aumento");
+  const porcentaje = Number(body.porcentaje);
+  if (!Number.isFinite(porcentaje) || porcentaje === 0 || porcentaje < -90 || porcentaje > 300) {
+    throw httpError(400, "El porcentaje tiene que estar entre -90% y 300% (y no ser 0)");
+  }
+  const campos = (Array.isArray(body.campos) ? body.campos : LISTAS).filter((c) => CAMPOS.includes(c));
+  if (!campos.length) throw httpError(400, "Elegí qué precios cambiar");
+  const aRedondear = [0, 1, 10, 50, 100].includes(Number(body.redondeo)) ? Number(body.redondeo) : 0;
+
+  const where = ["p.distribuidora_id = ?", "p.deleted_at IS NULL"];
+  const params = [distribuidoraId];
+  let join = "";
+  let descripcion = "todos los artículos";
+  if (alcance === "CATEGORIA") {
+    if (!body.categoria_id) throw httpError(400, "Elegí la categoría");
+    where.push("p.categoria_id = ?");
+    params.push(Number(body.categoria_id));
+    const [[c]] = await pool.query(`SELECT nombre FROM categorias WHERE id = ? AND distribuidora_id = ?`, [Number(body.categoria_id), distribuidoraId]);
+    if (!c) throw httpError(404, "Categoría no encontrada");
+    descripcion = `categoría ${c.nombre}`;
+  } else if (alcance === "MARCA") {
+    const marca = String(body.marca || "").trim();
+    if (!marca) throw httpError(400, "Indicá la marca");
+    where.push("LOWER(TRIM(p.marca)) = LOWER(?)");
+    params.push(marca);
+    descripcion = `marca ${marca}`;
+  } else if (alcance === "PROVEEDOR") {
+    if (!body.proveedor_id) throw httpError(400, "Elegí el proveedor");
+    join = "JOIN producto_proveedor pp ON pp.producto_id = p.id AND pp.distribuidora_id = p.distribuidora_id AND pp.proveedor_id = ?";
+    params.unshift(Number(body.proveedor_id));
+    const [[pr]] = await pool.query(
+      `SELECT COALESCE(nombre_fantasia, razon_social) AS nombre FROM proveedores WHERE id = ? AND distribuidora_id = ?`,
+      [Number(body.proveedor_id), distribuidoraId],
+    );
+    if (!pr) throw httpError(404, "Proveedor no encontrado");
+    descripcion = `artículos de ${pr.nombre}`;
+  }
+  const [prods] = await pool.query(
+    `SELECT DISTINCT p.id, p.sku, p.nombre, ${CAMPOS.map((c) => `p.${c}`).join(", ")}
+     FROM productos p ${join}
+     WHERE ${where.join(" AND ")}
+     ORDER BY p.nombre`,
+    params,
+  );
+  const factor = 1 + porcentaje / 100;
+  const cambios = [];
+  const filas = prods.map((p) => {
+    const f = { id: p.id, sku: p.sku, nombre: p.nombre };
+    for (const c of campos) {
+      const anterior = Number(p[c] || 0);
+      const nuevo = anterior > 0 ? redondear(anterior * factor, aRedondear) : 0;
+      f[c] = { anterior, nuevo };
+      if (nuevo !== anterior) cambios.push({ producto_id: p.id, campo: c, nuevo });
+    }
+    return f;
+  });
+  const motivo = `${porcentaje > 0 ? "Aumento" : "Rebaja"} ${Math.abs(porcentaje)}% a ${descripcion}`;
+  if (!body.confirmar) {
+    return { motivo, articulos: filas.length, cambios: cambios.length, muestra: filas.slice(0, 200), campos };
+  }
+  if (!cambios.length) throw httpError(400, "No hay precios para cambiar con ese criterio");
+  const r = await aplicarCambios(distribuidoraId, usuarioId, motivo, cambios);
+  return { ...r, motivo, articulos: filas.length };
+}
+
+module.exports = { aumento, aplicarCambios, deshacer, ultimosLotes, preciosConMismoMargen, redondear, LISTAS, CAMPOS };

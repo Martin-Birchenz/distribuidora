@@ -1,6 +1,8 @@
 const express = require("express");
 const { z } = require("zod");
 const pool = require("../config/db");
+const promocionesService = require("../services/promociones.service");
+const { promosDe } = require("../utils/promos");
 const pedidoService = require("../services/pedido.service");
 const { botAuth } = require("../middlewares/botAuth.middleware");
 const { rateLimit } = require("../middlewares/rateLimit.middleware");
@@ -80,15 +82,23 @@ router.get("/productos", async (req, res, next) => {
       lista = LISTAS[req.query.lista] ? req.query.lista : "MINORISTA";
     }
     const [rows] = await pool.query(
-      `SELECT id, sku, nombre, unidad_venta, stock_actual, ${LISTAS[lista]} AS precio
+      `SELECT id, sku, nombre, marca, categoria_id, unidad_venta, stock_actual, ${LISTAS[lista]} AS precio
        FROM productos
        WHERE distribuidora_id = ? AND is_active = 1 AND deleted_at IS NULL
        ORDER BY nombre ASC`,
       [req.distribuidoraId],
     );
+    const promos = await promocionesService.vigentes(req.distribuidoraId);
     return res.json({
       success: true,
-      data: { lista, productos: rows.map((r) => ({ ...r, stock_actual: Number(r.stock_actual), precio: Number(r.precio) })) },
+      data: {
+        lista,
+        productos: rows.map((r) => {
+          // Etiqueta de promo para que el bot la muestre (ej. "10% desde 12 u.")
+          const promo = promosDe(r, promos, lista).map((p) => p.texto).join(" · ") || null;
+          return { id: r.id, sku: r.sku, nombre: r.nombre, unidad_venta: r.unidad_venta, stock_actual: Number(r.stock_actual), precio: Number(r.precio), promo };
+        }),
+      },
     });
   } catch (error) {
     next(error);

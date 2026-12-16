@@ -15,6 +15,7 @@ import {
   Truck,
 } from "lucide-react";
 import api from "../../config/api";
+import { precioRenglon, proximaEscala, promosDe } from "../../utils/promos";
 import { useToast } from "../../components/ToastProvider";
 
 const SESION_HORAS = 23; // el token del comercio dura 24 h en el backend
@@ -69,6 +70,8 @@ export default function PublicB2BCatalog() {
   const [notasPedido, setNotasPedido] = useState("");
   const [enviandoPedido, setEnviandoPedido] = useState(false);
   const [pedidoConfirmado, setPedidoConfirmado] = useState(null);
+  const [promos, setPromos] = useState([]);
+  const [bonificacion, setBonificacion] = useState(0);
 
   // El precio depende de quién mira: se recarga al iniciar o cerrar sesión de comercio
   const tokenComercio = comercioAuth?.token || null;
@@ -83,6 +86,8 @@ export default function PublicB2BCatalog() {
         setCategorias(data.data?.categorias || []);
         setProductos(data.data?.productos || []);
         setListaActiva(data.data?.lista_aplicada || "MINORISTA");
+        setPromos(data.data?.promociones || []);
+        setBonificacion(Number(data.data?.bonificacion || 0));
       })
       .catch((err) => {
         if (activo) toast.fromError(err, "No se pudo cargar el catálogo");
@@ -145,14 +150,31 @@ export default function PublicB2BCatalog() {
     });
   };
 
-  const totalCarrito = useMemo(
+  // Mismo cálculo de promos y bonificación que hace el sistema al guardar el pedido
+  const renglones = useMemo(
     () =>
-      carrito.reduce(
-        (acc, it) =>
-          acc + (precioPorId.get(it.producto_id) ?? 0) * it.cantidad,
-        0,
+      new Map(
+        carrito.map((it) => {
+          const args = {
+            producto: it.prodRef,
+            cantidad: it.cantidad,
+            precio: precioPorId.get(it.producto_id) ?? 0,
+            lista: listaActiva,
+            promos,
+            bonificacion,
+          };
+          return [it.producto_id, { ...precioRenglon(args), proxima: proximaEscala(args) }];
+        }),
       ),
-    [carrito, precioPorId],
+    [carrito, precioPorId, listaActiva, promos, bonificacion],
+  );
+  const totalCarrito = useMemo(
+    () => Math.round([...renglones.values()].reduce((acc, r) => acc + r.subtotal, 0) * 100) / 100,
+    [renglones],
+  );
+  const ahorroCarrito = useMemo(
+    () => Math.round([...renglones.values()].reduce((acc, r) => acc + r.ahorro, 0) * 100) / 100,
+    [renglones],
   );
   const faltaParaMinimo =
     pedidoMinimo > 0 && totalCarrito < pedidoMinimo
@@ -472,6 +494,11 @@ export default function PublicB2BCatalog() {
                       <h3 className="font-bold text-sm text-slate-900 leading-snug mt-0.5">
                         {prod.nombre}
                       </h3>
+                      {promosDe(prod, promos, listaActiva).map((pr) => (
+                        <span key={pr.id} className="mt-1 mr-1 inline-block px-2 py-0.5 rounded-md text-[11px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
+                          {pr.texto}
+                        </span>
+                      ))}
                     </div>
                   </div>
 
@@ -654,7 +681,7 @@ export default function PublicB2BCatalog() {
               ) : (
                 <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
                   {carrito.map((item) => {
-                    const unit = getPrecio(item.prodRef);
+                    const r = renglones.get(item.producto_id);
                     return (
                       <div
                         key={item.producto_id}
@@ -665,12 +692,26 @@ export default function PublicB2BCatalog() {
                             {item.nombre}
                           </p>
                           <p className="text-slate-500">
-                            {item.cantidad} x ${unit.toLocaleString("es-AR")}
+                            {item.cantidad} x ${r.precio_unitario.toLocaleString("es-AR")}
                           </p>
+                          {r.promo && (
+                            <p className="text-emerald-700 font-semibold">
+                              {r.promo.texto} · ahorrás ${r.ahorro.toLocaleString("es-AR")}
+                            </p>
+                          )}
+                          {r.proxima && item.cantidad + r.proxima.faltan <= item.stock_max && (
+                            <button
+                              type="button"
+                              onClick={() => cambiarCantidad(item.prodRef, r.proxima.faltan)}
+                              className="text-orange-700 font-semibold hover:underline cursor-pointer text-left"
+                            >
+                              Sumá {r.proxima.faltan} y tenés {r.proxima.texto}
+                            </button>
+                          )}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="font-extrabold text-slate-900">
-                            ${(unit * item.cantidad).toLocaleString("es-AR")}
+                            ${r.subtotal.toLocaleString("es-AR")}
                           </span>
                           <button
                             onClick={() =>
@@ -770,6 +811,12 @@ export default function PublicB2BCatalog() {
 
             {carrito.length > 0 && (
               <div className="pt-4 border-t space-y-3">
+                {ahorroCarrito > 0 && (
+                  <div className="flex items-center justify-between text-xs font-semibold text-emerald-700">
+                    <span>Ahorro por promociones</span>
+                    <span>− ${ahorroCarrito.toLocaleString("es-AR")}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-slate-600">
                     Total Estimado:

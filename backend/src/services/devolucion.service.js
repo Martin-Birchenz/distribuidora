@@ -73,15 +73,16 @@ class DevolucionService {
           throw err;
         }
 
-        const importeItem =
-          Number(orig.precio_unitario) * devItem.cantidad_devuelta;
-        montoAcreditado += importeItem;
-
         const nuevaCantidad = orig.cantidad - devItem.cantidad_devuelta;
         const nuevoSubtotal = Number(
           (Number(orig.precio_unitario) * nuevaCantidad).toFixed(2),
         );
+        // Se acredita la diferencia de subtotales: si se devuelve todo, vuelve el renglón
+        // completo aunque el precio unitario tenga redondeo (promos tipo 12x11)
+        const importeItem = Number(orig.subtotal) - nuevoSubtotal;
+        montoAcreditado += importeItem;
         orig.cantidad = nuevaCantidad;
+        orig.subtotal = nuevoSubtotal;
 
         await connection.query(
           `UPDATE pedido_items SET cantidad = ?, subtotal = ? WHERE id = ?`,
