@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../../config/api.js";
 import CargaCheques from "../../components/CargaCheques";
+import { DevolucionEnvases } from "./DepositoPage";
 import { chequeVacio, chequesCompletos, chequesIncompletos, totalCheques } from "../../utils/cheques";
 import { CONDICION_PAGO } from "../../utils/formato";
 import { useToast } from "../../components/ToastProvider";
@@ -29,6 +30,19 @@ export default function HojaRutaPage() {
   const [obsRendicion, setObsRendicion] = useState("");
   const [guardandoRendicion, setGuardandoRendicion] = useState(false);
 
+  // Envases retornables (migración 008): lo que debe cada comercio y los tipos para registrar devoluciones
+  const [envases, setEnvases] = useState(null);
+  const [saldosEnvases, setSaldosEnvases] = useState(new Map());
+  const [devolucion, setDevolucion] = useState(null);
+  const cargarEnvases = () =>
+    Promise.all([api.get("/internal/deposito/envases"), api.get("/internal/deposito/envases/saldos")])
+      .then(([e, s]) => {
+        const activos = e.data.data.filter((x) => x.activo);
+        setEnvases(activos.length ? e.data.data : null);
+        setSaldosEnvases(new Map(s.data.data.map((c) => [c.cliente_comercio_id, c])));
+      })
+      .catch(() => setEnvases(null));
+
   const cargarHojaRuta = () =>
     api
       .get("/internal/reparto/hoja-ruta")
@@ -38,6 +52,7 @@ export default function HojaRutaPage() {
 
   useEffect(() => {
     cargarHojaRuta();
+    cargarEnvases();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -48,6 +63,7 @@ export default function HojaRutaPage() {
       });
       toast.success("Entrega registrada");
       cargarHojaRuta();
+      if (envases) cargarEnvases();
     } catch (err) {
       toast.fromError(err, "No se pudo actualizar el estado");
     }
@@ -217,6 +233,28 @@ export default function HojaRutaPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    {envases && p.cliente_comercio_id && (
+                      <button
+                        onClick={() =>
+                          setDevolucion(
+                            saldosEnvases.get(p.cliente_comercio_id) || {
+                              cliente_comercio_id: p.cliente_comercio_id,
+                              nombre_fantasia: p.comercio_nombre,
+                              envases: [],
+                            },
+                          )
+                        }
+                        className="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
+                        title="Registrar los envases vacíos que devolvió"
+                      >
+                        Envases
+                        {saldosEnvases.get(p.cliente_comercio_id) && (
+                          <span className="ml-1 text-orange-700">
+                            (debe {saldosEnvases.get(p.cliente_comercio_id).envases.reduce((a, e) => a + e.saldo, 0)})
+                          </span>
+                        )}
+                      </button>
+                    )}
                     {p.cliente_comercio_id &&
                       (esCuentaCorriente(p) ||
                         Number(p.saldo_cuenta_corriente) > 0) && (
@@ -244,6 +282,10 @@ export default function HojaRutaPage() {
             </div>
           </div>
         ))
+      )}
+
+      {devolucion && envases && (
+        <DevolucionEnvases comercio={devolucion} envases={envases} onCerrar={() => setDevolucion(null)} onListo={cargarEnvases} />
       )}
 
       {/* Modal Cobro en Calle */}

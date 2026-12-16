@@ -360,3 +360,17 @@ Traída de GestorCar (WSAA + WSFEv1 por delegación) y adaptada a una distribuid
 **Pendiente (próxima etapa, depósito):** lotes con vencimiento y envases retornables.
 
 **Verificación:** 155 tests (10 nuevos). Pantallas revisadas en el navegador con datos de prueba. **No probado contra MySQL real.**
+
+## Etapa 18: depósito (rama `mejora/etapa-18-deposito`)
+
+**Necesita la migración `008_deposito.sql`** (cinco tablas nuevas; no toca datos). Sin ella el stock funciona como antes y la pantalla avisa.
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Vencimientos:** se cargan al recibir una compra (columna "Vence") o a mano para lo que ya está en el depósito. Lo que queda de cada lote se calcula con el stock actual, suponiendo que sale primero lo que vence primero: no hay que elegir lote al vender. | `deposito.service.js`, `ComprasPage.jsx` |
+| Pantalla **Control de stock → Vencimientos:** vencidos con stock, lo que vence esta semana y en 30 días, con su valor al costo. "Dar de baja" lo vencido y **"Armar promo para liquidar"** (abre la promo con el artículo cargado). | `DepositoPage.jsx`, `PreciosPage.jsx` |
+| **Bajas y ajustes con motivo** (vencido, roto, faltante, consumo interno, devuelto al proveedor, ingreso): cada uno queda con su valor y quién lo hizo. Total de **pérdidas del período**. El ajuste rápido de Artículos también queda registrado. | ídem, `catalogo.controller.js` |
+| **Conteo de inventario:** se cuenta todo o una categoría (Enter pasa al siguiente), se ven diferencias y el faltante/sobrante en pesos al momento; al terminar se corrige el stock de lo contado. Opción **a ciegas** (quien cuenta no ve el stock del sistema). | ídem |
+| **Envases retornables:** tipos de envase con su valor y a qué artículos van. Al entregar un pedido el comercio queda debiendo los envases (una sola vez por pedido). El repartidor registra los vacíos que devuelve desde el **Reparto del día** (ve cuántos debe). Lista de comercios con envases y el valor en la calle. | `deposito.service.js`, `pedido.service.js`, `HojaRutaPage.jsx` |
+
+**Verificación:** 166 tests (11 nuevos: reparto de stock entre lotes, resumen de vencimientos, bajas con valor y movimiento, no bajar de más, conteo con faltante y sobrante, ajuste rápido con y sin migración, permisos, envases al entregar y una sola vez, devolución y permisos del repartidor, saldos, compra con vencimiento y sin migración). Pantallas revisadas en el navegador (escritorio y celular). **No probado contra MySQL real.**
