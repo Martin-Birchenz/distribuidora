@@ -1,6 +1,7 @@
 const pool = require("../config/db");
 const promocionesService = require("./promociones.service");
 const depositoService = require("./deposito.service");
+const { existenTablas } = require("../utils/esquema");
 const { precioRenglon } = require("../utils/promos");
 const { leerPaginacion, respuestaPaginada, patronLike, fechaValida } = require("../utils/paginacion");
 
@@ -163,10 +164,12 @@ class PedidoService {
       const conPromos = await promocionesService.habilitadas();
       const promos = conPromos ? await promocionesService.vigentes(distribuidoraId, connection) : [];
       const bonificacion = conPromos && cliente ? await promocionesService.bonificacion(distribuidoraId, cliente.id, connection) : 0;
+      // Costo de cada renglón al vender, para la rentabilidad (migración 009)
+      const conCosto = await existenTablas(["gastos"]);
 
       for (const item of itemsOrdenados) {
         const [prodRows] = await connection.query(
-          `SELECT id, sku, nombre, marca, categoria_id, unidad_venta, stock_actual, is_active, ${precioCol} AS precio_lista
+          `SELECT id, sku, nombre, marca, categoria_id, unidad_venta, stock_actual, is_active, costo_reposicion, ${precioCol} AS precio_lista
            FROM productos
            WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL
            FOR UPDATE`,
@@ -211,6 +214,7 @@ class PedidoService {
           subtotal,
           precio_lista: calculo.precio_lista,
           promo_texto: calculo.promo ? calculo.promo.texto.slice(0, 120) : null,
+          costo_unitario: Number(prod.costo_reposicion || 0),
         });
       }
 
@@ -283,8 +287,8 @@ class PedidoService {
         await connection.query(
           `INSERT INTO pedido_items (
             pedido_id, producto_id, sku_snapshot, nombre_snapshot,
-            unidad_snapshot, cantidad, precio_unitario, subtotal${conPromos ? ", precio_lista, promo_texto" : ""}
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?${conPromos ? ", ?, ?" : ""})`,
+            unidad_snapshot, cantidad, precio_unitario, subtotal${conPromos ? ", precio_lista, promo_texto" : ""}${conCosto ? ", costo_unitario" : ""}
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?${conPromos ? ", ?, ?" : ""}${conCosto ? ", ?" : ""})`,
           [
             pedidoId,
             it.producto_id,
@@ -295,6 +299,7 @@ class PedidoService {
             it.precio_unitario,
             it.subtotal,
             ...(conPromos ? [it.precio_lista, it.promo_texto] : []),
+            ...(conCosto ? [it.costo_unitario] : []),
           ],
         );
 

@@ -19,6 +19,14 @@ const createProductoSchema = z.object({
   stock_actual: z.coerce.number().int().default(0),
   stock_minimo: z.coerce.number().int().nonnegative().default(5),
   visible_en_web: z.boolean().default(true),
+  // Código de barras (EAN), migración 009
+  codigo_barras: z
+    .string()
+    .trim()
+    .max(32)
+    .regex(/^[0-9A-Za-z-]*$/, "El código de barras solo lleva números o letras")
+    .nullable()
+    .optional(),
 });
 
 const updateProductoSchema = createProductoSchema.partial().extend({
@@ -98,6 +106,7 @@ const ALIAS_EXCEL = {
     "lista1",
     "precio1",
   ],
+  barras: ["codigo_barras", "codigodebarras", "codbarras", "barras", "ean", "ean13", "gtin", "upc"],
   especial: [
     "precio_especial",
     "especial",
@@ -155,6 +164,7 @@ const excelProductoRowSchema = z.preprocess(
       Precio_Mayorista: num(ALIAS_EXCEL.mayorista),
       Precio_Especial: num(ALIAS_EXCEL.especial),
       Stock: stock === undefined ? undefined : Math.round(stock),
+      Codigo_Barras: pickCol(rawRow, ALIAS_EXCEL.barras),
     };
   },
   z.object({
@@ -182,6 +192,11 @@ const excelProductoRowSchema = z.preprocess(
     Precio_Mayorista: numeroOpcional,
     Precio_Especial: numeroOpcional,
     Stock: z.number({ error: "Stock inválido" }).int().optional(),
+    Codigo_Barras: z
+      .union([z.string(), z.number()])
+      .transform((v) => String(typeof v === "number" ? Math.round(v) : v).trim())
+      .refine((v) => v.length <= 32, "Código de barras demasiado largo")
+      .optional(),
   }),
 );
 

@@ -374,3 +374,20 @@ Traída de GestorCar (WSAA + WSFEv1 por delegación) y adaptada a una distribuid
 | **Envases retornables:** tipos de envase con su valor y a qué artículos van. Al entregar un pedido el comercio queda debiendo los envases (una sola vez por pedido). El repartidor registra los vacíos que devuelve desde el **Reparto del día** (ve cuántos debe). Lista de comercios con envases y el valor en la calle. | `deposito.service.js`, `pedido.service.js`, `HojaRutaPage.jsx` |
 
 **Verificación:** 166 tests (11 nuevos: reparto de stock entre lotes, resumen de vencimientos, bajas con valor y movimiento, no bajar de más, conteo con faltante y sobrante, ajuste rápido con y sin migración, permisos, envases al entregar y una sola vez, devolución y permisos del repartidor, saldos, compra con vencimiento y sin migración). Pantallas revisadas en el navegador (escritorio y celular). **No probado contra MySQL real.**
+
+## Etapa 19: caja, gastos, rentabilidad y código de barras (rama `mejora/etapa-19-caja`)
+
+**Necesita la migración `009_caja_gastos.sql`** (tres tablas nuevas y dos columnas vacías; no toca datos).
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Caja del día:** se abre con el saldo inicial (sugiere lo contado en el último cierre). Mientras está abierta **suma sola** el efectivo: rendiciones del reparto, cobranzas en efectivo de la oficina, pagos en efectivo a proveedores y gastos en efectivo; más aportes, retiros y depósitos en el banco cargados a mano. Los cobros en la calle no se cuentan dos veces (entran con la rendición). | `finanzas.service.js`, `FinanzasPage.jsx` |
+| **Cierre con arqueo:** se cuenta por billete (o se pone el total), se ve la diferencia en el momento y queda el historial de cierres con faltantes y sobrantes. | ídem |
+| **Gastos:** categorías listas (combustible, sueldos, alquiler, servicios…), medio de pago, camión y comprobante; totales por categoría. Un gasto en efectivo de una caja ya cerrada no se puede borrar. | ídem |
+| **Rentabilidad:** ventas, costo de lo vendido, margen bruto, gastos, mermas y **resultado** del período; por categoría, vendedor o canal (preventista, portal, bot), zona, comercio y artículo (los que más y menos ganancia dejan). Descuenta el IVA de las ventas si la distribuidora es Responsable Inscripta (se puede cambiar). | ídem |
+| Cada pedido guarda el **costo de cada renglón** al venderse; para los pedidos anteriores se estima con el costo actual y la pantalla lo avisa. | `pedido.service.js` |
+| **Código de barras:** en la ficha del artículo, en la búsqueda del catálogo y en la importación de Excel (columna EAN o código de barras). Con un lector: en **Tomar pedido** cada lectura suma una unidad al carrito, y en el **Conteo de inventario** cada lectura suma 1 a lo contado. No se puede repetir entre artículos. | `catalogo.service.js`, `PreventaPage.jsx`, `DepositoPage.jsx` |
+| **Editar artículos:** el catálogo no tenía forma de editar un artículo desde la pantalla; ahora se toca el nombre y se abre la ficha (el stock se cambia aparte, con ajuste). | `CatalogoPage.jsx` |
+| Menú: el grupo de cobranzas pasa a llamarse **Finanzas** y suma Caja y gastos y Rentabilidad. | `InternalLayout.jsx` |
+
+**Verificación:** 174 tests (8 nuevos). Pantallas revisadas en el navegador (escritorio y celular). **No probado contra MySQL real.**
