@@ -445,6 +445,8 @@ function Conteo({ onError }) {
   const [contados, setContados] = useState({});
   const [aCiegas, setACiegas] = useState(false);
   const [q, setQ] = useState("");
+  const [escaneo, setEscaneo] = useState("");
+  const [ultimo, setUltimo] = useState(null);
   const [confirmar, setConfirmar] = useState(false);
   const [aplicando, setAplicando] = useState(false);
   useEffect(() => {
@@ -548,10 +550,32 @@ function Conteo({ onError }) {
           </button>
         </span>
       </div>
-      <label className="relative block max-w-sm">
-        <Search size={15} className="absolute left-2.5 top-3 text-slate-400" />
-        <input className={`${campo} pl-8`} placeholder="Buscar artículo" value={q} onChange={(e) => setQ(e.target.value)} />
-      </label>
+      <div className="flex flex-wrap gap-2">
+        <label className="relative block w-full sm:w-72">
+          <Search size={15} className="absolute left-2.5 top-3 text-slate-400" />
+          <input className={`${campo} pl-8`} placeholder="Buscar artículo" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <label className="relative block w-full sm:w-72">
+          <input
+            className={`${campo} border-indigo-400`}
+            placeholder="Escanear: cada lectura suma 1"
+            aria-label="Escanear código de barras"
+            value={escaneo}
+            onChange={(e) => setEscaneo(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              const t = escaneo.trim();
+              const p = productos.find((x) => (x.codigo_barras && x.codigo_barras === t) || String(x.sku).toLowerCase() === t.toLowerCase());
+              setEscaneo("");
+              if (!p) return toast.error(`No hay ningún artículo con el código ${t}`);
+              setContados((c) => ({ ...c, [p.id]: String(Number(c[p.id] || 0) + 1) }));
+              setUltimo(`${p.nombre}: ${Number(contados[p.id] || 0) + 1}`);
+            }}
+          />
+        </label>
+        {ultimo && <span className="self-center text-sm text-emerald-700 font-semibold">✓ {ultimo}</span>}
+      </div>
       <div className="bg-white border border-slate-300 overflow-x-auto">
         <table className="w-full text-sm min-w-[560px]">
           <thead>

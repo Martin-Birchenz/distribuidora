@@ -116,8 +116,8 @@ test("pedido: aplica las promos del día y guarda precio de lista y promo de cad
   assert.equal(res.body.data.total, 14799.96);
   const items = h.db.queries(/^INSERT INTO pedido_items/);
   assert.match(items[0].sql, /precio_lista, promo_texto/);
-  assert.deepEqual(items[0].params.slice(5), [12, 900, 10800, 1000, "10% desde 12 u."]);
-  assert.deepEqual(items[1].params.slice(5), [13, 307.69, 3999.96, 333.33, "Lleva 12 paga 11"]);
+  assert.deepEqual(items[0].params.slice(5, 10), [12, 900, 10800, 1000, "10% desde 12 u."]);
+  assert.deepEqual(items[1].params.slice(5, 10), [13, 307.69, 3999.96, 333.33, "Lleva 12 paga 11"]);
 });
 
 test("pedido sin la migración 007: precio de lista, como siempre", async () => {

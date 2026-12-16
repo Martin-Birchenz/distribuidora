@@ -260,8 +260,9 @@ class DepositoService {
       where.push("categoria_id = ?");
       params.push(Number(categoria_id));
     }
+    const conBarras = await existenTablas(["gastos"]);
     const [rows] = await pool.query(
-      `SELECT id, sku, nombre, unidad_venta, stock_actual, costo_reposicion
+      `SELECT id, sku, nombre, unidad_venta, stock_actual, costo_reposicion${conBarras ? ", codigo_barras" : ""}
        FROM productos WHERE ${where.join(" AND ")} ORDER BY nombre LIMIT 2000`,
       params,
     );

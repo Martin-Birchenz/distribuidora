@@ -177,7 +177,8 @@ export default function PreventaPage() {
       (p) =>
         p.nombre.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
-        (p.marca && p.marca.toLowerCase().includes(q)),
+        (p.marca && p.marca.toLowerCase().includes(q)) ||
+        (p.codigo_barras && p.codigo_barras === busquedaProd.trim()),
     );
   }, [productos, busquedaProd]);
 
@@ -590,7 +591,20 @@ export default function PreventaPage() {
                 type="text"
                 value={busquedaProd}
                 onChange={(e) => setBusquedaProd(e.target.value)}
-                placeholder="Buscar producto por nombre, SKU o marca..."
+                onKeyDown={(e) => {
+                  // Lector de código de barras (o Enter con el código): suma una unidad al carrito
+                  if (e.key !== "Enter") return;
+                  const t = busquedaProd.trim();
+                  const exacto = productos.find((p) => (p.codigo_barras && p.codigo_barras === t) || p.sku.toLowerCase() === t.toLowerCase());
+                  const unico = productosFiltrados.length === 1 ? productosFiltrados[0] : null;
+                  const prod = exacto || unico;
+                  if (prod) {
+                    e.preventDefault();
+                    agregarAlCarrito(prod);
+                    setBusquedaProd("");
+                  }
+                }}
+                placeholder="Buscar o escanear: nombre, SKU, marca o código de barras"
                 className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-sm"
               />
             </div>

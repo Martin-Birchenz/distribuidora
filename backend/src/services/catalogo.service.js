@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { existenTablas } = require("../utils/esquema");
 const promocionesService = require("./promociones.service");
 const { leerPlanilla } = require("../utils/planilla");
 const { leerPaginacion, respuestaPaginada, patronLike } = require("../utils/paginacion");
@@ -46,11 +47,17 @@ class CatalogoService {
     let where = ` WHERE p.distribuidora_id = ? AND p.deleted_at IS NULL`;
     const params = [distribuidoraId];
 
+    const conBarras = await existenTablas(["gastos"]);
     const texto = String(q || "").trim().slice(0, 80);
     if (texto) {
-      where += ` AND (p.nombre LIKE ? OR p.sku LIKE ? OR p.marca LIKE ?)`;
       const like = patronLike(texto);
-      params.push(like, like, like);
+      if (conBarras) {
+        where += ` AND (p.nombre LIKE ? OR p.sku LIKE ? OR p.marca LIKE ? OR p.codigo_barras = ?)`;
+        params.push(like, like, like, texto);
+      } else {
+        where += ` AND (p.nombre LIKE ? OR p.sku LIKE ? OR p.marca LIKE ?)`;
+        params.push(like, like, like);
+      }
     }
 
     if (categoria_id) {
@@ -71,7 +78,7 @@ class CatalogoService {
     const consulta = `
       SELECT p.id, p.categoria_id, c.nombre AS categoria_nombre, p.sku, p.nombre, p.marca,
              p.unidad_venta, p.image_url, p.precio_minorista, p.precio_mayorista, p.precio_especial,
-             p.costo_reposicion, p.stock_actual, p.stock_minimo, p.visible_en_web, p.is_active
+             p.costo_reposicion, p.stock_actual, p.stock_minimo, p.visible_en_web, p.is_active${conBarras ? ", p.codigo_barras" : ""}
       FROM productos p
       LEFT JOIN categorias c ON p.categoria_id = c.id
       ${where}
@@ -158,6 +165,12 @@ class CatalogoService {
   }
 
   async crearProducto(distribuidoraId, data) {
+    if (data.codigo_barras && !(await existenTablas(["gastos"]))) {
+      const e = new Error("Para guardar códigos de barras hay que aplicar la migración 009");
+      e.statusCode = 503;
+      e.codigo = "FALTA_MIGRACION";
+      throw e;
+    }
     const [res] = await pool.query(
       `INSERT INTO productos (
         distribuidora_id, categoria_id, sku, nombre, marca, unidad_venta, image_url,
@@ -181,7 +194,31 @@ class CatalogoService {
         data.visible_en_web ? 1 : 0,
       ],
     );
+    if (data.codigo_barras) await this._guardarBarras(distribuidoraId, res.insertId, data.codigo_barras);
     return { id: res.insertId, ...data };
+  }
+
+  /** Código de barras (migración 009): no puede repetirse en otro artículo. */
+  async _guardarBarras(distribuidoraId, productoId, codigo, db = pool) {
+    if (!(await existenTablas(["gastos"]))) {
+      const e = new Error("Para guardar códigos de barras hay que aplicar la migración 009");
+      e.statusCode = 503;
+      e.codigo = "FALTA_MIGRACION";
+      throw e;
+    }
+    const valor = codigo ? String(codigo).trim() : null;
+    if (valor) {
+      const [[otro]] = await db.query(
+        `SELECT nombre FROM productos WHERE distribuidora_id = ? AND codigo_barras = ? AND id <> ? AND deleted_at IS NULL LIMIT 1`,
+        [distribuidoraId, valor, productoId],
+      );
+      if (otro) {
+        const e = new Error(`Ese código de barras ya es de «${otro.nombre}»`);
+        e.statusCode = 409;
+        throw e;
+      }
+    }
+    await db.query(`UPDATE productos SET codigo_barras = ? WHERE id = ? AND distribuidora_id = ?`, [valor, productoId, distribuidoraId]);
   }
 
   async actualizarProducto(distribuidoraId, productoId, updates) {
@@ -217,6 +254,11 @@ class CatalogoService {
     if (updates.is_active !== undefined) {
       fields.push("is_active = ?");
       values.push(updates.is_active ? 1 : 0);
+    }
+
+    if (updates.codigo_barras !== undefined) {
+      await this._guardarBarras(distribuidoraId, productoId, updates.codigo_barras);
+      if (fields.length === 0) return { updated: true };
     }
 
     if (fields.length === 0) return { updated: false };
@@ -430,6 +472,7 @@ class CatalogoService {
 
       let creados = 0;
       let actualizados = 0;
+      const conBarras = await existenTablas(["gastos"]);
 
       for (const item of filasValidas) {
         const existenteId = prodPorSku.get(item.SKU.toUpperCase());
@@ -457,6 +500,10 @@ class CatalogoService {
             ],
           );
           creados++;
+          if (item.Codigo_Barras && conBarras) {
+            const [[nuevo]] = await connection.query(`SELECT id FROM productos WHERE distribuidora_id = ? AND sku = ? ORDER BY id DESC LIMIT 1`, [distribuidoraId, item.SKU]);
+            if (nuevo) await connection.query(`UPDATE productos SET codigo_barras = ? WHERE id = ?`, [item.Codigo_Barras, nuevo.id]);
+          }
           continue;
         }
 
@@ -476,6 +523,7 @@ class CatalogoService {
         set("precio_especial", item.Precio_Especial);
         set("costo_reposicion", item.Costo_Reposicion);
         set("stock_actual", item.Stock);
+        if (conBarras) set("codigo_barras", item.Codigo_Barras);
 
         values.push(existenteId, distribuidoraId);
         await connection.query(

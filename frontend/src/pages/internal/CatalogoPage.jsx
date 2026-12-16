@@ -32,6 +32,7 @@ const INITIAL_PRODUCTO = {
   stock_actual: 0,
   stock_minimo: 5,
   visible_en_web: true,
+  codigo_barras: "",
 };
 
 export default function CatalogoPage() {
@@ -54,6 +55,27 @@ export default function CatalogoPage() {
   const [modalNuevoOpen, setModalNuevoOpen] = useState(false);
   const [nuevoProd, setNuevoProd] = useState(INITIAL_PRODUCTO);
   const [guardandoProd, setGuardandoProd] = useState(false);
+  // Si no es null, el formulario edita ese artículo en vez de dar uno de alta
+  const [editandoId, setEditandoId] = useState(null);
+  const [barrasOriginal, setBarrasOriginal] = useState("");
+  const abrirEdicion = (p) => {
+    setEditandoId(p.id);
+    setBarrasOriginal(p.codigo_barras || "");
+    setNuevoProd({
+      ...INITIAL_PRODUCTO,
+      ...p,
+      marca: p.marca || "",
+      categoria_id: p.categoria_id || "",
+      codigo_barras: p.codigo_barras || "",
+      visible_en_web: Boolean(p.visible_en_web),
+    });
+    setModalNuevoOpen(true);
+  };
+  const cerrarFormulario = () => {
+    setModalNuevoOpen(false);
+    setEditandoId(null);
+    setNuevoProd(INITIAL_PRODUCTO);
+  };
 
   // Modal Sugerencia de Precios IA desde lista de proveedor
   const [modalPreciosIAOpen, setModalPreciosIAOpen] = useState(false);
@@ -116,8 +138,16 @@ export default function CatalogoPage() {
     e.preventDefault();
     setGuardandoProd(true);
     try {
-      await api.post("/internal/productos", {
-        ...nuevoProd,
+      const cuerpo = {
+        sku: nuevoProd.sku,
+        nombre: nuevoProd.nombre,
+        marca: nuevoProd.marca || null,
+        unidad_venta: nuevoProd.unidad_venta,
+        visible_en_web: nuevoProd.visible_en_web,
+        // El código de barras se manda solo si cambió (necesita la migración 009)
+        ...((nuevoProd.codigo_barras || "").trim() !== (editandoId ? barrasOriginal : "")
+          ? { codigo_barras: (nuevoProd.codigo_barras || "").trim() || null }
+          : {}),
         categoria_id: nuevoProd.categoria_id
           ? Number(nuevoProd.categoria_id)
           : null,
@@ -129,14 +159,19 @@ export default function CatalogoPage() {
         precio_especial: Number(
           nuevoProd.precio_especial || nuevoProd.precio_mayorista,
         ),
-        stock_actual: Number(nuevoProd.stock_actual || 0),
         stock_minimo: Number(nuevoProd.stock_minimo || 5),
-      });
-      setModalNuevoOpen(false);
-      setNuevoProd(INITIAL_PRODUCTO);
+      };
+      if (editandoId) {
+        // El stock no se edita acá: se cambia con un ajuste (queda registrado el motivo)
+        await api.patch(`/internal/productos/${editandoId}`, cuerpo);
+        toast.success("Artículo guardado");
+      } else {
+        await api.post("/internal/productos", { ...cuerpo, stock_actual: Number(nuevoProd.stock_actual || 0) });
+      }
+      cerrarFormulario();
       fetchProductos();
     } catch (err) {
-      toast.fromError(err, "Error al crear producto");
+      toast.fromError(err, editandoId ? "No se pudo guardar el artículo" : "Error al crear producto");
     } finally {
       setGuardandoProd(false);
     }
@@ -332,7 +367,7 @@ export default function CatalogoPage() {
             setPagina(1);
             setQ(e.target.value);
           }}
-          placeholder="Buscar por nombre, SKU o marca..."
+          placeholder="Buscar por nombre, SKU, marca o código de barras..."
           className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-300 text-sm"
         />
       </div>
@@ -394,10 +429,17 @@ export default function CatalogoPage() {
                   <tr key={p.id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4">
                       <div className="font-semibold text-slate-900">
-                        {p.nombre}
+                        {canEdit ? (
+                          <button type="button" className="text-left hover:underline cursor-pointer" onClick={() => abrirEdicion(p)}>
+                            {p.nombre}
+                          </button>
+                        ) : (
+                          p.nombre
+                        )}
                       </div>
                       <div className="text-xs text-slate-500">
-                        <span className="font-mono">{p.sku}</span> •{" "}
+                        <span className="font-mono">{p.sku}</span>
+                        {p.codigo_barras ? <span className="font-mono"> · {p.codigo_barras}</span> : null} •{" "}
                         {p.unidad_venta}
                         {p.categoria_nombre ? ` • ${p.categoria_nombre}` : ""}
                       </div>
@@ -604,11 +646,11 @@ export default function CatalogoPage() {
           >
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-extrabold text-slate-900 text-base">
-                Alta Manual de Producto
+                {editandoId ? "Editar artículo" : "Alta Manual de Producto"}
               </h3>
               <button
                 type="button"
-                onClick={() => setModalNuevoOpen(false)}
+                onClick={cerrarFormulario}
                 className="text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -642,6 +684,21 @@ export default function CatalogoPage() {
                   }
                   placeholder="Ej: Pack x6 / Bulto x10"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">
+                  Código de barras (opcional)
+                </label>
+                <input
+                  value={nuevoProd.codigo_barras || ""}
+                  onChange={(e) =>
+                    setNuevoProd({ ...nuevoProd, codigo_barras: e.target.value })
+                  }
+                  onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                  inputMode="numeric"
+                  placeholder="Escanealo o escribilo (EAN)"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -771,11 +828,13 @@ export default function CatalogoPage() {
             <div className="grid grid-cols-2 gap-3 pt-2 border-t text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Stock Inicial
+                  {editandoId ? "Stock (se ajusta aparte)" : "Stock Inicial"}
                 </label>
                 <input
                   type="number"
                   min="0"
+                  disabled={Boolean(editandoId)}
+                  title={editandoId ? "El stock se cambia con los botones + y − o desde Control de stock" : undefined}
                   value={nuevoProd.stock_actual}
                   onChange={(e) =>
                     setNuevoProd({ ...nuevoProd, stock_actual: e.target.value })
@@ -816,7 +875,7 @@ export default function CatalogoPage() {
             <div className="flex justify-end gap-2 pt-3 border-t">
               <button
                 type="button"
-                onClick={() => setModalNuevoOpen(false)}
+                onClick={cerrarFormulario}
                 className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
               >
                 Cancelar
