@@ -576,3 +576,12 @@ Migración **021** (`021_suscripciones.sql`, no destructiva, se puede repetir). 
 | "Mi suscripción" (solo Administración): estado, cuánto paga por mes y por qué (plan + módulos − descuento), alias/CBU con botón copiar, "Ya transferí: informar el pago", WhatsApp, planes y módulos con precio, e historial de pagos. | `pages/internal/SuscripcionPage.jsx`, `routes/internal.routes.js` |
 | Reglas: aviso 5 días antes (solo Administración lo ve, arriba de cada pantalla y en avisos del día); vencida, 5 días de gracia con el aviso en rojo; desde el día 6, solo lectura: no se cargan pedidos (internos, portal y bot), presupuestos ni compras; se puede entrar, consultar y cobrar. El resto del equipo no ve montos: solo un aviso neutro si quedó en solo lectura. El SuperAdmin nunca queda bloqueado. | `middlewares/suscripcion.middleware.js`, `components/AvisoSuscripcion.jsx`, `services/avisos.service.js` |
 | Pago con Mercado Pago: **no incluido**. Hace falta la cuenta y las credenciales de MB Software; queda preparado el medio "Mercado Pago" para registrarlo a mano. | — |
+
+## Etapa 34: dólar automático (rama `mejora/etapa-34-dolar-automatico`, sobre la 33)
+
+Migración opcional **022** (`022_dolar_automatico.sql`, no destructiva, se puede repetir). Variable opcional `DOLAR_API_URL` (vacía = dolarapi.com; `off` = no consultar nunca).
+
+| Cambio | Archivo(s) |
+|---|---|
+| "Traer cotización de hoy" en Precios y promos → Dólar: muestra oficial, mayorista, blue y MEP (venta) de dolarapi.com, un servicio gratuito y sin clave; se toca una y se usa. Si el servicio no responde, se carga a mano como antes. | `services/dolar.service.js`, `PreciosPage.jsx` |
+| "Seguir el dólar solo": de lunes a viernes después de las 12, el servidor trae la cotización elegida y, si se movió más que el umbral (por defecto 1%), actualiza costos (y precios con el mismo margen, si se elige). Queda en auditoría, en los avisos del día y se puede deshacer. Dos servidores no la aplican dos veces el mismo día. | `services/dolar.service.js`, `server.js`, `services/avisos.service.js` |

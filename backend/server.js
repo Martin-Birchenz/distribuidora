@@ -28,6 +28,8 @@ async function startServer() {
     app.listen(PORT, () => {
       console.log(`Servidor corriendo en http://localhost:${PORT}`);
     });
+    // Seguir el dólar automáticamente (migración 022); DOLAR_API_URL=off lo apaga
+    require("./src/services/dolar.service").iniciarAutomatico();
   } catch (error) {
     console.error("Error al conectar con MySQL:", error.message);
     process.exit(1);
