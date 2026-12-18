@@ -243,6 +243,33 @@ const CONTROLES = [
   },
   {
     roles: ADMIN,
+    requiere: ["gastos_fijos"],
+    async correr(d) {
+      const hoy = hoyAR();
+      const [rows] = await pool.query(
+        `SELECT nombre, monto, proximo_vencimiento FROM gastos_fijos
+         WHERE distribuidora_id = ? AND activo = 1 AND proximo_vencimiento <= DATE_ADD(?, INTERVAL aviso_dias DAY)
+         ORDER BY proximo_vencimiento`,
+        [d, hoy],
+      );
+      if (!rows.length) return null;
+      const fecha = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+      const vencidos = rows.filter((r) => fecha(r.proximo_vencimiento) < hoy);
+      const monto = rows.reduce((a, r) => a + Number(r.monto), 0);
+      const nombres = rows.slice(0, 3).map((r) => r.nombre).join(", ") + (rows.length > 3 ? "…" : "");
+      return {
+        id: "gastos-fijos",
+        nivel: vencidos.length ? "urgente" : "atencion",
+        titulo: vencidos.length
+          ? `${plural(vencidos.length, "gasto fijo vencido", "gastos fijos vencidos")}`
+          : `${plural(rows.length, "gasto fijo vence", "gastos fijos vencen")} en estos días`,
+        detalle: `${nombres}: ${pesos(monto)} en total.`,
+        ir: "/app/caja?p=fijos",
+      };
+    },
+  },
+  {
+    roles: ADMIN,
     requiere: ["caja_sesiones"],
     async correr(d) {
       const [[r]] = await pool.query(

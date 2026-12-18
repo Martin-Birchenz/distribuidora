@@ -532,3 +532,14 @@ Migración opcional **017** (`017_permisos_usuario.sql`, no destructiva, se pued
 | Los permisos se controlan en el servidor, no solo en pantalla: el costo no sale del servidor para quien no lo puede ver (catálogo y escáner); aprobar y anular pedidos; lista de precios; tope de descuento; presupuestos propios. | `controllers/catalogo.controller.js`, `controllers/pedido.controller.js`, `services/pedido.service.js`, `services/presupuestos.service.js` |
 | De fábrica se mantiene lo que ya había (depósito anula pedidos, solo Administración aprueba y elige lista). Cambios: preventistas y repartidores ya no reciben el costo de los artículos, el preventista descuenta hasta 10% en presupuestos y ve solo los suyos. | `services/permisos.service.js` |
 | Las pantallas se adaptan: botón Aprobar y Anular en Pedidos, selector de lista en Tomar pedido y tope en el descuento del presupuesto. | `hooks/usePermisos.js`, `PedidosDepositoPage.jsx`, `PreventaPage.jsx`, `PresupuestosPage.jsx` |
+
+## Etapa 30: gastos fijos y punto de equilibrio (rama `mejora/etapa-30-gastos-fijos`, sobre la 29)
+
+Migración **018** (`018_gastos_fijos.sql`, no destructiva, se puede repetir) para los gastos fijos. El punto de equilibrio funciona igual sin ella, tomando lo gastado en los últimos 30 días.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Nueva pestaña "Gastos fijos y equilibrio" en Caja y gastos: alquiler, servicios, impuestos, contador, seguros… con importe, cada cuánto vence (mensual a anual), próximo vencimiento, medio de pago y cuántos días antes avisar. Si el mes es más corto, vence el último día. | `services/gastosFijos.service.js`, `FinanzasPage.jsx`, `routes/finanzas.routes.js` |
+| "Pagar": carga el gasto en Gastos (si es en efectivo, sale de la caja como cualquier gasto) y el vencimiento pasa al siguiente. "No corresponde": pasa al siguiente sin cargar gasto. Un mismo vencimiento no se paga dos veces. Todo queda en auditoría. | `services/gastosFijos.service.js` |
+| Punto de equilibrio: gastos fijos del mes ÷ margen bruto de los últimos 30 días = cuánto vender en el mes y por día (lunes a sábado), cuánto llevás vendido contra lo que tendrías que llevar a hoy y el resultado del mes (margen − gastos − mermas). | `services/gastosFijos.service.js`, `FinanzasPage.jsx` |
+| Aviso del día: gastos fijos vencidos o por vencer. | `services/avisos.service.js` |
