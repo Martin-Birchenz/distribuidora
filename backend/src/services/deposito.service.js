@@ -275,6 +275,8 @@ class DepositoService {
       params,
     );
     const lista = rows.map((r) => ({ ...r, stock_actual: Number(r.stock_actual), costo_reposicion: Number(r.costo_reposicion) }));
+    // Códigos de caja o bulto (migración 013): al escanearlos suman varias unidades
+    await require("./codigos.service").adjuntar(distribuidoraId, lista);
     // Contando un depósito: el "sistema" es lo que hay en ese depósito (migración 011)
     const depositos = require("./depositos.service");
     if (await depositos.habilitado()) {

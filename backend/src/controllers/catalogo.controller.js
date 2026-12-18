@@ -139,6 +139,9 @@ class CatalogoController {
           Precio_Mayorista: 11800,
           Precio_Especial: 11000,
           Stock_Inicial: 60,
+          Codigo_Barras: "",
+          Codigo_Caja: "",
+          Unidades_Caja: "",
         },
         {
           SKU: "BEB-002",
@@ -149,6 +152,9 @@ class CatalogoController {
           Precio_Mayorista: 21500,
           Precio_Especial: 20200,
           Stock_Inicial: 45,
+          Codigo_Barras: "",
+          Codigo_Caja: "",
+          Unidades_Caja: "",
         },
         {
           SKU: "LIM-010",
@@ -159,6 +165,9 @@ class CatalogoController {
           Precio_Mayorista: 5600,
           Precio_Especial: 5200,
           Stock_Inicial: 80,
+          Codigo_Barras: "",
+          Codigo_Caja: "",
+          Unidades_Caja: "",
         },
         {
           SKU: "ALM-005",
@@ -169,6 +178,9 @@ class CatalogoController {
           Precio_Mayorista: 33500,
           Precio_Especial: 32000,
           Stock_Inicial: 30,
+          Codigo_Barras: "",
+          Codigo_Caja: "",
+          Unidades_Caja: "",
         },
       ];
 

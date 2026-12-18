@@ -468,3 +468,19 @@ Se probó el sistema contra una base real (MariaDB 10.11 con `schema.sql` y las 
 | Las pantallas se cargan a medida que se usan: el archivo inicial bajó de 808 KB a 406 KB (120 KB comprimido). Preventa, hoja de ruta, portal y login siguen cargando al instante. | `App.jsx`, `components/DevolucionEnvases.jsx` |
 | Los textos de auditoría de caja, gastos y comisiones muestran importes y fechas legibles ("faltante $100", "del 01/12/2026 al 31/12/2026"). | `routes/finanzas.routes.js`, `routes/comisiones.routes.js` |
 | Migraciones 002 y 003 se pueden correr de nuevo sin error. | `db/migrations/002_*.sql`, `003_*.sql` |
+
+## Etapa 25: códigos de barras en los artículos (rama `mejora/etapa-25-codigos-barras`)
+
+Requiere la migración **013** (`013_codigos_barras.sql`, no destructiva, se puede correr más de una vez) para los códigos de caja. Sin ella, todo lo demás funciona y la pantalla avisa qué migración falta.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Cada artículo puede tener, además de su código principal, hasta 10 códigos de caja, bulto o display. Cada uno dice cuántas unidades suma al escanearlo (la caja de 12 suma 12). Ningún código puede repetirse entre artículos. | `db/migrations/013_codigos_barras.sql`, `services/codigos.service.js`, `CatalogoPage.jsx` |
+| Al tomar pedido, contar inventario y cargar compras, escanear el código de la caja suma sus unidades. Con `3*código` se suman tres lecturas de una vez. | `PreventaPage.jsx`, `DepositoPage.jsx`, `ComprasPage.jsx`, `components/BuscarArticulo.jsx`, `utils/barras.js` |
+| Escaneo con la cámara del celular, sin instalar nada (Chrome en Android). En iPhone el botón no aparece: se sigue usando el lector o el teclado. | `components/EscanerCamara.jsx` |
+| El código se reconoce igual con o sin el 0 inicial (UPC-A de 12 dígitos o EAN-13). | `utils/barras.js` (backend y frontend) |
+| Etiquetas con código de barras en hoja A4 (24 o 10 por hoja), con o sin precio, por página, categoría o todo el catálogo. Si el artículo no tiene código se imprime el SKU, que el lector también encuentra. Verificadas con un lector de códigos real (EAN-13 y Code 128). | `services/etiquetasPdf.service.js`, `utils/barras.js` |
+| Código interno para artículos sin código de fábrica: EAN-13 con prefijo 20 (reservado para uso interno), de a uno desde la ficha o para todos los que falten. | `services/catalogo.service.js`, `routes/internal.routes.js` |
+| La planilla de importación acepta el código de la caja y sus unidades (`Codigo_Caja`, `Unidades_Caja`, también `DUN`, `unidades_por_bulto`, etc.). | `schemas/catalogo.schema.js`, `services/catalogo.service.js`, `controllers/catalogo.controller.js` |
+| Arreglo: al dar de alta un artículo con un código ya usado, el artículo quedaba creado sin código aunque la pantalla mostraba error. Ahora se valida antes de crear. | `services/catalogo.service.js` |
+| Arreglo: los avisos de "falta migración" que venían de algunos servicios no llegaban a la pantalla como aviso. | `middlewares/error.middleware.js` |

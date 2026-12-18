@@ -2,6 +2,8 @@ const pool = require("../config/db");
 const { existenTablas } = require("../utils/esquema");
 const promocionesService = require("./promociones.service");
 const { leerPlanilla } = require("../utils/planilla");
+const codigosService = require("./codigos.service");
+const { variantes, codigoInterno } = require("../utils/barras");
 const { leerPaginacion, respuestaPaginada, patronLike } = require("../utils/paginacion");
 const {
   excelProductoRowSchema,
@@ -56,8 +58,14 @@ class CatalogoService {
     if (texto) {
       const like = patronLike(texto);
       if (conBarras) {
-        where += ` AND (p.nombre LIKE ? OR p.sku LIKE ? OR p.marca LIKE ? OR p.codigo_barras = ?)`;
-        params.push(like, like, like, texto);
+        // Un código leído puede venir con o sin el 0 inicial (UPC-A / EAN-13)
+        const v = variantes(texto);
+        const conExtras = await codigosService.habilitado();
+        where += ` AND (p.nombre LIKE ? OR p.sku LIKE ? OR p.marca LIKE ? OR p.codigo_barras IN (?)${
+          conExtras ? " OR EXISTS (SELECT 1 FROM producto_codigos pc WHERE pc.producto_id = p.id AND pc.codigo IN (?))" : ""
+        })`;
+        params.push(like, like, like, v);
+        if (conExtras) params.push(v);
       } else {
         where += ` AND (p.nombre LIKE ? OR p.sku LIKE ? OR p.marca LIKE ?)`;
         params.push(like, like, like);
@@ -96,7 +104,7 @@ class CatalogoService {
     const pag = leerPaginacion(resto);
     if (!pag) {
       const [rows] = await pool.query(consulta, params);
-      return rows;
+      return codigosService.adjuntar(distribuidoraId, rows);
     }
     const [[{ total }]] = await pool.query(
       `SELECT COUNT(*) AS total FROM productos p ${where}`,
@@ -107,6 +115,7 @@ class CatalogoService {
       pag.porPagina,
       pag.offset,
     ]);
+    await codigosService.adjuntar(distribuidoraId, rows);
     return respuestaPaginada(rows, total, pag);
   }
 
@@ -180,6 +189,21 @@ class CatalogoService {
       e.codigo = "FALTA_MIGRACION";
       throw e;
     }
+    // Los códigos se validan antes de crear: si no, el artículo quedaba creado sin código y con error
+    const codigosNuevos = [data.codigo_barras, ...(data.codigos || []).map((c) => c.codigo)].filter(Boolean);
+    if (new Set(codigosNuevos).size !== codigosNuevos.length) {
+      const e = new Error("Hay un código de barras repetido entre el principal y los extra");
+      e.statusCode = 400;
+      throw e;
+    }
+    if (codigosNuevos.length) {
+      const otro = await codigosService.enUso(pool, distribuidoraId, codigosNuevos, 0);
+      if (otro) {
+        const e = new Error(`El código ${otro.codigo} ya es de «${otro.nombre}»`);
+        e.statusCode = 409;
+        throw e;
+      }
+    }
     const [res] = await pool.query(
       `INSERT INTO productos (
         distribuidora_id, categoria_id, sku, nombre, marca, unidad_venta, image_url,
@@ -203,6 +227,7 @@ class CatalogoService {
         data.visible_en_web ? 1 : 0,
       ],
     );
+    if (data.codigos?.length) await codigosService.guardar(distribuidoraId, res.insertId, data.codigos, data.codigo_barras || null);
     if (data.codigo_barras) await this._guardarBarras(distribuidoraId, res.insertId, data.codigo_barras);
     return { id: res.insertId, ...data };
   }
@@ -217,17 +242,58 @@ class CatalogoService {
     }
     const valor = codigo ? String(codigo).trim() : null;
     if (valor) {
-      const [[otro]] = await db.query(
-        `SELECT nombre FROM productos WHERE distribuidora_id = ? AND codigo_barras = ? AND id <> ? AND deleted_at IS NULL LIMIT 1`,
-        [distribuidoraId, valor, productoId],
-      );
+      // No puede repetirse en otro artículo, ni como principal ni como código de caja (migración 013)
+      const otro = await codigosService.enUso(db, distribuidoraId, [valor], productoId);
       if (otro) {
         const e = new Error(`Ese código de barras ya es de «${otro.nombre}»`);
         e.statusCode = 409;
         throw e;
       }
+      if (await codigosService.habilitado()) {
+        const [[propio]] = await db.query(
+          `SELECT descripcion FROM producto_codigos WHERE distribuidora_id = ? AND producto_id = ? AND codigo IN (?) LIMIT 1`,
+          [distribuidoraId, productoId, variantes(valor)],
+        );
+        if (propio) {
+          const e = new Error("Ese código ya está cargado como código extra de este artículo");
+          e.statusCode = 400;
+          throw e;
+        }
+      }
     }
     await db.query(`UPDATE productos SET codigo_barras = ? WHERE id = ? AND distribuidora_id = ?`, [valor, productoId, distribuidoraId]);
+  }
+
+  /**
+   * Da un código interno (prefijo 20, de uso interno) a los artículos que no tienen código
+   * de barras, para poder imprimirles etiqueta y escanearlos. Sin ids: a todos los que faltan.
+   */
+  async generarCodigosInternos(distribuidoraId, ids = null) {
+    if (!(await existenTablas(["gastos"]))) {
+      const e = new Error("Para guardar códigos de barras hay que aplicar la migración 009");
+      e.statusCode = 503;
+      e.codigo = "FALTA_MIGRACION";
+      throw e;
+    }
+    let sql = `SELECT id FROM productos WHERE distribuidora_id = ? AND deleted_at IS NULL AND (codigo_barras IS NULL OR codigo_barras = '')`;
+    const params = [distribuidoraId];
+    if (ids?.length) {
+      sql += ` AND id IN (?)`;
+      params.push(ids);
+    }
+    const [rows] = await pool.query(`${sql} LIMIT 5000`, params);
+    let generados = 0;
+    const omitidos = [];
+    for (const { id } of rows) {
+      try {
+        await this._guardarBarras(distribuidoraId, id, codigoInterno(id));
+        generados++;
+      } catch (e) {
+        if (e.statusCode !== 409 && e.statusCode !== 400) throw e;
+        omitidos.push(id);
+      }
+    }
+    return { generados, omitidos };
   }
 
   async actualizarProducto(distribuidoraId, productoId, updates) {
@@ -265,10 +331,13 @@ class CatalogoService {
       values.push(updates.is_active ? 1 : 0);
     }
 
+    if (updates.codigos !== undefined) {
+      await codigosService.guardar(distribuidoraId, productoId, updates.codigos, updates.codigo_barras);
+    }
     if (updates.codigo_barras !== undefined) {
       await this._guardarBarras(distribuidoraId, productoId, updates.codigo_barras);
-      if (fields.length === 0) return { updated: true };
     }
+    if ((updates.codigos !== undefined || updates.codigo_barras !== undefined) && fields.length === 0) return { updated: true };
 
     if (fields.length === 0) return { updated: false };
 
@@ -481,7 +550,23 @@ class CatalogoService {
 
       let creados = 0;
       let actualizados = 0;
+      let cajasOmitidas = 0;
       const conBarras = await existenTablas(["gastos"]);
+      const conCajas = await codigosService.habilitado();
+      // Código de la caja (migración 013): se agrega o actualiza; si ya es de otro artículo, se saltea
+      const guardarCaja = async (productoId, item) => {
+        if (!conCajas || !item.Codigo_Caja) return;
+        const otro = await codigosService.enUso(connection, distribuidoraId, [item.Codigo_Caja], productoId);
+        if (otro || item.Codigo_Caja === item.Codigo_Barras) {
+          cajasOmitidas++;
+          return;
+        }
+        await connection.query(
+          `INSERT INTO producto_codigos (distribuidora_id, producto_id, codigo, cantidad, descripcion) VALUES (?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE cantidad = VALUES(cantidad), descripcion = VALUES(descripcion)`,
+          [distribuidoraId, productoId, item.Codigo_Caja, item.Unidades_Caja || 1, item.Unidades_Caja ? `Caja x ${item.Unidades_Caja}` : "Caja"],
+        );
+      };
 
       for (const item of filasValidas) {
         const existenteId = prodPorSku.get(item.SKU.toUpperCase());
@@ -509,9 +594,10 @@ class CatalogoService {
             ],
           );
           creados++;
-          if (item.Codigo_Barras && conBarras) {
+          if ((item.Codigo_Barras && conBarras) || item.Codigo_Caja) {
             const [[nuevo]] = await connection.query(`SELECT id FROM productos WHERE distribuidora_id = ? AND sku = ? ORDER BY id DESC LIMIT 1`, [distribuidoraId, item.SKU]);
-            if (nuevo) await connection.query(`UPDATE productos SET codigo_barras = ? WHERE id = ?`, [item.Codigo_Barras, nuevo.id]);
+            if (nuevo && item.Codigo_Barras && conBarras) await connection.query(`UPDATE productos SET codigo_barras = ? WHERE id = ?`, [item.Codigo_Barras, nuevo.id]);
+            if (nuevo) await guardarCaja(nuevo.id, item);
           }
           continue;
         }
@@ -539,6 +625,7 @@ class CatalogoService {
           `UPDATE productos SET ${sets.join(", ")} WHERE id = ? AND distribuidora_id = ?`,
           values,
         );
+        await guardarCaja(existenteId, item);
         actualizados++;
       }
 
@@ -547,7 +634,14 @@ class CatalogoService {
         procesados: creados + actualizados,
         creados,
         actualizados,
-        mensaje: `${creados} productos nuevos y ${actualizados} actualizados. Las columnas que no venían en la planilla no se modificaron.`,
+        cajas_omitidas: cajasOmitidas,
+        mensaje: `${creados} productos nuevos y ${actualizados} actualizados. Las columnas que no venían en la planilla no se modificaron.${
+          cajasOmitidas === 1
+            ? " 1 código de caja no se cargó porque ya era de otro artículo."
+            : cajasOmitidas
+              ? ` ${cajasOmitidas} códigos de caja no se cargaron porque ya eran de otro artículo.`
+              : ""
+        }`,
       };
     } catch (error) {
       await connection.rollback();

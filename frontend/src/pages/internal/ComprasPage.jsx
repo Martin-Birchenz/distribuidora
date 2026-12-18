@@ -406,12 +406,14 @@ export function NuevaCompraPage() {
 
   if (faltaMigracion) return <AvisoMigracion mensaje={faltaMigracion} />;
 
-  const agregar = (p) => {
+  // Al escanear de nuevo un artículo que ya está, suma la cantidad (la caja suma sus unidades)
+  const agregar = (p, cantidad = 1, descripcion = null) => {
     if (items.some((i) => i.producto_id === p.id)) {
-      toast.info(`${p.nombre} ya está en la compra`);
+      setItems((its) => its.map((i) => (i.producto_id === p.id ? { ...i, cantidad: Number(i.cantidad || 0) + cantidad } : i)));
+      toast.info(`${p.nombre}: +${cantidad}${descripcion ? ` (${descripcion})` : ""}`);
       return;
     }
-    setItems((its) => [...its, { producto_id: p.id, sku: p.sku, nombre: p.nombre, cantidad: 1, costo_unitario: Number(p.costo_reposicion || 0) }]);
+    setItems((its) => [...its, { producto_id: p.id, sku: p.sku, nombre: p.nombre, cantidad, costo_unitario: Number(p.costo_reposicion || 0) }]);
     sugerir(form.proveedor_id, [p.id]);
   };
 
@@ -545,7 +547,7 @@ export function NuevaCompraPage() {
 
       <section className="bg-white border border-slate-300">
         <div className="p-3 border-b border-slate-200">
-          <BuscarArticulo onElegir={agregar} excluir={items.map((i) => i.producto_id)} placeholder="Agregar artículo: escribí nombre o código y Enter" />
+          <BuscarArticulo conCamara onElegir={agregar} excluir={items.map((i) => i.producto_id)} placeholder="Agregar artículo: nombre o código y Enter, o escaneá" />
         </div>
         {items.length === 0 ? (
           <p className="text-sm text-slate-500 text-center py-8">Todavía no agregaste artículos.</p>

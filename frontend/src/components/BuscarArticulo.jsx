@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import api from "../config/api";
 import { importe } from "../utils/formato";
+import { leerMultiplicador } from "../utils/barras";
+import EscanerCamara from "./EscanerCamara";
 
-/** Campo para buscar un artículo por nombre, código o marca y elegirlo con el teclado. */
-export default function BuscarArticulo({ onElegir, placeholder = "Buscar artículo por nombre o código…", autoFocus = false, excluir = [] }) {
+// Parece un código leído (o "3*código"): sin espacios, con al menos 4 caracteres
+const PARECE_CODIGO = /^(\d{1,4}\s*\*\s*)?[0-9A-Za-z-]{4,32}$/;
+
+/**
+ * Campo para buscar un artículo por nombre, código o marca y elegirlo con el teclado.
+ * Con un lector de códigos (o la cámara, si `conCamara`), el artículo se elige solo:
+ * `onElegir(producto, cantidad)`, donde cantidad es lo que suma la lectura (la caja, sus unidades).
+ */
+export default function BuscarArticulo({ onElegir, placeholder = "Buscar artículo por nombre o código…", autoFocus = false, excluir = [], conCamara = false }) {
   const [texto, setTexto] = useState("");
   const [items, setItems] = useState([]);
   const [activo, setActivo] = useState(0);
@@ -31,8 +40,25 @@ export default function BuscarArticulo({ onElegir, placeholder = "Buscar artícu
     };
   }, [texto, excluir]);
 
+  /** Busca el código exacto en el servidor (principal, de caja o SKU). Devuelve true si lo encontró. */
+  const porCodigo = async (texto) => {
+    const { veces, codigo } = leerMultiplicador(texto);
+    try {
+      const { data } = await api.get(`/internal/productos/por-codigo/${encodeURIComponent(codigo)}`);
+      const r = data.data;
+      onElegir(r.producto, r.cantidad * veces, r.descripcion);
+      setTexto("");
+      setItems([]);
+      setAbierto(false);
+      ref.current?.focus();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const elegir = (p) => {
-    onElegir(p);
+    onElegir(p, 1);
     setTexto("");
     setItems([]);
     setAbierto(false);
@@ -40,7 +66,8 @@ export default function BuscarArticulo({ onElegir, placeholder = "Buscar artícu
   };
 
   return (
-    <div className="relative">
+    <div className="relative flex gap-2">
+      <div className="relative flex-1">
       <input
         ref={ref}
         autoFocus={autoFocus}
@@ -49,7 +76,14 @@ export default function BuscarArticulo({ onElegir, placeholder = "Buscar artícu
           setTexto(e.target.value);
           if (e.target.value.trim().length < 2) setAbierto(false);
         }}
-        onKeyDown={(e) => {
+        onKeyDown={async (e) => {
+          // Lector de códigos: manda el código y Enter enseguida, antes de que aparezca la lista
+          if (e.key === "Enter" && PARECE_CODIGO.test(texto.trim())) {
+            e.preventDefault();
+            if (await porCodigo(texto.trim())) return;
+            if (abierto && items.length) elegir(items[activo]);
+            return;
+          }
           if (!abierto || !items.length) return;
           if (e.key === "ArrowDown") {
             e.preventDefault();
@@ -95,6 +129,15 @@ export default function BuscarArticulo({ onElegir, placeholder = "Buscar artícu
             ))
           )}
         </ul>
+      )}
+      </div>
+      {conCamara && (
+        <EscanerCamara
+          continuo
+          onLeer={(codigo) => {
+            porCodigo(codigo);
+          }}
+        />
       )}
     </div>
   );

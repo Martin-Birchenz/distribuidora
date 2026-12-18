@@ -10,12 +10,17 @@ import {
   PackagePlus,
   X,
   TrendingUp,
+  Barcode,
+  Trash2,
 } from "lucide-react";
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
 import { tieneIA } from "../../utils/roles";
 import { useAuth } from "../../context/AuthContext";
-import { Paginador } from "../../components/ui";
+import { Paginador, Dialogo } from "../../components/ui";
+import EscanerCamara from "../../components/EscanerCamara";
+import { codigoInterno } from "../../utils/barras";
+import { abrirPdf } from "../../utils/documentos";
 
 const POR_PAGINA = 50;
 
@@ -33,7 +38,16 @@ const INITIAL_PRODUCTO = {
   stock_minimo: 5,
   visible_en_web: true,
   codigo_barras: "",
+  codigos: [],
 };
+
+// Códigos extra comparables (para mandarlos solo si cambiaron: necesitan la migración 013)
+const normalizarCodigos = (lista) =>
+  JSON.stringify(
+    (lista || [])
+      .filter((c) => String(c.codigo || "").trim())
+      .map((c) => ({ codigo: String(c.codigo).trim(), cantidad: Number(c.cantidad) || 1, descripcion: String(c.descripcion || "").trim() || null })),
+  );
 
 export default function CatalogoPage() {
   const { user } = useAuth();
@@ -58,15 +72,19 @@ export default function CatalogoPage() {
   // Si no es null, el formulario edita ese artículo en vez de dar uno de alta
   const [editandoId, setEditandoId] = useState(null);
   const [barrasOriginal, setBarrasOriginal] = useState("");
+  const [codigosOriginal, setCodigosOriginal] = useState("[]");
+  const [etiquetasAbierto, setEtiquetasAbierto] = useState(false);
   const abrirEdicion = (p) => {
     setEditandoId(p.id);
     setBarrasOriginal(p.codigo_barras || "");
+    setCodigosOriginal(normalizarCodigos(p.codigos));
     setNuevoProd({
       ...INITIAL_PRODUCTO,
       ...p,
       marca: p.marca || "",
       categoria_id: p.categoria_id || "",
       codigo_barras: p.codigo_barras || "",
+      codigos: (p.codigos || []).map((c) => ({ ...c, descripcion: c.descripcion || "" })),
       visible_en_web: Boolean(p.visible_en_web),
     });
     setModalNuevoOpen(true);
@@ -147,6 +165,9 @@ export default function CatalogoPage() {
         // El código de barras se manda solo si cambió (necesita la migración 009)
         ...((nuevoProd.codigo_barras || "").trim() !== (editandoId ? barrasOriginal : "")
           ? { codigo_barras: (nuevoProd.codigo_barras || "").trim() || null }
+          : {}),
+        ...(normalizarCodigos(nuevoProd.codigos) !== (editandoId ? codigosOriginal : "[]")
+          ? { codigos: JSON.parse(normalizarCodigos(nuevoProd.codigos)) }
           : {}),
         categoria_id: nuevoProd.categoria_id
           ? Number(nuevoProd.categoria_id)
@@ -298,6 +319,14 @@ export default function CatalogoPage() {
               </button>
             )}
 
+            <button
+              type="button"
+              onClick={() => setEtiquetasAbierto(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-900 bg-white hover:bg-slate-100 text-slate-900 text-xs font-semibold cursor-pointer"
+            >
+              <Barcode className="w-4 h-4" />
+              Etiquetas
+            </button>
             <input
               ref={fileInputRef}
               type="file"
@@ -317,6 +346,15 @@ export default function CatalogoPage() {
           </div>
         )}
       </div>
+
+      {etiquetasAbierto && (
+        <DialogoEtiquetas
+          productos={productos}
+          categorias={categorias}
+          onCerrar={() => setEtiquetasAbierto(false)}
+          onCodigosGenerados={fetchProductos}
+        />
+      )}
 
       {importStatus && (
         <div
@@ -358,7 +396,8 @@ export default function CatalogoPage() {
         </div>
       )}
 
-      <div className="relative">
+      <div className="flex gap-2">
+      <div className="relative flex-1">
         <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
         <input
           type="text"
@@ -370,6 +409,13 @@ export default function CatalogoPage() {
           placeholder="Buscar por nombre, SKU, marca o código de barras..."
           className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-300 text-sm"
         />
+      </div>
+      <EscanerCamara
+        onLeer={(c) => {
+          setPagina(1);
+          setQ(c);
+        }}
+      />
       </div>
 
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por stock">
@@ -439,7 +485,8 @@ export default function CatalogoPage() {
                       </div>
                       <div className="text-xs text-slate-500">
                         <span className="font-mono">{p.sku}</span>
-                        {p.codigo_barras ? <span className="font-mono"> · {p.codigo_barras}</span> : null} •{" "}
+                        {p.codigo_barras ? <span className="font-mono"> · {p.codigo_barras}</span> : null}
+                        {p.codigos?.length ? <span> · +{p.codigos.length} {p.codigos.length === 1 ? "código de caja" : "códigos de caja"}</span> : null} •{" "}
                         {p.unidad_venta}
                         {p.categoria_nombre ? ` • ${p.categoria_nombre}` : ""}
                       </div>
@@ -687,19 +734,7 @@ export default function CatalogoPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block font-bold text-slate-700 mb-1">
-                  Código de barras (opcional)
-                </label>
-                <input
-                  value={nuevoProd.codigo_barras || ""}
-                  onChange={(e) =>
-                    setNuevoProd({ ...nuevoProd, codigo_barras: e.target.value })
-                  }
-                  onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-                  inputMode="numeric"
-                  placeholder="Escanealo o escribilo (EAN)"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono"
-                />
+                <CamposCodigos prod={nuevoProd} setProd={setNuevoProd} productoId={editandoId} />
               </div>
               <div className="sm:col-span-2">
                 <label className="block font-bold text-slate-700 mb-1">
@@ -892,5 +927,230 @@ export default function CatalogoPage() {
         </div>
       )}
     </div>
+  );
+}
+
+const campoChico = "w-full px-3 py-2 rounded-xl border border-slate-300";
+
+/**
+ * Código de barras principal (el de la unidad que se vende) y códigos extra de caja,
+ * bulto o display, cada uno con cuántas unidades suma al escanearlo.
+ */
+function CamposCodigos({ prod, setProd, productoId }) {
+  const codigos = prod.codigos || [];
+  const cambiarExtra = (i, k, v) => setProd({ ...prod, codigos: codigos.map((c, j) => (j === i ? { ...c, [k]: v } : c)) });
+  return (
+    <div className="space-y-2">
+      <label className="block font-bold text-slate-700" htmlFor="codigo-principal">
+        Código de barras (opcional)
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="codigo-principal"
+          value={prod.codigo_barras || ""}
+          onChange={(e) => setProd({ ...prod, codigo_barras: e.target.value })}
+          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+          inputMode="numeric"
+          placeholder="Escanealo o escribilo (EAN)"
+          className={`${campoChico} font-mono flex-1 min-w-0`}
+        />
+        <EscanerCamara onLeer={(c) => setProd((p) => ({ ...p, codigo_barras: c }))} />
+      </div>
+      {!String(prod.codigo_barras || "").trim() && productoId && (
+        <button
+          type="button"
+          onClick={() => setProd({ ...prod, codigo_barras: codigoInterno(productoId) })}
+          className="text-xs font-semibold text-indigo-700 hover:underline cursor-pointer"
+        >
+          No tiene código de fábrica: usar un código interno ({codigoInterno(productoId)})
+        </button>
+      )}
+
+      {codigos.length > 0 && (
+        <div className="space-y-2 pt-1">
+          <p className="text-xs text-slate-500">Códigos de caja o bulto: cada lectura suma las unidades que pongas.</p>
+          <div className="grid grid-cols-[1fr_4.5rem_auto] sm:grid-cols-[1fr_5rem_9rem_auto] gap-2 text-[11px] font-semibold text-slate-500" aria-hidden="true">
+            <span>Código</span>
+            <span className="text-right">Suma</span>
+            <span className="hidden sm:block">Descripción</span>
+            <span className="w-8" />
+          </div>
+          {codigos.map((c, i) => (
+            <div key={i} className="grid grid-cols-[1fr_4.5rem_auto] sm:grid-cols-[1fr_5rem_9rem_auto] gap-2 items-center">
+              <input
+                aria-label={`Código extra ${i + 1}`}
+                value={c.codigo}
+                onChange={(e) => cambiarExtra(i, "codigo", e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                placeholder="Código de la caja"
+                className={`${campoChico} font-mono min-w-0`}
+              />
+              <input
+                aria-label="Unidades que suma"
+                type="number"
+                min="1"
+                value={c.cantidad}
+                onChange={(e) => cambiarExtra(i, "cantidad", e.target.value)}
+                className={`${campoChico} text-right`}
+                title="Unidades que suma cada lectura"
+              />
+              <input
+                aria-label="Descripción"
+                value={c.descripcion || ""}
+                onChange={(e) => cambiarExtra(i, "descripcion", e.target.value)}
+                placeholder="Caja x 12"
+                maxLength={40}
+                className={`${campoChico} hidden sm:block`}
+              />
+              <button
+                type="button"
+                onClick={() => setProd({ ...prod, codigos: codigos.filter((_, j) => j !== i) })}
+                className="p-2 text-slate-500 hover:text-red-600 cursor-pointer"
+                aria-label="Quitar código"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {codigos.length < 10 && (
+        <button
+          type="button"
+          onClick={() => setProd({ ...prod, codigos: [...codigos, { codigo: "", cantidad: 12, descripcion: "" }] })}
+          className="text-xs font-semibold text-indigo-700 hover:underline cursor-pointer"
+        >
+          + Agregar código de caja o bulto
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Imprimir etiquetas con código de barras (A4) y dar código interno a los que no tienen. */
+function DialogoEtiquetas({ productos, categorias, onCerrar, onCodigosGenerados }) {
+  const toast = useToast();
+  const [que, setQue] = useState(productos.length ? "pagina" : "todo");
+  const [categoria, setCategoria] = useState("");
+  const [precio, setPrecio] = useState("");
+  const [tam, setTam] = useState("chica");
+  const [copias, setCopias] = useState(1);
+  const [trabajando, setTrabajando] = useState(false);
+  const sinCodigo = productos.filter((p) => !String(p.codigo_barras || "").trim()).length;
+
+  const imprimir = async () => {
+    if (que === "categoria" && !categoria) return toast.error("Elegí la categoría");
+    setTrabajando(true);
+    try {
+      await abrirPdf("/internal/productos/etiquetas", {
+        precio,
+        tam,
+        copias,
+        ...(que === "pagina" ? { ids: productos.map((p) => p.id).join(",") } : {}),
+        ...(que === "categoria" ? { categoria_id: categoria } : {}),
+      });
+    } catch (err) {
+      toast.fromError(err, "No se pudieron armar las etiquetas");
+    } finally {
+      setTrabajando(false);
+    }
+  };
+
+  const darCodigos = async () => {
+    setTrabajando(true);
+    try {
+      const { data } = await api.post("/internal/productos/codigos-internos", {});
+      const r = data.data;
+      toast.success(r.generados ? `${r.generados} artículos tienen ahora código interno` : "Todos los artículos ya tenían código");
+      onCodigosGenerados();
+    } catch (err) {
+      toast.fromError(err, "No se pudieron generar los códigos");
+    } finally {
+      setTrabajando(false);
+    }
+  };
+
+  return (
+    <Dialogo
+      titulo="Etiquetas con código de barras"
+      onCerrar={onCerrar}
+      pie={
+        <>
+          <button type="button" onClick={onCerrar} className="px-4 py-2 border border-slate-300 text-sm cursor-pointer">
+            Cerrar
+          </button>
+          <button
+            type="button"
+            onClick={imprimir}
+            disabled={trabajando}
+            className="px-4 py-2 bg-[#16191D] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+          >
+            {trabajando ? "Armando…" : "Ver e imprimir"}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm">
+        <label className="block">
+          <span className="block text-xs font-semibold text-slate-600 mb-1">Qué artículos</span>
+          <select className={campoChico} value={que} onChange={(e) => setQue(e.target.value)}>
+            {productos.length > 0 && (
+              <option value="pagina">{productos.length === 1 ? "El artículo que estás viendo en la lista" : `Los ${productos.length} que estás viendo en la lista`}</option>
+            )}
+            <option value="categoria">Una categoría</option>
+            <option value="todo">Todo el catálogo (activos)</option>
+          </select>
+        </label>
+        {que === "categoria" && (
+          <label className="block">
+            <span className="block text-xs font-semibold text-slate-600 mb-1">Categoría</span>
+            <select className={campoChico} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+              <option value="">Elegí…</option>
+              {categorias.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="grid grid-cols-3 gap-2">
+          <label className="block">
+            <span className="block text-xs font-semibold text-slate-600 mb-1">Precio</span>
+            <select className={campoChico} value={precio} onChange={(e) => setPrecio(e.target.value)}>
+              <option value="">Sin precio</option>
+              <option value="MAYORISTA">Mayorista</option>
+              <option value="MINORISTA">Minorista</option>
+              <option value="ESPECIAL">Especial</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="block text-xs font-semibold text-slate-600 mb-1">Tamaño</span>
+            <select className={campoChico} value={tam} onChange={(e) => setTam(e.target.value)}>
+              <option value="chica">24 por hoja</option>
+              <option value="grande">10 por hoja</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="block text-xs font-semibold text-slate-600 mb-1">Copias</span>
+            <input type="number" min="1" max="50" className={campoChico} value={copias} onChange={(e) => setCopias(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
+          </label>
+        </div>
+        <p className="text-xs text-slate-500">
+          Se imprimen en hoja A4 común, con líneas de corte. Si un artículo no tiene código de barras, se imprime su SKU, que el lector también encuentra.
+        </p>
+        {sinCodigo > 0 && (
+          <div className="border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+            <p>
+              {sinCodigo === 1 ? "1 artículo de la lista no tiene" : `${sinCodigo} artículos de la lista no tienen`} código de barras. Podés darle un código
+              interno a todos los que no tienen (empieza con 20, no se confunde con productos del mercado).
+            </p>
+            <button type="button" onClick={darCodigos} disabled={trabajando} className="font-semibold text-indigo-700 hover:underline cursor-pointer disabled:opacity-60">
+              Dar código interno a los artículos sin código
+            </button>
+          </div>
+        )}
+      </div>
+    </Dialogo>
   );
 }
