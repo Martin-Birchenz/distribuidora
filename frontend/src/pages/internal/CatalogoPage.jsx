@@ -17,10 +17,12 @@ import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
 import { tieneIA } from "../../utils/roles";
 import { useAuth } from "../../context/AuthContext";
+import { esAdmin } from "../../utils/roles";
 import { Paginador, Dialogo } from "../../components/ui";
 import EscanerCamara from "../../components/EscanerCamara";
 import { codigoInterno } from "../../utils/barras";
 import { abrirPdf } from "../../utils/documentos";
+import { eliminarConDeshacer } from "../../utils/papelera";
 
 const POR_PAGINA = 50;
 
@@ -950,6 +952,20 @@ export default function CatalogoPage() {
             </label>
 
             <div className="flex justify-end gap-2 pt-3 border-t">
+              {editandoId && esAdmin(user?.role) && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (await eliminarConDeshacer({ ruta: `/internal/productos/${editandoId}`, nombre: nuevoProd.nombre, toast, alDeshacer: fetchProductos })) {
+                      cerrarFormulario();
+                      fetchProductos();
+                    }
+                  }}
+                  className="mr-auto px-3 py-2 text-xs font-semibold text-rose-700 hover:underline cursor-pointer"
+                >
+                  Eliminar artículo
+                </button>
+              )}
               <button
                 type="button"
                 onClick={cerrarFormulario}

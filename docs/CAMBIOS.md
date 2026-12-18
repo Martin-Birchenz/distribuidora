@@ -553,3 +553,15 @@ Migración **019** (`019_costos_dolar.sql`, no destructiva, se puede repetir). N
 | Cada artículo puede tener su costo en dólares (ficha del artículo o columna `Costo_USD` de la planilla). Con cotización cargada, el costo en pesos se calcula solo. | `services/catalogo.service.js`, `schemas/catalogo.schema.js`, `CatalogoPage.jsx` |
 | Nueva pestaña "Dólar" en Precios y promos: se carga la cotización (a mano: oficial, mayorista o la del proveedor; no se consulta ningún servicio externo), se ve cómo quedan el costo y los precios de cada artículo en dólares, y se aplica. Opcional: mover los precios manteniendo el margen, con redondeo. Se puede deshacer desde los últimos cambios de precios. Historial de cotizaciones. | `services/dolar.service.js`, `routes/compras.routes.js`, `PreciosPage.jsx` |
 | Quien no puede ver costos tampoco recibe el costo en dólares. | `controllers/catalogo.controller.js` |
+
+## Etapa 32: papelera (rama `mejora/etapa-32-papelera`, sobre la 31)
+
+Migración **020** (`020_papelera.sql`, no destructiva, se puede repetir). Sin ella, eliminar avisa qué falta y gastos y promociones se siguen borrando como antes.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Ahora se pueden eliminar artículos (desde su ficha), comercios (desde el tope de crédito en Cuentas y cobros) y proveedores (desde su ficha). Quedan en la papelera y se pueden restaurar; al eliminar, el aviso trae "Deshacer". Solo Administración. | `services/papelera.service.js`, `routes/internal.routes.js`, `utils/papelera.js`, `CatalogoPage.jsx`, `CuentasCorrientesPage.jsx`, `ProveedoresPage.jsx` |
+| No se elimina lo que está en uso: artículo con stock o en pedidos sin entregar, comercio con saldo o pedidos sin entregar, proveedor con deuda u órdenes sin recibir. El mensaje dice qué hacer (por ejemplo, desactivarlo). | `services/papelera.service.js` |
+| Gastos y promociones borrados también van a la papelera y se pueden restaurar (la promoción vuelve pausada para revisarla; un gasto en efectivo de una caja ya cerrada no se restaura para no cambiar un arqueo). | `services/finanzas.service.js`, `services/promociones.service.js`, `services/papelera.service.js` |
+| Nueva pantalla "Papelera" (Gestión), con filtro por tipo. | `PapeleraPage.jsx` |
+| Al dar de alta un artículo con un SKU que ya existe, el mensaje dice de qué artículo es y si está en la papelera. | `services/catalogo.service.js` |

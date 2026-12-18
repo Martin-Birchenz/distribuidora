@@ -66,7 +66,7 @@ module.exports = function promocionesRoutes() {
   router.delete(
     "/promociones/:id",
     ok(async (req) => {
-      const r = await promociones.eliminar(req.distribuidoraId, id(req));
+      const r = await promociones.eliminar(req.distribuidoraId, id(req), req.user.userId);
       auditar(req, "PROMO_ELIMINADA", "promocion", r.id, "");
       return r;
     }, "Promoción eliminada"),

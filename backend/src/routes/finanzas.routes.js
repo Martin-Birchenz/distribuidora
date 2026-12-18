@@ -54,7 +54,7 @@ module.exports = function finanzasRoutes() {
   router.delete(
     "/gastos/:id",
     ok(async (req) => {
-      const r = await finanzas.borrarGasto(req.distribuidoraId, id(req));
+      const r = await finanzas.borrarGasto(req.distribuidoraId, id(req), req.user.userId);
       auditar(req, "GASTO_BORRADO", "gasto", r.id, "");
       return r;
     }, "Gasto borrado"),

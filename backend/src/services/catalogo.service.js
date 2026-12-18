@@ -189,6 +189,17 @@ class CatalogoService {
       e.codigo = "FALTA_MIGRACION";
       throw e;
     }
+    // SKU repetido: decir de qué artículo es (y si está en la papelera, cómo recuperarlo)
+    const [[mismoSku]] = await pool.query(`SELECT nombre, deleted_at FROM productos WHERE distribuidora_id = ? AND sku = ? LIMIT 1`, [distribuidoraId, data.sku]);
+    if (mismoSku) {
+      const e = new Error(
+        mismoSku.deleted_at
+          ? `El SKU ${data.sku} es de «${mismoSku.nombre}», que está en la papelera. Restauralo desde Papelera o usá otro SKU.`
+          : `El SKU ${data.sku} ya es de «${mismoSku.nombre}».`,
+      );
+      e.statusCode = 409;
+      throw e;
+    }
     // Los códigos se validan antes de crear: si no, el artículo quedaba creado sin código y con error
     const codigosNuevos = [data.codigo_barras, ...(data.codigos || []).map((c) => c.codigo)].filter(Boolean);
     if (new Set(codigosNuevos).size !== codigosNuevos.length) {

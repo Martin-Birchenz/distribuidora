@@ -2,6 +2,7 @@ const { z } = require("zod");
 const pool = require("../config/db");
 const { existenTablas } = require("../utils/esquema");
 const { patronLike } = require("../utils/paginacion");
+const { textoPromo } = require("../utils/promos");
 
 /**
  * Promociones (descuento por cantidad / escalas / lleva X paga Y) y bonificación por comercio.
@@ -189,9 +190,12 @@ class PromocionesService {
   }
 
   /** Los pedidos guardan el texto de la promo, así que borrarla no cambia nada de lo ya vendido. */
-  async eliminar(distribuidoraId, id) {
-    const [res] = await pool.query(`DELETE FROM promociones WHERE id = ? AND distribuidora_id = ?`, [id, distribuidoraId]);
-    if (!res.affectedRows) throw httpError(404, "Promoción no encontrada");
+  async eliminar(distribuidoraId, id, userId = null) {
+    const [[promo]] = await pool.query(`SELECT * FROM promociones WHERE id = ? AND distribuidora_id = ?`, [id, distribuidoraId]);
+    if (!promo) throw httpError(404, "Promoción no encontrada");
+    // Queda una copia en la papelera (migración 020) para poder restaurarla
+    await require("./papelera.service").guardarCopia(pool, distribuidoraId, userId, "PROMOCION", promo.nombre || textoPromo(promo), promo);
+    await pool.query(`DELETE FROM promociones WHERE id = ? AND distribuidora_id = ?`, [id, distribuidoraId]);
     return { id };
   }
 
