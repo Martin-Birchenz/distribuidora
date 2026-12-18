@@ -16,6 +16,12 @@ const etiqueta = "block text-xs font-semibold text-slate-600 mb-1";
 const nombre = (p) => p?.nombre_fantasia || p?.razon_social || "";
 const pct = (n) => (n === null || n === undefined ? "—" : `${n > 0 ? "+" : ""}${Number(n).toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`);
 
+// Días en que pasa el proveedor (1 lunes … 7 domingo)
+const DIAS_CORTOS = ["", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+const hoyDia = () => new Date().getDay() || 7;
+const diasDe = (v) => String(v || "").split(",").filter(Boolean).map(Number);
+const pasaHoy = (p) => diasDe(p.dias_visita).includes(hoyDia());
+
 // ───────────────────────── Alta / edición ─────────────────────────
 function FormProveedor({ inicial, onGuardado, onCerrar }) {
   const toast = useToast();
@@ -38,6 +44,8 @@ function FormProveedor({ inicial, onGuardado, onCerrar }) {
       plazo_pago_dias: Number(f.plazo_pago_dias || 0),
       demora_entrega_dias: Number(f.demora_entrega_dias || 0),
       notas: f.notas || null,
+      // Solo si cambió: necesita la migración 014
+      ...((f.dias_visita || "") !== (inicial?.dias_visita || "") ? { dias_visita: f.dias_visita || null } : {}),
     };
     const req = inicial ? api.patch(`/internal/proveedores/${inicial.id}`, cuerpo) : api.post("/internal/proveedores", { ...cuerpo, saldo_inicial: f.saldo_inicial || 0 });
     req
@@ -92,6 +100,31 @@ function FormProveedor({ inicial, onGuardado, onCerrar }) {
           <span className={etiqueta}>Demora de entrega (días)</span>
           <input type="number" min="0" className={campo} value={f.demora_entrega_dias} onChange={set("demora_entrega_dias")} />
         </label>
+        <fieldset className="sm:col-span-2">
+          <legend className={etiqueta}>¿Qué días pasa? (te avisamos ese día)</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {[1, 2, 3, 4, 5, 6, 7].map((d) => {
+              const elegidos = diasDe(f.dias_visita);
+              const on = elegidos.includes(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() =>
+                    setF((x) => ({
+                      ...x,
+                      dias_visita: (on ? elegidos.filter((e) => e !== d) : [...elegidos, d]).sort().join(","),
+                    }))
+                  }
+                  className={`h-9 px-3 border text-sm cursor-pointer ${on ? "bg-[#16191D] text-white border-[#16191D]" : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50"}`}
+                >
+                  {DIAS_CORTOS[d]}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
         {!inicial && (
           <label className="sm:col-span-2">
             <span className={etiqueta}>¿Le debés algo hoy? (saldo inicial)</span>
@@ -851,9 +884,16 @@ export default function ProveedoresPage() {
                     onClick={() => setParams({ id: String(p.id) })}
                     className={`w-full text-left px-3 py-2.5 cursor-pointer ${actual?.id === p.id ? "bg-indigo-50 border-l-4 border-l-indigo-600" : "hover:bg-slate-50"}`}
                   >
-                    <div className={`text-sm font-semibold truncate ${p.is_active ? "text-slate-900" : "text-slate-400"}`}>{nombre(p)}</div>
+                    <div className={`flex items-center gap-2 text-sm font-semibold ${p.is_active ? "text-slate-900" : "text-slate-400"}`}>
+                      <span className="truncate">{nombre(p)}</span>
+                      {pasaHoy(p) && <span className="shrink-0 text-[10.5px] font-bold uppercase tracking-wide bg-[#F97316] text-[#16191D] px-1.5">Hoy pasa</span>}
+                    </div>
                     <div className="flex justify-between text-xs text-slate-500 mt-0.5">
-                      <span>{p.items_lista ? `${p.items_lista} en lista` : "sin lista"}{p.ordenes_abiertas ? ` · ${p.ordenes_abiertas} orden(es)` : ""}</span>
+                      <span>
+                        {p.items_lista ? `${p.items_lista} en lista` : "sin lista"}
+                        {p.ordenes_abiertas ? ` · ${p.ordenes_abiertas} ${p.ordenes_abiertas === 1 ? "orden" : "órdenes"}` : ""}
+                        {p.dias_visita ? ` · pasa ${diasDe(p.dias_visita).map((d) => DIAS_CORTOS[d].toLowerCase()).join(", ")}` : ""}
+                      </span>
                       {p.saldo > 0 && <span className="cifra text-slate-800">$ {importe(p.saldo)}</span>}
                     </div>
                   </button>

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
+import { ListaAvisos } from "../../components/Avisos";
 import api from "../../config/api.js";
 import { PrimerosPasos, VencimientosProveedores } from "../../components/PrimerosPasos";
 
 export default function DashboardPage() {
+  const { avisos } = useOutletContext() || {};
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -48,6 +50,14 @@ export default function DashboardPage() {
         </p>
       </div>
 
+      {avisos?.cargado && (
+        <section aria-labelledby="titulo-atender">
+          <h2 id="titulo-atender" className="font-['Archivo_Narrow'] uppercase tracking-[0.04em] font-bold text-slate-900 mb-2">
+            Lo que hay para atender
+          </h2>
+          <ListaAvisos avisos={avisos.avisos} />
+        </section>
+      )}
       <PrimerosPasos />
       <VencimientosProveedores />
 

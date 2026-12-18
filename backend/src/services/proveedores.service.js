@@ -3,6 +3,7 @@ const pool = require("../config/db");
 const { leerPlanilla } = require("../utils/planilla");
 const { pickCol, parseNumeroFlexible } = require("../schemas/catalogo.schema");
 const { patronLike } = require("../utils/paginacion");
+const { existeColumna } = require("../utils/esquema");
 const precios = require("./precios.service");
 
 /**
@@ -11,9 +12,10 @@ const precios = require("./precios.service");
  * cuenta corriente con el proveedor y vencimientos.
  */
 
-function httpError(status, message) {
+function httpError(status, message, extra = {}) {
   const e = new Error(message);
   e.statusCode = status;
+  Object.assign(e, extra);
   return e;
 }
 const r2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -31,6 +33,13 @@ const proveedorSchema = z.object({
   demora_entrega_dias: z.coerce.number().int().min(0).max(120).optional(),
   notas: z.string().trim().max(500).optional().nullable(),
   is_active: z.boolean().optional(),
+  // Días en que pasa (migración 014): "1,4" = lunes y jueves
+  dias_visita: z
+    .string()
+    .trim()
+    .regex(/^([1-7](,[1-7])*)?$/, "Días de visita inválidos")
+    .optional()
+    .nullable(),
 });
 
 const pagoSchema = z.object({
@@ -40,7 +49,14 @@ const pagoSchema = z.object({
   observaciones: z.string().trim().max(255).optional().nullable(),
 });
 
-const CAMPOS_EDITABLES = Object.keys(proveedorSchema.shape);
+const CAMPOS_EDITABLES = Object.keys(proveedorSchema.shape).filter((c) => c !== "dias_visita");
+
+/** Ordena y limpia los días ("4,1,1" → "1,4"); vacío → null. */
+const normalizarDias = (v) => {
+  if (!v) return null;
+  const dias = [...new Set(String(v).split(",").map(Number))].filter((n) => n >= 1 && n <= 7).sort();
+  return dias.length ? dias.join(",") : null;
+};
 
 // Columnas que se reconocen en la lista del proveedor
 const ALIAS = {
@@ -169,6 +185,9 @@ class ProveedoresService {
           userId,
         });
       }
+      if (data.dias_visita && (await existeColumna("proveedores", "dias_visita"))) {
+        await conn.query(`UPDATE proveedores SET dias_visita = ? WHERE id = ?`, [normalizarDias(data.dias_visita), res.insertId]);
+      }
       await conn.commit();
       return this.obtener(distribuidoraId, res.insertId);
     } catch (err) {
@@ -182,6 +201,17 @@ class ProveedoresService {
   async actualizar(distribuidoraId, id, body) {
     const data = proveedorSchema.partial().parse(body);
     const campos = CAMPOS_EDITABLES.filter((c) => data[c] !== undefined);
+    if (data.dias_visita !== undefined) {
+      if (!(await existeColumna("proveedores", "dias_visita"))) {
+        throw httpError(503, "Para guardar los días de visita hay que aplicar la migración 014", { codigo: "FALTA_MIGRACION" });
+      }
+      const [r] = await pool.query(`UPDATE proveedores SET dias_visita = ? WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL`, [
+        normalizarDias(data.dias_visita),
+        id,
+        distribuidoraId,
+      ]);
+      if (r.affectedRows === 0) throw httpError(404, "Proveedor no encontrado");
+    }
     if (campos.length === 0) return this.obtener(distribuidoraId, id);
     const [res] = await pool.query(
       `UPDATE proveedores SET ${campos.map((c) => `${c} = ?`).join(", ")} WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL`,

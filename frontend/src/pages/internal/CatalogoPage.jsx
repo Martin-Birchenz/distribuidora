@@ -59,7 +59,7 @@ export default function CatalogoPage() {
   const [categorias, setCategorias] = useState([]);
   const [params] = useSearchParams();
   const [q, setQ] = useState(() => params.get("q") || "");
-  const [filtroStock, setFiltroStock] = useState("");
+  const [filtroStock, setFiltroStock] = useState(() => (["bajo", "sin"].includes(params.get("stock")) ? params.get("stock") : ""));
   const [pagina, setPagina] = useState(1);
   const [info, setInfo] = useState({ total: 0, paginas: 1, por_pagina: POR_PAGINA });
   const [loading, setLoading] = useState(true);

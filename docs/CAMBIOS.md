@@ -484,3 +484,16 @@ Requiere la migración **013** (`013_codigos_barras.sql`, no destructiva, se pue
 | La planilla de importación acepta el código de la caja y sus unidades (`Codigo_Caja`, `Unidades_Caja`, también `DUN`, `unidades_por_bulto`, etc.). | `schemas/catalogo.schema.js`, `services/catalogo.service.js`, `controllers/catalogo.controller.js` |
 | Arreglo: al dar de alta un artículo con un código ya usado, el artículo quedaba creado sin código aunque la pantalla mostraba error. Ahora se valida antes de crear. | `services/catalogo.service.js` |
 | Arreglo: los avisos de "falta migración" que venían de algunos servicios no llegaban a la pantalla como aviso. | `middlewares/error.middleware.js` |
+
+## Etapa 26: avisos del día (rama `mejora/etapa-26-avisos`)
+
+Migración opcional **014** (`014_proveedor_dias_visita.sql`, no destructiva, se puede repetir): días en que pasa cada proveedor. Sin ella, todo lo demás funciona.
+
+| Cambio | Archivo(s) |
+|---|---|
+| "Avisos del día" en la barra (y campanita en el celular): junta lo pendiente con un número, y cada aviso lleva a la pantalla donde se resuelve. Se actualiza solo cada 3 minutos y al volver a la pestaña. | `services/avisos.service.js`, `components/Avisos.jsx`, `hooks/useAvisos.js`, `layouts/InternalLayout.jsx` |
+| Qué avisa: pedidos esperando aprobación, pedidos para preparar, entregas en la calle (repartidor), artículos sin stock o bajo el mínimo, lotes vencidos o por vencer, cheques para depositar (urgente cuando se acercan los 30 días desde la fecha de pago), facturas de proveedor vencidas o por vencer, proveedores que pasan hoy, comercios pasados de su tope, caja de un día anterior sin cerrar e ingresos del banco sin asignar. | `services/avisos.service.js` |
+| Cada rol ve lo suyo: administración todo; depósito stock, vencimientos, pedidos y proveedores; preventista los comercios pasados de tope; repartidor sus entregas. Si un módulo no tiene su migración, su aviso no aparece. | `services/avisos.service.js` |
+| El tablero muestra arriba "Lo que hay para atender". | `DashboardPage.jsx` |
+| Proveedores: elegir qué días pasa; en la lista se ve "Hoy pasa". | `services/proveedores.service.js`, `ProveedoresPage.jsx` |
+| Catálogo abre filtrado desde el aviso (`?stock=sin` / `?stock=bajo`). | `CatalogoPage.jsx` |
