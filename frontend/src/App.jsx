@@ -38,6 +38,7 @@ const FacturacionPage = lazy(() => import("./pages/internal/FacturacionPage"));
 const ChequesPage = lazy(() => import("./pages/internal/ChequesPage"));
 const ComisionesPage = lazy(() => import("./pages/internal/ComisionesPage"));
 const PresupuestosPage = lazy(() => import("./pages/internal/PresupuestosPage"));
+const PapeleraPage = lazy(() => import("./pages/internal/PapeleraPage"));
 const PreciosPage = lazy(() => import("./pages/internal/PreciosPage"));
 const DepositoPage = lazy(() => import("./pages/internal/DepositoPage"));
 const CajaPage = lazy(() => import("./pages/internal/FinanzasPage"));
@@ -176,6 +177,14 @@ export default function App() {
                   element={
                     <Seccion id="catalogo">
                       <CatalogoPage />
+                    </Seccion>
+                  }
+                />
+                <Route
+                  path="papelera"
+                  element={
+                    <Seccion id="papelera">
+                      <PapeleraPage />
                     </Seccion>
                   }
                 />

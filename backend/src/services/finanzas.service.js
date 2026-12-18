@@ -257,8 +257,8 @@ class FinanzasService {
   }
 
   /** Un gasto en efectivo de una caja ya cerrada no se borra: cambiaría un arqueo hecho. */
-  async borrarGasto(distribuidoraId, id) {
-    const [[g]] = await pool.query(`SELECT id, medio_pago, created_at FROM gastos WHERE id = ? AND distribuidora_id = ?`, [id, distribuidoraId]);
+  async borrarGasto(distribuidoraId, id, userId = null) {
+    const [[g]] = await pool.query(`SELECT * FROM gastos WHERE id = ? AND distribuidora_id = ?`, [id, distribuidoraId]);
     if (!g) throw httpError(404, "Gasto no encontrado");
     if (g.medio_pago === "EFECTIVO") {
       const s = await this._abierta(distribuidoraId);
@@ -266,6 +266,16 @@ class FinanzasService {
         throw httpError(409, "Ese gasto en efectivo ya está en una caja cerrada: cargá un movimiento que lo compense");
       }
     }
+    // Queda una copia en la papelera (migración 020) para poder restaurarlo
+    const fecha = iso(g.fecha);
+    await require("./papelera.service").guardarCopia(
+      pool,
+      distribuidoraId,
+      userId,
+      "GASTO",
+      `${g.categoria}${g.descripcion ? ` · ${g.descripcion}` : ""} · $${Number(g.monto).toLocaleString("es-AR")} (${fecha.split("-").reverse().join("/")})`,
+      { ...g, fecha, monto: Number(g.monto) },
+    );
     await pool.query(`DELETE FROM gastos WHERE id = ? AND distribuidora_id = ?`, [id, distribuidoraId]);
     return { id };
   }

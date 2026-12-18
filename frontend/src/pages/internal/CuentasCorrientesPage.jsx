@@ -18,6 +18,7 @@ import { chequeVacio, chequesCompletos, chequesIncompletos, totalCheques } from 
 import { useAuth } from "../../context/AuthContext";
 import { esAdmin } from "../../utils/roles";
 import CobranzaAntiguedad from "../../components/Cobranza";
+import { eliminarConDeshacer } from "../../utils/papelera";
 
 const VISTAS = [
   ["cobros", "Cobros y saldos"],
@@ -528,6 +529,22 @@ function CobrosYSaldos() {
               >
                 {guardandoTope ? "Guardando..." : "Guardar Límite"}
               </button>
+              {esAdmin(user?.role) && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const c = editandoCliente;
+                    if (await eliminarConDeshacer({ ruta: `/internal/clientes/${c.id}`, nombre: c.nombre_fantasia, toast, alDeshacer: cargarResumen })) {
+                      setEditandoCliente(null);
+                      if (String(clienteId) === String(c.id)) seleccionarComercio("");
+                      cargarResumen();
+                    }
+                  }}
+                  className="w-full py-1.5 text-xs font-semibold text-rose-700 hover:underline cursor-pointer"
+                >
+                  Eliminar comercio (solo sin saldo ni pedidos pendientes)
+                </button>
+              )}
             </form>
           </div>
         </div>

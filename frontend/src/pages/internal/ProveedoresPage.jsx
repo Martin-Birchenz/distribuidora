@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
 import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import BuscarArticulo from "../../components/BuscarArticulo";
+import { eliminarConDeshacer } from "../../utils/papelera";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
 import { importe, fechaCorta, fechaDia } from "../../utils/formato";
 import { esAdmin } from "../../utils/roles";
@@ -558,7 +559,7 @@ function RegistrarPago({ proveedor, onListo, onCerrar }) {
 }
 
 // ───────────────────────── Ficha ─────────────────────────
-function Ficha({ proveedor, onCambio }) {
+function Ficha({ proveedor, onCambio, onEliminado }) {
   const toast = useToast();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -634,6 +635,19 @@ function Ficha({ proveedor, onCambio }) {
         {admin && (
           <button type="button" className={btn.suave} onClick={() => setDialogo("editar")}>
             Editar datos
+          </button>
+        )}
+        {admin && (
+          <button
+            type="button"
+            className="ml-auto px-2 text-xs font-semibold text-rose-700 hover:underline cursor-pointer"
+            onClick={async () => {
+              if (await eliminarConDeshacer({ ruta: `/internal/proveedores/${proveedor.id}`, nombre: nombre(proveedor), toast, alDeshacer: onCambio })) {
+                onEliminado?.();
+              }
+            }}
+          >
+            Eliminar proveedor
           </button>
         )}
       </div>
@@ -908,7 +922,15 @@ export default function ProveedoresPage() {
                   ← Todos los proveedores
                 </button>
               )}
-              <Ficha key={actual.id} proveedor={actual} onCambio={cargar} />
+              <Ficha
+                key={actual.id}
+                proveedor={actual}
+                onCambio={cargar}
+                onEliminado={() => {
+                  setParams({});
+                  cargar();
+                }}
+              />
             </div>
           )}
         </div>

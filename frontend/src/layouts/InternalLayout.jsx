@@ -18,6 +18,7 @@ import {
   Route,
   Search,
   Bell,
+  Trash2,
   FileText,
   Settings,
   ShoppingCart,
@@ -91,6 +92,7 @@ const GRUPOS = [
       { id: "inteligencia", to: "/app/inteligencia", label: "Inteligencia", icono: BrainCircuit },
       { id: "usuarios", to: "/app/usuarios", label: "Equipo", icono: Users },
       { id: "configuracion", to: "/app/configuracion", label: "Configuración", icono: Settings },
+      { id: "papelera", to: "/app/papelera", label: "Papelera", icono: Trash2 },
     ],
   },
 ];

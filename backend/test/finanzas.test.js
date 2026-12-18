@@ -83,7 +83,7 @@ test("gastos: validación, y un gasto en efectivo de una caja cerrada no se borr
   h.db.on(/^INSERT INTO gastos/, { insertId: 8 });
   res = await h.request("POST", "/internal/gastos", { token: admin(), body: { fecha: "2026-12-16", categoria: "Combustible", monto: 45000, medio_pago: "TARJETA", camion: "Camión 1" } });
   assert.equal(res.status, 201);
-  h.db.on(/SELECT id, medio_pago, created_at FROM gastos/, [{ id: 2, medio_pago: "EFECTIVO", created_at: new Date("2026-12-15T15:00:00Z") }]);
+  h.db.on(/SELECT \* FROM gastos WHERE id = \?/, [{ id: 2, medio_pago: "EFECTIVO", created_at: new Date("2026-12-15T15:00:00Z") }]);
   res = await h.request("DELETE", "/internal/gastos/2", { token: admin() });
   assert.equal(res.status, 409);
   assert.equal(h.db.queries(/^DELETE FROM gastos/).length, 0);

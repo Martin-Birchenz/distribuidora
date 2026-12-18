@@ -857,6 +857,44 @@ router.patch("/usuarios/:id", soloAdmin, async (req, res, next) => {
   }
 });
 
+// Papelera (migración 020): eliminar artículos, comercios y proveedores, y restaurar
+const papelera = () => require("../services/papelera.service");
+for (const [ruta, tipo] of [
+  ["productos", "PRODUCTO"],
+  ["clientes", "COMERCIO"],
+  ["proveedores", "PROVEEDOR"],
+]) {
+  router.delete(`/${ruta}/:id`, soloAdmin, async (req, res, next) => {
+    try {
+      const id = Number.parseInt(req.params.id, 10);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ success: false, message: "Identificador inválido" });
+      const r = await papelera().eliminar(req.distribuidoraId, req.user.userId, tipo, id);
+      auditar(req, "ELIMINADO", tipo.toLowerCase(), id, `${r.nombre} (a la papelera)`);
+      return sendSuccess(res, r, `${r.nombre} quedó en la papelera`);
+    } catch (error) {
+      next(error);
+    }
+  });
+}
+router.get("/papelera", soloAdmin, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await papelera().listar(req.distribuidoraId));
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/papelera/:id/restaurar", soloAdmin, async (req, res, next) => {
+  try {
+    const id = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ success: false, message: "Identificador inválido" });
+    const r = await papelera().restaurar(req.distribuidoraId, req.user.userId, id);
+    auditar(req, "RESTAURADO", r.tipo.toLowerCase(), r.id, `${r.tipo_texto}: ${r.nombre}`);
+    return sendSuccess(res, r, `${r.tipo_texto} restaurado`);
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Permisos finos (migración 017): los míos, y los de cada usuario para Administración
 router.get("/mis-permisos", async (req, res, next) => {
   try {
