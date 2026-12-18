@@ -17,6 +17,7 @@ import {
   Receipt,
   Route,
   Search,
+  Bell,
   Settings,
   ShoppingCart,
   Truck,
@@ -37,6 +38,8 @@ import { useToast } from "../components/ToastProvider";
 import { useBandejaPedidos } from "../hooks/useBandejaPedidos";
 import { MarcaIcono, MarcaLogo } from "../components/Marca";
 import BuscadorRapido from "../components/BuscadorRapido";
+import { PanelAvisos } from "../components/Avisos";
+import { useAvisos } from "../hooks/useAvisos";
 
 /**
  * Secciones agrupadas por cómo trabaja una distribuidora:
@@ -126,7 +129,7 @@ function useEnLinea() {
 const esMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "");
 
 /** Contenido de la barra: se usa fija en escritorio y como cajón en el celular. */
-function ContenidoBarra({ grupos, colapsada, puedeVender, pendientes, onNavegar, onBuscar, user, onSalir, onVolverSuperAdmin }) {
+function ContenidoBarra({ grupos, colapsada, puedeVender, pendientes, onNavegar, onBuscar, user, onSalir, onVolverSuperAdmin, avisos, onAvisos }) {
   const claseItem = ({ isActive }) =>
     `group relative flex items-center gap-3 h-9 rounded-[3px] text-[13.5px] transition-colors ${
       colapsada ? "justify-center px-0" : "px-2.5"
@@ -191,6 +194,29 @@ function ContenidoBarra({ grupos, colapsada, puedeVender, pendientes, onNavegar,
             </>
           )}
           {colapsada && <span className="sr-only">Buscar</span>}
+        </button>
+        <button
+          type="button"
+          onClick={onAvisos}
+          title="Avisos del día"
+          className={`relative w-full flex items-center gap-2 h-9 rounded-[3px] border border-[#2F353D] text-[#B5BBC3] hover:text-white hover:border-[#4A515B] text-[13px] cursor-pointer ${
+            colapsada ? "justify-center" : "px-2.5"
+          }`}
+        >
+          <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />
+          {!colapsada && <span className="flex-1 text-left">Avisos del día</span>}
+          {avisos.total > 0 && (
+            <span
+              className={`cifra text-[11px] font-bold min-w-5 h-5 px-1 rounded-full flex items-center justify-center ${
+                avisos.pendientes > 0 ? "bg-[#F97316] text-[#16191D]" : "bg-[#2F353D] text-[#E5E7EB]"
+              } ${colapsada ? "absolute -top-1.5 -right-1.5" : ""}`}
+            >
+              {avisos.total}
+            </span>
+          )}
+          <span className="sr-only">
+            {avisos.total ? `${avisos.total} avisos, ${avisos.pendientes} para resolver` : "sin avisos"}
+          </span>
         </button>
       </div>
 
@@ -313,6 +339,8 @@ export default function InternalLayout() {
     [toast],
   );
   const bandeja = useBandejaPedidos(user, { onEnviados: alEnviar });
+  const avisos = useAvisos(Boolean(user?.distribuidoraId || user?.role !== "SUPERADMIN"));
+  const [panelAvisos, setPanelAvisos] = useState(false);
 
   const grupos = GRUPOS.map((g) => ({ ...g, items: g.items.filter((m) => puedeVerSeccion(user, m.id)) })).filter(
     (g) => g.items.length > 0,
@@ -396,6 +424,11 @@ export default function InternalLayout() {
     },
     onSalir: salir,
     onVolverSuperAdmin: volverSuperAdmin,
+    avisos: { total: avisos.avisos.length, pendientes: avisos.pendientes },
+    onAvisos: () => {
+      setCajon(false);
+      setPanelAvisos(true);
+    },
   };
 
   return (
@@ -435,6 +468,24 @@ export default function InternalLayout() {
         <button type="button" onClick={() => setBuscador(true)} className="p-2 rounded hover:bg-[#22262B] cursor-pointer" aria-label="Buscar">
           <Search className="w-5 h-5" />
         </button>
+        <button
+          type="button"
+          onClick={() => setPanelAvisos(true)}
+          className="relative p-2 rounded hover:bg-[#22262B] cursor-pointer"
+          aria-label={avisos.avisos.length ? `Avisos del día: ${avisos.avisos.length}` : "Avisos del día"}
+        >
+          <Bell className="w-5 h-5" />
+          {avisos.avisos.length > 0 && (
+            <span
+              className={`absolute top-0.5 right-0.5 cifra text-[10px] font-bold min-w-4 h-4 px-0.5 rounded-full flex items-center justify-center ${
+                avisos.pendientes > 0 ? "bg-[#F97316] text-[#16191D]" : "bg-[#4A515B] text-white"
+              }`}
+              aria-hidden="true"
+            >
+              {avisos.avisos.length}
+            </span>
+          )}
+        </button>
         {puedeVender && (
           <NavLink to="/app/preventa" className="h-8 px-2.5 rounded-[3px] bg-[#F97316] text-[#16191D] font-semibold text-[13px] flex items-center gap-1">
             <Plus className="w-4 h-4" aria-hidden="true" /> Pedido
@@ -462,7 +513,7 @@ export default function InternalLayout() {
 
       <div className="flex-1 min-w-0 flex flex-col min-h-screen lg:min-h-0">
         <main key={location.pathname} className="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-4 lg:p-6">
-          <Outlet context={{ bandeja }} />
+          <Outlet context={{ bandeja, avisos }} />
         </main>
 
         <footer className="print:hidden border-t border-slate-300 bg-[#E4E4E0] text-slate-600 font-mono text-[11px] flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-1.5 lg:sticky lg:bottom-0">
@@ -483,6 +534,7 @@ export default function InternalLayout() {
         </footer>
       </div>
 
+      {panelAvisos && <PanelAvisos avisos={avisos.avisos} onCerrar={() => setPanelAvisos(false)} onRecargar={avisos.recargar} />}
       {buscador && <BuscadorRapido onCerrar={() => setBuscador(false)} secciones={secciones} acciones={acciones} />}
     </div>
   );

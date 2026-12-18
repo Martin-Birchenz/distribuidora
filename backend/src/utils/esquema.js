@@ -21,6 +21,21 @@ async function existenTablas(tablas) {
   return ok;
 }
 
+/** Igual que existenTablas, para una columna agregada por una migración (ALTER TABLE). */
+async function existeColumna(tabla, columna) {
+  const clave = `col:${tabla}.${columna}`;
+  const c = cache.get(clave);
+  if (c && (c.ok || Date.now() - c.en < 60_000)) return c.ok;
+  const [rows] = await pool.query(
+    `SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+    [tabla, columna],
+  );
+  const ok = Number(rows[0]?.n) === 1;
+  cache.set(clave, { ok, en: Date.now() });
+  return ok;
+}
+
 function requiereMigracion(tablas, migracion) {
   return async (req, res, next) => {
     try {
@@ -38,4 +53,4 @@ function requiereMigracion(tablas, migracion) {
 
 const _limpiarCache = () => cache.clear();
 
-module.exports = { existenTablas, requiereMigracion, _limpiarCache };
+module.exports = { existenTablas, existeColumna, requiereMigracion, _limpiarCache };

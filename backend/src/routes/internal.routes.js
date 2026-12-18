@@ -578,6 +578,15 @@ router.post(
 );
 
 // Dashboard Ejecutivo
+
+// Avisos del día: todo lo pendiente, según el rol
+router.get("/avisos", async (req, res, next) => {
+  try {
+    return res.json({ success: true, data: await require("../services/avisos.service").delDia(req.distribuidoraId, req.user.role) });
+  } catch (error) {
+    return next(error);
+  }
+});
 router.get(
   "/dashboard/resumen",
   requireRole("SUPERADMIN", "ADMIN"),
