@@ -105,6 +105,9 @@ class PedidoService {
     // El pedido queda "a aprobar" aunque no supere el crédito (por ejemplo, un número
     // de WhatsApp que no es de ningún comercio cargado)
     revisionObligatoria = false,
+    // Presupuesto aceptado (migración 016): producto_id → { precio, texto } que se respetan
+    // en lugar del precio de lista de hoy. Solo lo usa el paso de presupuesto a pedido.
+    preciosPactados = null,
   }) {
     // Pedidos tomados sin conexión: si la referencia ya llegó, se devuelve el
     // mismo pedido en lugar de cargarlo dos veces (reintentos tras cortes de señal)
@@ -198,7 +201,7 @@ class PedidoService {
         }
         if (conDepositos) await depositosService.exigir(connection, distribuidoraId, prod, deposito, item.cantidad);
 
-        const calculo = precioRenglon({
+        let calculo = precioRenglon({
           producto: prod,
           cantidad: item.cantidad,
           precio: Number(prod.precio_lista),
@@ -206,6 +209,11 @@ class PedidoService {
           promos,
           bonificacion,
         });
+        const pactado = preciosPactados?.get(prod.id);
+        if (pactado) {
+          const sub = Number((pactado.precio * item.cantidad).toFixed(2));
+          calculo = { ...calculo, precio_unitario: pactado.precio, subtotal: sub, promo: { texto: pactado.texto } };
+        }
         const subtotal = calculo.subtotal;
         totalPedido = Number((totalPedido + subtotal).toFixed(2));
 

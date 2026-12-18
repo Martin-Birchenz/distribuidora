@@ -32,6 +32,10 @@ router.get("/:token", limitador, async (req, res, next) => {
     if (datos.t === "remito") {
       buffer = await documentosPdfService.remito(datos.d, datos.i, datos.f === "ticket" ? "ticket" : "a4");
       nombre = `remito-${datos.i}.pdf`;
+    } else if (datos.t === "presupuesto") {
+      const r = await documentosPdfService.presupuesto(datos.d, datos.i);
+      buffer = r.buffer;
+      nombre = `presupuesto-${r.numero}.pdf`;
     } else if (datos.t === "recibo") {
       buffer = await documentosPdfService.recibo(datos.d, datos.i);
       nombre = `recibo-${datos.i}.pdf`;

@@ -401,7 +401,7 @@ router.post("/documentos/enlace", async (req, res, next) => {
   try {
     const tipo = req.body?.tipo;
     const id = Number.parseInt(req.body?.id, 10);
-    if (!["remito", "recibo", "estado"].includes(tipo) || !Number.isInteger(id) || id <= 0) {
+    if (!["remito", "recibo", "estado", "presupuesto"].includes(tipo) || !Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ success: false, message: "Documento inválido" });
     }
     if (tipo !== "remito" && !["SUPERADMIN", "ADMIN", "PREVENTISTA", "REPARTIDOR"].includes(req.user.role)) {
@@ -418,6 +418,14 @@ router.post("/documentos/enlace", async (req, res, next) => {
         comercio: pedido.cliente_nombre,
         telefono: pedido.cliente_telefono,
         texto: `te enviamos el remito ${pedido.numero_pedido} por $ ${importePdf(pedido.total)}.`,
+      };
+    } else if (tipo === "presupuesto") {
+      const p = await require("../services/presupuestos.service").obtener(req.distribuidoraId, id);
+      const [a, m, d] = p.vence_el.split("-");
+      datos = {
+        comercio: p.cliente,
+        telefono: p.telefono,
+        texto: `te enviamos el presupuesto ${p.numero_texto} por $ ${importePdf(p.total)}, válido hasta el ${d}/${m}/${a}.`,
       };
     } else if (tipo === "recibo") {
       const [[m]] = await pool.query(
@@ -460,6 +468,93 @@ router.post("/documentos/enlace", async (req, res, next) => {
       telefono_whatsapp: numero,
       whatsapp_url: `https://wa.me/${numero || ""}?text=${encodeURIComponent(mensaje)}`,
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Presupuestos (migración 016): administración y preventistas
+const conPresupuestos = requireRole("SUPERADMIN", "ADMIN", "PREVENTISTA");
+const presupuestos = () => require("../services/presupuestos.service");
+const idValido = (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ success: false, message: "Presupuesto inválido" });
+    return null;
+  }
+  return id;
+};
+router.get("/presupuestos", conPresupuestos, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await presupuestos().listar(req.distribuidoraId, { estado: String(req.query.estado || ""), q: String(req.query.q || "") }));
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/presupuestos/calcular", conPresupuestos, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await presupuestos().calcular(req.distribuidoraId, req.user.role, req.body));
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/presupuestos", conPresupuestos, async (req, res, next) => {
+  try {
+    const p = await presupuestos().crear(req.distribuidoraId, req.user.userId, req.user.role, req.body);
+    auditar(req, "PRESUPUESTO_CREAR", "presupuesto", p.id, `${p.numero_texto} para ${p.cliente} por $${p.total.toLocaleString("es-AR")}`);
+    return sendSuccess(res, p, "Presupuesto guardado", 201);
+  } catch (error) {
+    next(error);
+  }
+});
+router.get("/presupuestos/:id", conPresupuestos, async (req, res, next) => {
+  try {
+    const id = idValido(req, res);
+    if (!id) return;
+    return sendSuccess(res, await presupuestos().obtener(req.distribuidoraId, id));
+  } catch (error) {
+    next(error);
+  }
+});
+router.put("/presupuestos/:id", conPresupuestos, async (req, res, next) => {
+  try {
+    const id = idValido(req, res);
+    if (!id) return;
+    const p = await presupuestos().actualizar(req.distribuidoraId, id, req.user.role, req.body);
+    auditar(req, "PRESUPUESTO_EDITAR", "presupuesto", id, `${p.numero_texto}: $${p.total.toLocaleString("es-AR")}`);
+    return sendSuccess(res, p);
+  } catch (error) {
+    next(error);
+  }
+});
+router.patch("/presupuestos/:id/estado", conPresupuestos, async (req, res, next) => {
+  try {
+    const id = idValido(req, res);
+    if (!id) return;
+    const p = await presupuestos().cambiarEstado(req.distribuidoraId, id, req.body);
+    auditar(req, "PRESUPUESTO_ESTADO", "presupuesto", id, `${p.numero_texto}: ${p.estado}`);
+    return sendSuccess(res, p);
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/presupuestos/:id/pedido", conPresupuestos, async (req, res, next) => {
+  try {
+    const id = idValido(req, res);
+    if (!id) return;
+    const r = await presupuestos().pasarAPedido(req.distribuidoraId, id, req.user.userId, req.body, req.user.role);
+    auditar(req, "PRESUPUESTO_A_PEDIDO", "presupuesto", id, `${r.presupuesto.numero_texto} → pedido ${r.pedido.numeroPedido} (precios ${r.precios === "presupuesto" ? "del presupuesto" : "de hoy"})`);
+    return sendSuccess(res, r, "Pedido cargado desde el presupuesto", 201);
+  } catch (error) {
+    next(error);
+  }
+});
+router.get("/presupuestos/:id/pdf", conPresupuestos, async (req, res, next) => {
+  try {
+    const id = idValido(req, res);
+    if (!id) return;
+    const { buffer, numero } = await documentosPdfService.presupuesto(req.distribuidoraId, id);
+    return enviarPdf(res, buffer, `presupuesto-${numero}.pdf`);
   } catch (error) {
     next(error);
   }

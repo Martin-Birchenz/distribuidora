@@ -7,7 +7,7 @@
  */
 const crypto = require("node:crypto");
 
-const TIPOS = new Set(["remito", "recibo", "estado"]);
+const TIPOS = new Set(["remito", "recibo", "estado", "presupuesto"]);
 const DIAS_VALIDEZ = 30;
 
 function secreto() {
