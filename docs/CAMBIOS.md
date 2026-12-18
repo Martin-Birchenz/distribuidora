@@ -445,3 +445,26 @@ Sin migraciones.
 **Límite honesto:** las distancias son en línea recta, no por calles. Para distancias reales por calle haría falta un servicio pago de mapas (no se agregó).
 
 **Verificación:** 192 tests (7 nuevos: optimizador en línea recta y en cuadrado, enlace de Maps, orden automático con y sin ubicación y recorrido habitual, orden manual, ubicación válida, hoja de ruta ordenada con km). Pantalla revisada en celular y escritorio. **No probado contra MySQL real.**
+
+## Etapa 24: revisión general (rama `mejora/etapa-24-revision`)
+
+Se probó el sistema contra una base real (MariaDB 10.11 con `schema.sql` y las 12 migraciones), no solo con pruebas simuladas.
+
+### Cómo se probó
+| Prueba | Resultado |
+|---|---|
+| Recorrido de punta a punta por la API: catálogo, promos, pedidos, remito, reparto, envases, cobranza con cheques, depósito de cheques, conciliación, compras, depósitos y traspasos, ajustes, conteo, caja, rentabilidad, comisiones, factura (vista previa), tablero, portal, bot y permisos por rol. | 21/21 pasos bien, sin errores 500. Queda en `backend/scripts/recorrido-completo.mjs` para repetirlo. |
+| Recorrido de pantallas con los 4 roles (admin, preventista, repartidor, depósito), en computadora (1366 px) y celular (390 px). | Sin errores de consola, sin respuestas fallidas, sin desbordes horizontales. |
+| Migraciones corridas dos veces seguidas sobre la misma base. | Todas pasan. 002 y 003 ahora se pueden repetir sin error. |
+| `npm audit` de producción (backend y frontend). | 0 vulnerabilidades. |
+| Revisión de aislamiento entre distribuidoras (cada UPDATE/DELETE). | Sin hallazgos. |
+
+### Arreglos
+| Cambio | Archivo(s) |
+|---|---|
+| (PR aparte, urgente) Editar un artículo o un cliente ya no pisa stock, costo, unidad, lista, tope ni acceso web con valores por defecto. | `schemas/catalogo.schema.js`, `schemas/cliente.schema.js` |
+| Un identificador inválido en la URL devuelve 400 en vez de error 500. | `middlewares/error.middleware.js` |
+| "Total en calle a cobrar" suma solo saldos deudores; antes restaba los saldos a favor y no coincidía con el tablero. Los saldos a favor se muestran como "a favor $X". | `services/cuentaCorriente.service.js`, `CuentasCorrientesPage.jsx` |
+| Las pantallas se cargan a medida que se usan: el archivo inicial bajó de 808 KB a 406 KB (120 KB comprimido). Preventa, hoja de ruta, portal y login siguen cargando al instante. | `App.jsx`, `components/DevolucionEnvases.jsx` |
+| Los textos de auditoría de caja, gastos y comisiones muestran importes y fechas legibles ("faltante $100", "del 01/12/2026 al 31/12/2026"). | `routes/finanzas.routes.js`, `routes/comisiones.routes.js` |
+| Migraciones 002 y 003 se pueden correr de nuevo sin error. | `db/migrations/002_*.sql`, `003_*.sql` |

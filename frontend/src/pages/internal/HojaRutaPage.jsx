@@ -3,7 +3,7 @@ import { useAuth } from "../../context/AuthContext";
 import { esAdmin } from "../../utils/roles";
 import api from "../../config/api.js";
 import CargaCheques from "../../components/CargaCheques";
-import { DevolucionEnvases } from "./DepositoPage";
+import DevolucionEnvases from "../../components/DevolucionEnvases";
 import { chequeVacio, chequesCompletos, chequesIncompletos, totalCheques } from "../../utils/cheques";
 import { CONDICION_PAGO } from "../../utils/formato";
 import { useToast } from "../../components/ToastProvider";

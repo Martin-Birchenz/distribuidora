@@ -4,6 +4,7 @@ const { sendSuccess } = require("../middlewares/response.middleware");
 const { auditar } = require("../services/audit.service");
 const { requiereMigracion } = require("../utils/esquema");
 const finanzas = require("../services/finanzas.service");
+const pesos = (n) => `$${Number(n || 0).toLocaleString("es-AR", { maximumFractionDigits: 2 })}`;
 
 /** Caja diaria, gastos y rentabilidad. Dentro de /internal, solo Administración (migración 009). */
 module.exports = function finanzasRoutes() {
@@ -25,7 +26,7 @@ module.exports = function finanzasRoutes() {
     "/caja/abrir",
     ok(async (req) => {
       const r = await finanzas.abrir(req.distribuidoraId, req.user.userId, req.body);
-      auditar(req, "CAJA_ABIERTA", "caja", r.id, `Saldo inicial $${r.saldo_inicial}`);
+      auditar(req, "CAJA_ABIERTA", "caja", r.id, `Saldo inicial ${pesos(r.saldo_inicial)}`);
       return r;
     }, "Caja abierta", 201),
   );
@@ -35,7 +36,7 @@ module.exports = function finanzasRoutes() {
     "/caja/cerrar",
     ok(async (req) => {
       const r = await finanzas.cerrar(req.distribuidoraId, req.user.userId, req.body);
-      auditar(req, "CAJA_CERRADA", "caja", r.id, `Esperado $${r.esperado}, contado $${r.contado}, diferencia $${r.diferencia}`);
+      auditar(req, "CAJA_CERRADA", "caja", r.id, `Esperado ${pesos(r.esperado)}, contado ${pesos(r.contado)}, ${r.diferencia === 0 ? "sin diferencia" : `${r.diferencia < 0 ? "faltante" : "sobrante"} ${pesos(Math.abs(r.diferencia))}`}`);
       return r;
     }, "Caja cerrada"),
   );
@@ -46,7 +47,7 @@ module.exports = function finanzasRoutes() {
     "/gastos",
     ok(async (req) => {
       const r = await finanzas.crearGasto(req.distribuidoraId, req.user.userId, req.body);
-      auditar(req, "GASTO", "gasto", r.id, `${req.body.categoria} $${req.body.monto}`);
+      auditar(req, "GASTO", "gasto", r.id, `${req.body.categoria} ${pesos(req.body.monto)}`);
       return r;
     }, "Gasto cargado", 201),
   );

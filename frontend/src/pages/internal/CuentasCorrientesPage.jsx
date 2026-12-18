@@ -157,7 +157,7 @@ export default function CuentasCorrientesPage() {
             {importe(resumen.total_a_cobrar)}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">
-            {resumen.comercios_con_saldo ?? 0} comercios con saldo deudor
+            {resumen.comercios_con_saldo ?? 0} comercio{resumen.comercios_con_saldo === 1 ? "" : "s"} con saldo deudor
           </p>
         </div>
         <div className="p-3.5 rounded bg-slate-100 text-slate-700">
@@ -371,7 +371,7 @@ export default function CuentasCorrientesPage() {
                               : "text-emerald-700"
                         }`}
                       >
-                        {deuda > 0 ? importe(deuda) : "al día"}
+                        {deuda > 0 ? importe(deuda) : deuda < 0 ? `a favor ${importe(-deuda)}` : "al día"}
                       </span>
                       {puedeEditarTope && (
                       <button
