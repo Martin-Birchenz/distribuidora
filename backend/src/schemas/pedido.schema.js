@@ -26,6 +26,8 @@ const crearPedidoInternoSchema = z.object({
     .optional()
     .nullable(),
   tomado_en: z.string().datetime({ offset: true }).optional().nullable(),
+  // De qué depósito sale (migración 011; vacío = principal)
+  deposito_id: z.coerce.number().int().positive().optional().nullable(),
 });
 
 const crearPedidoPublicoSchema = z.object({

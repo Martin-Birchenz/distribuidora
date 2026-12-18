@@ -1,6 +1,7 @@
 const pool = require("../config/db");
 const promocionesService = require("./promociones.service");
 const depositoService = require("./deposito.service");
+const depositosService = require("./depositos.service");
 const { existenTablas } = require("../utils/esquema");
 const { precioRenglon } = require("../utils/promos");
 const { leerPaginacion, respuestaPaginada, patronLike, fechaValida } = require("../utils/paginacion");
@@ -166,6 +167,9 @@ class PedidoService {
       const bonificacion = conPromos && cliente ? await promocionesService.bonificacion(distribuidoraId, cliente.id, connection) : 0;
       // Costo de cada renglón al vender, para la rentabilidad (migración 009)
       const conCosto = await existenTablas(["gastos"]);
+      // Depósito del que sale (migración 011): valida y descuenta del stock de ese depósito
+      const conDepositos = await depositosService.habilitado();
+      const deposito = conDepositos ? await depositosService.resolver(connection, distribuidoraId, payload.deposito_id) : null;
 
       for (const item of itemsOrdenados) {
         const [prodRows] = await connection.query(
@@ -192,6 +196,7 @@ class PedidoService {
           err.statusCode = 409;
           throw err;
         }
+        if (conDepositos) await depositosService.exigir(connection, distribuidoraId, prod, deposito, item.cantidad);
 
         const calculo = precioRenglon({
           producto: prod,
@@ -260,8 +265,8 @@ class PedidoService {
         `INSERT INTO pedidos (
           distribuidora_id, numero_pedido, ${usarClientRef ? "client_ref, " : ""}cliente_comercio_id, preventista_id,
           origen, lista_aplicada, estado, condicion_pago,
-          guest_nombre, guest_telefono, guest_direccion, notas, fecha_entrega_estimada, total
-        ) VALUES (?, ?, ${usarClientRef ? "?, " : ""}?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          guest_nombre, guest_telefono, guest_direccion, notas, fecha_entrega_estimada, total${conDepositos ? ", deposito_id" : ""}
+        ) VALUES (?, ?, ${usarClientRef ? "?, " : ""}?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${conDepositos ? ", ?" : ""})`,
         [
           distribuidoraId,
           numeroPedido,
@@ -278,6 +283,7 @@ class PedidoService {
           payload.notas || null,
           payload.fecha_entrega_estimada || null,
           totalPedido,
+          ...(conDepositos ? [deposito ? deposito.id : null] : []),
         ],
       );
 
@@ -308,6 +314,7 @@ class PedidoService {
             `UPDATE productos SET stock_actual = stock_actual - ? WHERE id = ? AND distribuidora_id = ?`,
             [it.cantidad, it.producto_id, distribuidoraId],
           );
+          await depositosService.mover(connection, distribuidoraId, it.producto_id, deposito, -it.cantidad);
         }
       }
 
@@ -569,6 +576,7 @@ class PedidoService {
         pedido.estado === "PENDIENTE_APROBACION" &&
         nuevoEstado === "CONFIRMADO"
       ) {
+        const depositoPedido = await depositosService.resolver(connection, distribuidoraId, pedido.deposito_id);
         for (const it of items) {
           const [prodRows] = await connection.query(
             `SELECT stock_actual FROM productos WHERE id = ? AND distribuidora_id = ? FOR UPDATE`,
@@ -581,10 +589,20 @@ class PedidoService {
             err.statusCode = 409;
             throw err;
           }
+          if (await depositosService.habilitado()) {
+            await depositosService.exigir(
+              connection,
+              distribuidoraId,
+              { id: it.producto_id, nombre: it.nombre_snapshot, stock_actual: prodRows[0].stock_actual },
+              depositoPedido,
+              it.cantidad,
+            );
+          }
           await connection.query(
             `UPDATE productos SET stock_actual = stock_actual - ? WHERE id = ? AND distribuidora_id = ?`,
             [it.cantidad, it.producto_id, distribuidoraId],
           );
+          await depositosService.mover(connection, distribuidoraId, it.producto_id, depositoPedido, -it.cantidad);
         }
 
         if (
@@ -629,11 +647,14 @@ class PedidoService {
         nuevoEstado === "CANCELADO" &&
         pedido.estado !== "PENDIENTE_APROBACION"
       ) {
+        const depositoPedido = await depositosService.resolver(connection, distribuidoraId, pedido.deposito_id);
         for (const it of items) {
           await connection.query(
             `UPDATE productos SET stock_actual = stock_actual + ? WHERE id = ? AND distribuidora_id = ?`,
             [it.cantidad, it.producto_id, distribuidoraId],
           );
+          // Vuelve al depósito del que salió
+          await depositosService.mover(connection, distribuidoraId, it.producto_id, depositoPedido, it.cantidad);
         }
 
         const montoARevertir =
@@ -711,10 +732,18 @@ class PedidoService {
 
   async generarHojaCargaCamion(
     distribuidoraId,
-    { zona = "", fecha = "" } = {},
+    { zona = "", fecha = "", deposito = "" } = {},
   ) {
     let whereExtra = "";
     const params = [distribuidoraId];
+    // Por depósito (migración 011): "principal" o el id de otro depósito
+    if (deposito && (await depositosService.habilitado())) {
+      if (deposito === "principal") whereExtra += ` AND (p.deposito_id IS NULL OR p.deposito_id IN (SELECT d.id FROM depositos d WHERE d.es_principal = 1 AND d.distribuidora_id = p.distribuidora_id))`;
+      else {
+        whereExtra += ` AND p.deposito_id = ?`;
+        params.push(Number(deposito) || 0);
+      }
+    }
 
     if (zona) {
       whereExtra += ` AND c.zona_reparto = ?`;

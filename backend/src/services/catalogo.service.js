@@ -42,8 +42,12 @@ class CatalogoService {
 
   async listarProductosInterno(
     distribuidoraId,
-    { q = "", categoria_id = null, solo_con_stock = false, stock = "", activo = "", ...resto } = {},
+    { q = "", categoria_id = null, solo_con_stock = false, stock = "", activo = "", deposito_id = null, ...resto } = {},
   ) {
+    // Con un depósito elegido (migración 011), stock_actual es lo que hay en ese depósito
+    const depositos = require("./depositos.service");
+    const dep = deposito_id && (await depositos.habilitado()) ? await depositos.resolver(pool, distribuidoraId, Number(deposito_id)) : null;
+    const porDeposito = Boolean(deposito_id) && (await depositos.habilitado());
     let where = ` WHERE p.distribuidora_id = ? AND p.deleted_at IS NULL`;
     const params = [distribuidoraId];
 
@@ -65,8 +69,13 @@ class CatalogoService {
       params.push(Number(categoria_id));
     }
 
+    const stockExpr = !porDeposito
+      ? "p.stock_actual"
+      : dep
+        ? `COALESCE((SELECT sd.cantidad FROM stock_deposito sd WHERE sd.deposito_id = ${Number(dep.id)} AND sd.producto_id = p.id), 0)`
+        : `(p.stock_actual - COALESCE((SELECT SUM(sd.cantidad) FROM stock_deposito sd JOIN depositos d ON d.id = sd.deposito_id AND d.es_principal = 0 WHERE sd.producto_id = p.id), 0))`;
     if (solo_con_stock === "true" || solo_con_stock === true) {
-      where += ` AND p.stock_actual > 0 AND p.is_active = 1`;
+      where += ` AND ${stockExpr} > 0 AND p.is_active = 1`;
     }
     if (stock === "bajo") where += ` AND p.stock_actual <= p.stock_minimo`;
     if (stock === "sin") where += ` AND p.stock_actual <= 0`;
@@ -78,7 +87,7 @@ class CatalogoService {
     const consulta = `
       SELECT p.id, p.categoria_id, c.nombre AS categoria_nombre, p.sku, p.nombre, p.marca,
              p.unidad_venta, p.image_url, p.precio_minorista, p.precio_mayorista, p.precio_especial,
-             p.costo_reposicion, p.stock_actual, p.stock_minimo, p.visible_en_web, p.is_active${conBarras ? ", p.codigo_barras" : ""}
+             p.costo_reposicion, ${stockExpr} AS stock_actual, p.stock_minimo, p.visible_en_web, p.is_active${conBarras ? ", p.codigo_barras" : ""}${porDeposito ? ", p.stock_actual AS stock_total" : ""}
       FROM productos p
       LEFT JOIN categorias c ON p.categoria_id = c.id
       ${where}

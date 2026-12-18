@@ -6,6 +6,7 @@ import { useToast } from "../../components/ToastProvider";
 import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import BuscarArticulo from "../../components/BuscarArticulo";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
+import { olvidarDepositos, useDepositos } from "../../utils/depositos";
 import { pesos, fechaDia, fechaHora } from "../../utils/formato";
 
 const campo = "w-full h-10 px-3 border border-slate-300 rounded bg-white text-sm";
@@ -15,6 +16,7 @@ const VISTAS = [
   ["ajustes", "Bajas y ajustes"],
   ["conteo", "Conteo de inventario"],
   ["envases", "Envases"],
+  ["depositos", "Depósitos y traspasos"],
 ];
 const MOTIVOS = {
   VENCIDO: { label: "Vencido", signo: -1 },
@@ -69,6 +71,7 @@ export default function DepositoPage() {
           {vista === "ajustes" && <Ajustes onError={onError} />}
           {vista === "conteo" && <Conteo onError={onError} />}
           {vista === "envases" && <Envases onError={onError} />}
+          {vista === "depositos" && <Depositos onError={onError} />}
         </>
       )}
     </div>
@@ -267,11 +270,19 @@ function Ajuste({ inicial = {}, onCerrar, onListo }) {
   const [sentido, setSentido] = useState(-1);
   const [detalle, setDetalle] = useState(inicial.detalle || "");
   const [guardando, setGuardando] = useState(false);
+  const depositos = useDepositos();
+  const [deposito, setDeposito] = useState("");
   const signo = MOTIVOS[motivo].signo || sentido;
   const guardar = () => {
     setGuardando(true);
     api
-      .post("/internal/deposito/ajustes", { producto_id: prod.id, motivo, cantidad: signo * Math.abs(Number(cantidad)), detalle: detalle || null })
+      .post("/internal/deposito/ajustes", {
+        producto_id: prod.id,
+        motivo,
+        cantidad: signo * Math.abs(Number(cantidad)),
+        detalle: detalle || null,
+        ...(deposito ? { deposito_id: Number(deposito) } : {}),
+      })
       .then(({ data }) => {
         const r = data.data;
         toast.success(`${r.nombre}: stock ${r.stock_anterior} → ${r.stock_actual}${r.valor < 0 ? ` (${pesos(-r.valor)} de pérdida)` : ""}`);
@@ -339,6 +350,18 @@ function Ajuste({ inicial = {}, onCerrar, onListo }) {
               <input type="radio" checked={sentido > 0} onChange={() => setSentido(1)} /> Suma stock
             </label>
           </div>
+        )}
+        {depositos.length > 0 && (
+          <label className="block">
+            <span className={etiqueta}>En qué depósito</span>
+            <select className={campo} value={deposito} onChange={(e) => setDeposito(e.target.value)}>
+              {depositos.map((d) => (
+                <option key={d.id} value={d.es_principal ? "" : d.id}>
+                  {d.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         <label className="block">
           <span className={etiqueta}>Detalle (opcional)</span>
@@ -441,6 +464,8 @@ function Conteo({ onError }) {
   const toast = useToast();
   const [categorias, setCategorias] = useState([]);
   const [categoria, setCategoria] = useState("");
+  const depositos = useDepositos();
+  const [depositoConteo, setDepositoConteo] = useState("");
   const [productos, setProductos] = useState(null);
   const [contados, setContados] = useState({});
   const [aCiegas, setACiegas] = useState(false);
@@ -454,7 +479,7 @@ function Conteo({ onError }) {
   }, []);
   const empezar = () =>
     api
-      .get("/internal/deposito/conteo", { params: { categoria_id: categoria || undefined } })
+      .get("/internal/deposito/conteo", { params: { categoria_id: categoria || undefined, deposito_id: depositoConteo || undefined } })
       .then(({ data }) => {
         setProductos(data.data);
         setContados({});
@@ -487,9 +512,10 @@ function Conteo({ onError }) {
     const items = Object.entries(contados)
       .filter(([, v]) => v !== "")
       .map(([id, v]) => ({ producto_id: Number(id), contado: Number(v) }));
-    const nombre = `Conteo ${categorias.find((c) => String(c.id) === categoria)?.nombre || "general"} ${new Date().toLocaleDateString("es-AR")}`;
+    const dep = depositos.find((d) => String(d.id) === depositoConteo);
+    const nombre = `Conteo ${categorias.find((c) => String(c.id) === categoria)?.nombre || "general"}${dep ? ` ${dep.nombre}` : ""} ${new Date().toLocaleDateString("es-AR")}`.slice(0, 40);
     api
-      .post("/internal/deposito/conteo", { nombre, items })
+      .post("/internal/deposito/conteo", { nombre, items, ...(depositoConteo ? { deposito_id: Number(depositoConteo) } : {}) })
       .then(({ data }) => {
         const r = data.data;
         toast.success(`Conteo aplicado: ${r.ajustados} artículos corregidos. Faltante ${pesos(r.faltante)}, sobrante ${pesos(r.sobrante)}.`);
@@ -519,6 +545,18 @@ function Conteo({ onError }) {
             ))}
           </select>
         </label>
+        {depositos.length > 0 && (
+          <label className="block">
+            <span className={etiqueta}>En qué depósito</span>
+            <select className={campo} value={depositoConteo} onChange={(e) => setDepositoConteo(e.target.value)}>
+              {depositos.map((d) => (
+                <option key={d.id} value={d.es_principal ? "" : d.id}>
+                  {d.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="inline-flex items-center gap-2">
           <input type="checkbox" checked={aCiegas} onChange={(e) => setACiegas(e.target.checked)} />
           Conteo a ciegas (no mostrar el stock del sistema a quien cuenta)
@@ -894,6 +932,276 @@ export function DevolucionEnvases({ comercio, envases, onCerrar, onListo }) {
           );
         })}
       </ul>
+    </Dialogo>
+  );
+}
+
+// ───────────────────────── Depósitos y traspasos ─────────────────────────
+
+function Depositos({ onError }) {
+  const toast = useToast();
+  const [datos, setDatos] = useState(null);
+  const [traspasos, setTraspasos] = useState([]);
+  const [q, setQ] = useState("");
+  const [editando, setEditando] = useState(null);
+  const [traspasando, setTraspasando] = useState(false);
+  const cargar = useCallback(
+    () =>
+      Promise.all([api.get("/internal/depositos/stock", { params: { q: q || undefined } }), api.get("/internal/depositos/traspasos")])
+        .then(([s, t]) => {
+          setDatos(s.data.data);
+          setTraspasos(t.data.data);
+        })
+        .catch((err) => onError(err, toast)),
+    [q, onError, toast],
+  );
+  useEffect(() => {
+    const t = setTimeout(cargar, q ? 250 : 0);
+    return () => clearTimeout(t);
+  }, [cargar, q]);
+
+  if (!datos) return <p className="text-sm text-slate-500 py-6">Cargando…</p>;
+  const activos = datos.depositos.filter((d) => d.activo);
+  const listo = () => {
+    olvidarDepositos();
+    cargar();
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2 items-stretch">
+        {datos.depositos.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            onClick={() => setEditando(d)}
+            className={`text-left bg-white border px-4 py-3 min-w-[11rem] cursor-pointer hover:border-slate-500 ${d.es_principal ? "border-l-4 border-l-indigo-600 border-slate-300" : "border-slate-300"} ${d.activo ? "" : "opacity-60"}`}
+          >
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{d.es_principal ? "Principal" : d.activo ? "Depósito" : "Desactivado"}</div>
+            <div className="font-semibold text-slate-900">{d.nombre}</div>
+            <div className="text-xs text-slate-600 cifra">{d.unidades.toLocaleString("es-AR")} unidades</div>
+          </button>
+        ))}
+        <button type="button" className={btn.suave} onClick={() => setEditando({})}>
+          <Plus size={15} /> Nuevo depósito
+        </button>
+        {activos.length > 1 && (
+          <button type="button" className={`${btn.primario} ml-auto self-center`} onClick={() => setTraspasando(true)}>
+            Traspasar mercadería
+          </button>
+        )}
+      </div>
+
+      {activos.length < 2 ? (
+        <p className="bg-white border border-slate-300 p-4 text-sm text-slate-700">
+          Si tenés otra sucursal o un segundo depósito, cargalo con «Nuevo depósito». Después le pasás mercadería con un traspaso, y cada pedido o compra
+          elige de qué depósito sale o a cuál entra. Mientras tengas uno solo, todo funciona como siempre.
+        </p>
+      ) : (
+        <>
+          <label className="relative block max-w-sm">
+            <Search size={15} className="absolute left-2.5 top-3 text-slate-400" />
+            <input className={`${campo} pl-8`} placeholder="Buscar artículo" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+          <div className="bg-white border border-slate-300 overflow-x-auto">
+            <table className="w-full text-sm min-w-[560px]">
+              <thead>
+                <tr className="text-left text-xs">
+                  <th className="py-2 px-3">Artículo</th>
+                  {activos.map((d) => (
+                    <th key={d.id} className="py-2 px-3 text-right">
+                      {d.nombre}
+                    </th>
+                  ))}
+                  <th className="py-2 px-3 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {datos.articulos.map((a) => (
+                  <tr key={a.id} className="border-b border-slate-200">
+                    <td className="py-1.5 px-3">
+                      {a.nombre} <span className="text-xs text-slate-500 cifra">{a.sku}</span>
+                    </td>
+                    {activos.map((d) => {
+                      const n = a.por_deposito[d.id] || 0;
+                      return (
+                        <td key={d.id} className={`py-1.5 px-3 text-right cifra ${n < 0 ? "text-rose-700 font-semibold" : n === 0 ? "text-slate-400" : ""}`}>
+                          {n}
+                        </td>
+                      );
+                    })}
+                    <td className="py-1.5 px-3 text-right cifra font-semibold">{a.total}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {traspasos.length > 0 && (
+        <div className="bg-white border border-slate-300">
+          <div className="px-3 py-2.5 border-b border-slate-300 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Últimos traspasos</div>
+          <ul className="divide-y divide-slate-200 text-sm">
+            {traspasos.map((t) => (
+              <li key={t.id} className="px-3 py-2 flex flex-wrap gap-x-3">
+                <span className="cifra text-slate-600">{fechaHora(t.created_at)}</span>
+                <span>
+                  {t.origen} → <strong>{t.destino}</strong>
+                </span>
+                <span className="text-slate-600">
+                  {t.articulos} artículo{t.articulos === 1 ? "" : "s"}, {t.unidades} unidades
+                </span>
+                {t.nota && <span className="text-slate-500">· {t.nota}</span>}
+                <span className="ml-auto text-xs text-slate-500">{t.usuario}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {editando && <EditarDeposito deposito={editando} onCerrar={() => setEditando(null)} onListo={listo} />}
+      {traspasando && <Traspaso depositos={activos} stock={datos.articulos} onCerrar={() => setTraspasando(false)} onListo={listo} />}
+    </div>
+  );
+}
+
+function EditarDeposito({ deposito, onCerrar, onListo }) {
+  const toast = useToast();
+  const [f, setF] = useState({ nombre: deposito.nombre || "", direccion: deposito.direccion || "", activo: deposito.activo ?? true });
+  const guardar = () =>
+    (deposito.id ? api.put(`/internal/depositos/${deposito.id}`, f) : api.post("/internal/depositos", f))
+      .then(() => {
+        toast.success(deposito.id ? "Depósito guardado" : "Depósito creado");
+        onListo();
+        onCerrar();
+      })
+      .catch((err) => toast.fromError(err));
+  return (
+    <Dialogo
+      titulo={deposito.id ? "Editar depósito" : "Nuevo depósito"}
+      onCerrar={onCerrar}
+      pie={
+        <>
+          <button type="button" className={btn.suave} onClick={onCerrar}>
+            Cancelar
+          </button>
+          <button type="button" className={btn.primario} disabled={f.nombre.trim().length < 2} onClick={guardar}>
+            Guardar
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm">
+        <label className="block">
+          <span className={etiqueta}>Nombre</span>
+          <input className={campo} placeholder="Sucursal Norte" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} autoFocus />
+        </label>
+        <label className="block">
+          <span className={etiqueta}>Dirección (opcional)</span>
+          <input className={campo} value={f.direccion} onChange={(e) => setF({ ...f, direccion: e.target.value })} />
+        </label>
+        {deposito.id && !deposito.es_principal && (
+          <label className="inline-flex items-center gap-2">
+            <input type="checkbox" checked={f.activo} onChange={(e) => setF({ ...f, activo: e.target.checked })} />
+            Activo (para desactivarlo tiene que estar vacío)
+          </label>
+        )}
+      </div>
+    </Dialogo>
+  );
+}
+
+function Traspaso({ depositos, stock, onCerrar, onListo }) {
+  const toast = useToast();
+  const principal = depositos.find((d) => d.es_principal) || depositos[0];
+  const [origen, setOrigen] = useState(principal.id);
+  const [destino, setDestino] = useState(depositos.find((d) => d.id !== principal.id)?.id);
+  const [items, setItems] = useState([]);
+  const [nota, setNota] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const enOrigen = (id) => stock.find((a) => a.id === id)?.por_deposito[origen] ?? null;
+  const enviar = () => {
+    setEnviando(true);
+    api
+      .post("/internal/depositos/traspasos", { origen_id: origen, destino_id: destino, nota: nota || null, items: items.map((i) => ({ producto_id: i.id, cantidad: Number(i.cantidad) })) })
+      .then(({ data }) => {
+        toast.success(`${data.data.unidades} unidades pasadas de ${data.data.origen} a ${data.data.destino}`);
+        onListo();
+        onCerrar();
+      })
+      .catch((err) => toast.fromError(err))
+      .finally(() => setEnviando(false));
+  };
+  const validos = items.filter((i) => Number(i.cantidad) > 0);
+  return (
+    <Dialogo
+      titulo="Traspasar mercadería"
+      onCerrar={onCerrar}
+      ancho="max-w-xl"
+      pie={
+        <>
+          <button type="button" className={btn.suave} onClick={onCerrar}>
+            Cancelar
+          </button>
+          <button type="button" className={btn.primario} disabled={enviando || !validos.length || origen === destino} onClick={enviar}>
+            Traspasar {validos.reduce((a, i) => a + Number(i.cantidad), 0)} unidades
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm">
+        <div className="grid grid-cols-2 gap-2">
+          <label>
+            <span className={etiqueta}>Desde</span>
+            <select className={campo} value={origen} onChange={(e) => setOrigen(Number(e.target.value))}>
+              {depositos.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className={etiqueta}>Hacia</span>
+            <select className={campo} value={destino} onChange={(e) => setDestino(Number(e.target.value))}>
+              {depositos.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {origen === destino && <p className="text-rose-700 text-xs">Elegí dos depósitos distintos.</p>}
+        <ul className="border border-slate-300 divide-y divide-slate-200">
+          {items.map((i) => {
+            const hay = enOrigen(i.id);
+            return (
+              <li key={i.id} className="flex items-center gap-2 px-3 py-1.5">
+                <span className="flex-1">
+                  {i.nombre}
+                  {hay !== null && <span className="text-xs text-slate-500"> · hay {hay}</span>}
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  aria-label={`Cantidad de ${i.nombre}`}
+                  className={`w-20 h-8 px-2 text-right cifra border rounded ${hay !== null && Number(i.cantidad) > hay ? "border-rose-500" : "border-slate-300"}`}
+                  value={i.cantidad}
+                  onChange={(e) => setItems((xs) => xs.map((x) => (x.id === i.id ? { ...x, cantidad: e.target.value } : x)))}
+                />
+                <button type="button" className="p-1 text-slate-500 hover:text-rose-700 cursor-pointer" aria-label={`Quitar ${i.nombre}`} onClick={() => setItems((xs) => xs.filter((x) => x.id !== i.id))}>
+                  <X size={15} />
+                </button>
+              </li>
+            );
+          })}
+          {items.length === 0 && <li className="px-3 py-2 text-slate-500">Agregá los artículos que pasás.</li>}
+        </ul>
+        <BuscarArticulo onElegir={(p) => !items.some((x) => x.id === p.id) && setItems((xs) => [...xs, { id: p.id, nombre: p.nombre, cantidad: "" }])} />
+        <input className={campo} maxLength={150} placeholder="Nota (opcional): remito, chofer…" value={nota} onChange={(e) => setNota(e.target.value)} />
+      </div>
     </Dialogo>
   );
 }

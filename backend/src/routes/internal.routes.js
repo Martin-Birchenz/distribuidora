@@ -84,6 +84,8 @@ router.use(authenticate, requireInternalTenant);
 router.use(require("./compras.routes")(upload));
 // Facturación electrónica ARCA (migración 005)
 router.use(require("./facturacion.routes")());
+// Varios depósitos y traspasos (migración 011)
+router.use(require("./depositos.routes")());
 // Comisiones de vendedores (migración 010)
 router.use(require("./comisiones.routes")());
 // Caja diaria, gastos y rentabilidad (migración 009)

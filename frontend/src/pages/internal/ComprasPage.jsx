@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, Trash2 } from "lucide-react";
 import api from "../../config/api";
+import { useDepositos } from "../../utils/depositos";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
 import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
@@ -351,6 +352,7 @@ export default function ComprasPage() {
 /** Carga de una compra: con la mercadería en la mano, o como orden de compra al proveedor. */
 export function NuevaCompraPage() {
   const toast = useToast();
+  const depositos = useDepositos();
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
@@ -365,6 +367,7 @@ export function NuevaCompraPage() {
     fecha: new Date().toISOString().slice(0, 10),
     fecha_vencimiento: "",
     condicion: "CUENTA_CORRIENTE",
+    deposito_id: "",
     iva: "",
     otros_impuestos: "",
     notas: "",
@@ -425,6 +428,7 @@ export function NuevaCompraPage() {
         fecha_vencimiento: form.fecha_vencimiento || null,
         iva: Number(form.iva || 0),
         otros_impuestos: Number(form.otros_impuestos || 0),
+        ...(form.deposito_id ? { deposito_id: Number(form.deposito_id) } : {}),
         items: items.map((i) => ({
           producto_id: i.producto_id,
           cantidad: Number(i.cantidad),
@@ -509,6 +513,18 @@ export function NuevaCompraPage() {
           <span className={etiqueta}>Fecha</span>
           <input type="date" className={campo} value={form.fecha} onChange={(e) => cambiar("fecha", e.target.value)} />
         </label>
+        {depositos.length > 0 && (
+          <label>
+            <span className={etiqueta}>Entra a</span>
+            <select className={campo} value={form.deposito_id || ""} onChange={(e) => cambiar("deposito_id", e.target.value)}>
+              {depositos.map((d) => (
+                <option key={d.id} value={d.es_principal ? "" : d.id}>
+                  {d.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           <span className={etiqueta}>Pago</span>
           <select className={campo} value={form.condicion} onChange={(e) => cambiar("condicion", e.target.value)}>

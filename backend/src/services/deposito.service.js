@@ -61,6 +61,7 @@ const ajusteSchema = z.object({
   cantidad: z.coerce.number().int().refine((v) => v !== 0, "La cantidad no puede ser 0"),
   motivo: z.enum(MOTIVOS),
   detalle: z.string().trim().max(150).optional().nullable(),
+  deposito_id: z.coerce.number().int().positive().optional().nullable(),
 });
 const loteSchema = z.object({
   producto_id: z.coerce.number().int().positive(),
@@ -70,7 +71,9 @@ const loteSchema = z.object({
 });
 
 /** Ajuste de stock dentro de una transacción. Escribe el motivo y, si está la migración 004, el movimiento. */
-async function ajustarEn(conn, distribuidoraId, userId, { producto_id, cantidad, motivo, detalle = null, conteo = null }) {
+async function ajustarEn(conn, distribuidoraId, userId, { producto_id, cantidad, motivo, detalle = null, conteo = null, deposito_id = null }) {
+  const depositos = require("./depositos.service");
+  const dep = await depositos.resolver(conn, distribuidoraId, deposito_id);
   const [[p]] = await conn.query(
     `SELECT id, nombre, stock_actual, costo_reposicion FROM productos
      WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL FOR UPDATE`,
@@ -80,6 +83,11 @@ async function ajustarEn(conn, distribuidoraId, userId, { producto_id, cantidad,
   const anterior = Number(p.stock_actual);
   const posterior = anterior + cantidad;
   if (posterior < 0) throw httpError(400, `${p.nombre}: no se pueden bajar ${-cantidad}, hay ${anterior} en stock`);
+  if (cantidad < 0 && (await depositos.habilitado())) {
+    const hay = await depositos.disponible(conn, distribuidoraId, p.id, dep, anterior);
+    if (hay + cantidad < 0) throw httpError(400, `${p.nombre}: no se pueden bajar ${-cantidad}, hay ${Math.max(0, hay)} en ${dep ? dep.nombre : "el depósito principal"}`);
+  }
+  await depositos.mover(conn, distribuidoraId, p.id, dep, cantidad);
   await conn.query(`UPDATE productos SET stock_actual = ? WHERE id = ? AND distribuidora_id = ?`, [posterior, producto_id, distribuidoraId]);
   await conn.query(
     `INSERT INTO stock_ajustes
@@ -253,7 +261,7 @@ class DepositoService {
   }
 
   /** Artículos para contar (todos o de una categoría), con el stock del sistema. */
-  async paraContar(distribuidoraId, { categoria_id } = {}) {
+  async paraContar(distribuidoraId, { categoria_id, deposito_id } = {}) {
     const where = ["distribuidora_id = ?", "deleted_at IS NULL", "is_active = 1"];
     const params = [distribuidoraId];
     if (categoria_id) {
@@ -266,7 +274,14 @@ class DepositoService {
        FROM productos WHERE ${where.join(" AND ")} ORDER BY nombre LIMIT 2000`,
       params,
     );
-    return rows.map((r) => ({ ...r, stock_actual: Number(r.stock_actual), costo_reposicion: Number(r.costo_reposicion) }));
+    const lista = rows.map((r) => ({ ...r, stock_actual: Number(r.stock_actual), costo_reposicion: Number(r.costo_reposicion) }));
+    // Contando un depósito: el "sistema" es lo que hay en ese depósito (migración 011)
+    const depositos = require("./depositos.service");
+    if (await depositos.habilitado()) {
+      const dep = await depositos.resolver(pool, distribuidoraId, deposito_id);
+      for (const p of lista) p.stock_actual = await depositos.disponible(pool, distribuidoraId, p.id, dep, p.stock_actual);
+    }
+    return lista;
   }
 
   /**
@@ -274,10 +289,11 @@ class DepositoService {
    * Solo los artículos contados (los que no se tocaron no cambian).
    */
   async aplicarConteo(distribuidoraId, userId, body) {
-    const { items, nombre } = z
+    const { items, nombre, deposito_id } = z
       .object({
         nombre: z.string().trim().max(40).optional().nullable(),
         items: z.array(z.object({ producto_id: z.coerce.number().int().positive(), contado: z.coerce.number().int().min(0) })).min(1).max(2000),
+        deposito_id: z.coerce.number().int().positive().optional().nullable(),
       })
       .parse(body);
     const etiqueta = (nombre || `Conteo ${hoyAR()}`).slice(0, 40);
@@ -291,14 +307,18 @@ class DepositoService {
           [it.producto_id, distribuidoraId],
         );
         if (!p) continue;
-        const dif = it.contado - Number(p.stock_actual);
+        const depositos = require("./depositos.service");
+        const dep = await depositos.resolver(conn, distribuidoraId, deposito_id);
+        const sistema = await depositos.disponible(conn, distribuidoraId, it.producto_id, dep, p.stock_actual);
+        const dif = it.contado - sistema;
         if (dif === 0) continue;
         const r = await ajustarEn(conn, distribuidoraId, userId, {
           producto_id: it.producto_id,
           cantidad: dif,
           motivo: "CONTEO",
-          detalle: `Sistema ${p.stock_actual}, contado ${it.contado}`,
+          detalle: `${dep ? `${dep.nombre}: s` : "S"}istema ${sistema}, contado ${it.contado}`.slice(0, 150),
           conteo: etiqueta,
+          deposito_id,
         });
         ajustados++;
         if (r.valor < 0) faltante = r2(faltante - r.valor);
