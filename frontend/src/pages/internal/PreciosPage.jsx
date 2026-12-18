@@ -720,6 +720,16 @@ function Dolar() {
   const [redondeo, setRedondeo] = useState(10);
   const [previa, setPrevia] = useState(null);
   const [trabajando, setTrabajando] = useState(false);
+  const [refs, setRefs] = useState(null);
+  const [trayendo, setTrayendo] = useState(false);
+  const traer = () => {
+    setTrayendo(true);
+    api
+      .get("/internal/dolar/referencias")
+      .then(({ data }) => setRefs(data.data.cotizaciones))
+      .catch((err) => toast.fromError(err, "No se pudo traer la cotización: cargala a mano"))
+      .finally(() => setTrayendo(false));
+  };
   const cargar = useCallback(
     () =>
       api
@@ -782,6 +792,27 @@ function Dolar() {
           <span className={etiqueta}>Cotización nueva (pesos por dólar)</span>
           <input className={`${campo} cifra`} type="number" min="0" step="0.01" value={cot} onChange={(e) => (setCot(e.target.value), setPrevia(null))} placeholder="Ej.: 1450" />
         </label>
+        <div>
+          <button type="button" className={btn.chico} onClick={traer} disabled={trayendo}>
+            {trayendo ? "Trayendo…" : "Traer cotización de hoy"}
+          </button>
+          {refs && (
+            <div className="mt-2 grid grid-cols-2 gap-1.5" role="group" aria-label="Cotizaciones de hoy (venta)">
+              {refs.map((r) => (
+                <button
+                  key={r.casa}
+                  type="button"
+                  onClick={() => (setCot(String(r.venta)), setPrevia(null))}
+                  className={`text-left border px-2 py-1.5 cursor-pointer ${Number(cot) === r.venta ? "border-indigo-600 bg-indigo-50" : "border-slate-300 hover:bg-slate-50"}`}
+                >
+                  <span className="block text-[11px] text-slate-500">{r.nombre}</span>
+                  <span className="cifra font-semibold">$ {importe(r.venta)}</span>
+                </button>
+              ))}
+              <span className="col-span-2 text-[11px] text-slate-500">Valores de venta, de dolarapi.com. Tocá uno para usarlo.</span>
+            </div>
+          )}
+        </div>
         <label className="flex items-start gap-2">
           <input type="checkbox" className="mt-0.5" checked={margen} onChange={(e) => (setMargen(e.target.checked), setPrevia(null))} />
           <span>Mover también los precios, manteniendo el margen de cada artículo</span>
@@ -801,7 +832,8 @@ function Dolar() {
         <button type="button" className={`${btn.primario} w-full justify-center`} disabled={trabajando || !(Number(cot) > 0)} onClick={() => enviar(false)}>
           Ver cómo quedan
         </button>
-        <p className="text-xs text-slate-500">La cotización la cargás vos (oficial, mayorista o la de tu proveedor). Primero ves cómo queda; se aplica al confirmar y se puede deshacer.</p>
+        <p className="text-xs text-slate-500">La cotización la cargás vos (por ejemplo la de tu proveedor) o la traés con "Traer cotización de hoy". Primero ves cómo queda; se aplica al confirmar y se puede deshacer.</p>
+        <SeguirDolar onCambio={cargar} />
         {datos.historial.length > 0 && (
           <div className="pt-2 border-t border-slate-200">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Cotizaciones anteriores</div>
@@ -892,6 +924,105 @@ function Dolar() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Seguir el dólar solo (migración 022): una vez por día hábil, después del mediodía. */
+function SeguirDolar({ onCambio }) {
+  const toast = useToast();
+  const [a, setA] = useState(null);
+  const [falta, setFalta] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  useEffect(() => {
+    api
+      .get("/internal/dolar/automatico")
+      .then(({ data }) => setA(data.data))
+      .catch((err) => (esFaltaMigracion(err) ? setFalta(true) : null));
+  }, []);
+  if (falta) return <p className="pt-2 border-t border-slate-200 text-xs text-slate-500">Para que el dólar se actualice solo hay que aplicar la migración 022.</p>;
+  if (!a) return null;
+  const guardar = (cambios) => {
+    const nuevo = { ...a, ...cambios };
+    setA(nuevo);
+    setGuardando(true);
+    api
+      .put("/internal/dolar/automatico", {
+        activo: nuevo.activo,
+        casa: nuevo.casa,
+        mantener_margen: nuevo.mantener_margen,
+        redondeo: Number(nuevo.redondeo),
+        umbral_pct: Number(nuevo.umbral_pct),
+      })
+      .then(({ data }) => setA(data.data))
+      .catch((err) => toast.fromError(err))
+      .finally(() => setGuardando(false));
+  };
+  const deshacer = () =>
+    api
+      .post(`/internal/precios/cambios/${a.ultimo_lote}/deshacer`)
+      .then(() => {
+        toast.success("Se deshizo la última actualización automática");
+        onCambio();
+      })
+      .catch((err) => toast.fromError(err));
+  return (
+    <div className="pt-3 border-t border-slate-200 space-y-2">
+      <label className="flex items-center justify-between gap-2">
+        <span className="font-semibold text-slate-900">Seguir el dólar solo</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={a.activo}
+          disabled={guardando}
+          onClick={() => guardar({ activo: !a.activo })}
+          className={`relative w-11 h-6 rounded-full shrink-0 cursor-pointer ${a.activo ? "bg-emerald-600" : "bg-slate-300"}`}
+        >
+          <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${a.activo ? "left-[22px]" : "left-0.5"}`} />
+        </button>
+      </label>
+      <p className="text-xs text-slate-500">
+        De lunes a viernes, después del mediodía, trae la cotización y actualiza costos{a.mantener_margen ? " y precios" : ""} si el dólar se movió lo suficiente. Queda en
+        los avisos del día y se puede deshacer.
+      </p>
+      {a.activo && (
+        <div className="grid grid-cols-2 gap-2">
+          <label>
+            <span className={etiqueta}>Qué dólar</span>
+            <select className={campo} value={a.casa} onChange={(e) => guardar({ casa: e.target.value })}>
+              <option value="oficial">Oficial</option>
+              <option value="mayorista">Mayorista</option>
+              <option value="blue">Blue</option>
+              <option value="bolsa">MEP</option>
+            </select>
+          </label>
+          <label>
+            <span className={etiqueta}>Desde qué variación</span>
+            <select className={campo} value={a.umbral_pct} onChange={(e) => guardar({ umbral_pct: Number(e.target.value) })}>
+              {[0, 0.5, 1, 2, 3, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? "Cualquiera" : `${String(n).replace(".", ",")}%`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="col-span-2 flex items-start gap-2 text-xs">
+            <input type="checkbox" className="mt-0.5" checked={a.mantener_margen} onChange={(e) => guardar({ mantener_margen: e.target.checked })} />
+            <span>Mover también los precios con el mismo margen (redondeo a ${a.redondeo || "centavos"})</span>
+          </label>
+        </div>
+      )}
+      {a.ultimo_resultado && (
+        <div className="text-xs bg-slate-50 border border-slate-200 p-2">
+          <div className="text-slate-500">Última revisión{a.ultima_ejecucion ? ` (${fechaDia(a.ultima_ejecucion)})` : ""}:</div>
+          <div className="text-slate-800">{a.ultimo_resultado}</div>
+          {a.ultimo_lote && a.ultimo_resultado.startsWith("Automático") && (
+            <button type="button" className="mt-1 font-semibold text-indigo-700 hover:underline cursor-pointer" onClick={deshacer}>
+              Deshacer esa actualización
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

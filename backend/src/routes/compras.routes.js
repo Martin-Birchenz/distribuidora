@@ -170,6 +170,17 @@ module.exports = function comprasRoutes(upload) {
   router.get("/dolar", admin, ok((req) => dolar.resumen(req.distribuidoraId)));
   // Solo la cotización (para la ficha del artículo); sin la migración devuelve null
   router.get("/dolar/cotizacion", requireRole("SUPERADMIN", "ADMIN", "DEPOSITO"), ok((req) => dolar.actual(req.distribuidoraId)));
+  router.get("/dolar/referencias", admin, ok(() => dolar.referencias()));
+  router.get("/dolar/automatico", admin, ok((req) => dolar.automatico(req.distribuidoraId)));
+  router.put(
+    "/dolar/automatico",
+    admin,
+    ok(async (req) => {
+      const r = await dolar.guardarAutomatico(req.distribuidoraId, req.body);
+      auditar(req, "DOLAR_AUTOMATICO_CONFIG", "precios", null, r.activo ? `Sigue el dólar ${r.casa} (desde ${r.umbral_pct}% de variación)` : "Seguimiento automático apagado");
+      return r;
+    }, "Guardado"),
+  );
   router.post(
     "/dolar/actualizar",
     admin,

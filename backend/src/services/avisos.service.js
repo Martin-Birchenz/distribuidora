@@ -291,6 +291,25 @@ const CONTROLES = [
   },
   {
     roles: ADMIN,
+    requiere: ["dolar_automatico"],
+    async correr(d) {
+      const [[a]] = await pool.query(
+        `SELECT ultimo_resultado, ultimo_lote FROM dolar_automatico WHERE distribuidora_id = ? AND activo = 1 AND ultima_ejecucion = ?`,
+        [d, hoyAR()],
+      );
+      if (!a?.ultimo_resultado || !/^Automático|^No se pudo/.test(a.ultimo_resultado)) return null;
+      const fallo = a.ultimo_resultado.startsWith("No se pudo");
+      return {
+        id: "dolar-automatico",
+        nivel: fallo ? "atencion" : "info",
+        titulo: fallo ? "No se pudo actualizar el dólar hoy" : "Se actualizaron los precios por el dólar",
+        detalle: `${a.ultimo_resultado.replace(/^Automático: /, "")} Revisalo o deshacelo en Precios y promos → Dólar.`,
+        ir: "/app/precios?p=dolar",
+      };
+    },
+  },
+  {
+    roles: ADMIN,
     requiere: ["caja_sesiones"],
     async correr(d) {
       const [[r]] = await pool.query(
