@@ -165,6 +165,73 @@ class DocumentosPdfService {
     return terminar();
   }
 
+  /** Presupuesto en A4 (migración 016). */
+  async presupuesto(distribuidoraId, presupuestoId) {
+    const dist = await this.distribuidora(distribuidoraId);
+    const p = await require("./presupuestos.service").obtener(distribuidoraId, presupuestoId);
+    const { doc, terminar } = crearDocumento();
+    const [a, m, d] = p.vence_el.split("-");
+    let y = encabezado(doc, {
+      dist,
+      titulo: "Presupuesto",
+      numero: p.numero_texto,
+      lineas: [`Fecha ${fecha(p.fecha)}`, `Válido hasta el ${d}/${m}/${a}`],
+    });
+    y = bloqueDatos(doc, y, [
+      ["Cliente", p.cliente],
+      ["CUIT", p.cliente_cuit],
+      ["Dirección", p.cliente_direccion],
+      ["Teléfono", p.telefono],
+      ["Referencia", p.referencia],
+      ["Vendedor", p.creado_por_nombre],
+    ]);
+    y += 4;
+    const conDescuento = p.items.some((i) => i.descuento_pct > 0);
+    y = tabla(
+      doc,
+      y,
+      [
+        { titulo: "Código", ancho: 64, cifra: true, clave: "sku" },
+        { titulo: "Artículo", valor: (it) => (it.promo_texto ? `${it.nombre} (${it.promo_texto})` : it.nombre) },
+        { titulo: "Unidad", ancho: 62, clave: "unidad" },
+        { titulo: "Cant.", ancho: 38, alinear: "right", cifra: true, clave: "cantidad" },
+        ...(conDescuento
+          ? [{ titulo: "Desc.", ancho: 38, alinear: "right", cifra: true, valor: (it) => (it.descuento_pct ? `${Number(it.descuento_pct).toLocaleString("es-AR")}%` : "") }]
+          : []),
+        { titulo: "P. unit.", ancho: 70, alinear: "right", cifra: true, valor: (it) => importe(it.precio_unitario) },
+        { titulo: "Importe", ancho: 80, alinear: "right", cifra: true, valor: (it) => importe(it.subtotal) },
+      ],
+      p.items,
+      {
+        totales: [null, `${p.items.length} artículos`, null, p.items.reduce((s, it) => s + it.cantidad, 0), ...(conDescuento ? [null] : []), null, importe(p.total)],
+      },
+    );
+    doc.font("Titulo").fontSize(13).fillColor(COLOR.tinta);
+    doc.text(`TOTAL ${pesos(p.total)}`, doc.page.margins.left, y + 2, {
+      width: doc.page.width - doc.page.margins.left - doc.page.margins.right,
+      align: "right",
+    });
+    y = doc.y + 8;
+    if (p.observaciones) {
+      doc.font("TextoItalica").fontSize(8.5).fillColor(COLOR.suave).text(`Observaciones: ${p.observaciones}`, doc.page.margins.left, y, { width: 480 });
+      y = doc.y + 6;
+    }
+    doc
+      .font("Texto")
+      .fontSize(8)
+      .fillColor(COLOR.suave)
+      .text(`Precios válidos hasta el ${d}/${m}/${a}, sujetos a disponibilidad de stock. Documento no válido como factura.`, doc.page.margins.left, y + 4, {
+        width: 480,
+      });
+    if (["ANULADO", "NO_ACEPTADO"].includes(p.estado)) {
+      doc.save().rotate(-28, { origin: [300, 420] }).font("Titulo").fontSize(66).fillColor(COLOR.senal).opacity(0.18);
+      doc.text(p.estado === "ANULADO" ? "ANULADO" : "NO ACEPTADO", 60, 380, { width: 480, align: "center", lineBreak: false });
+      doc.restore();
+    }
+    pies(doc, `Presupuesto ${p.numero_texto}`);
+    return { buffer: await terminar(), numero: p.numero_texto };
+  }
+
   async remitoTicket(dist, pedido, items) {
     // 80 mm ≈ 226 pt; el alto crece con la cantidad de artículos
     const alto = Math.max(360, 250 + items.length * 24 + (pedido.notas ? 40 : 0));

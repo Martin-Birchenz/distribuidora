@@ -18,6 +18,7 @@ import {
   Route,
   Search,
   Bell,
+  FileText,
   Settings,
   ShoppingCart,
   Truck,
@@ -51,6 +52,7 @@ const GRUPOS = [
     titulo: "Ventas",
     items: [
       { id: "preventa", to: "/app/preventa", label: "Tomar pedido", icono: ShoppingCart },
+      { id: "presupuestos", to: "/app/presupuestos", label: "Presupuestos", icono: FileText },
       { id: "pedidos", to: "/app/pedidos", label: "Pedidos", icono: ClipboardList },
       { id: "precios", to: "/app/precios", label: "Precios y promos", icono: BadgePercent },
     ],

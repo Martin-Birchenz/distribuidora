@@ -31,7 +31,7 @@ import EscanerCamara from "../../components/EscanerCamara";
 import BandejaPedidos from "../../components/BandejaPedidos";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
-import { esAdmin, tieneIA } from "../../utils/roles";
+import { esAdmin, tieneIA, puedeVerSeccion } from "../../utils/roles";
 
 const INITIAL_NUEVO_CLIENTE = {
   nombre_fantasia: "",
@@ -315,6 +315,29 @@ export default function PreventaPage() {
     );
     return deudaActual + retenidoActual + totalPedido > limite;
   }, [clienteSeleccionado, condicionPago, totalPedido]);
+
+  // El mismo carrito queda como presupuesto (migración 016) para pasarlo a pedido cuando confirme
+  const guardarComoPresupuesto = async () => {
+    if (!clienteId || carrito.length === 0) return;
+    setEnviando(true);
+    try {
+      const { data } = await api.post("/internal/presupuestos", {
+        cliente_comercio_id: Number(clienteId),
+        lista_precio: listaPrecio,
+        validez_dias: 7,
+        observaciones: notas.trim() || null,
+        items: carrito.map((c) => ({ producto_id: c.producto_id, cantidad: c.cantidad })),
+      });
+      setCarrito([]);
+      setNotas("");
+      toast.success(`Presupuesto ${data.data.numero_texto} guardado por $ ${Number(data.data.total).toLocaleString("es-AR")}. Lo encontrás en Presupuestos.`);
+    } catch (err) {
+      if (esErrorDeConexion(err)) toast.error("Sin conexión: el presupuesto necesita internet para guardarse.");
+      else toast.fromError(err, "No se pudo guardar el presupuesto");
+    } finally {
+      setEnviando(false);
+    }
+  };
 
   const handleCrearPedido = async (e) => {
     e.preventDefault();
@@ -894,6 +917,16 @@ export default function PreventaPage() {
             >
               {enviando ? "Registrando..." : "Confirmar Pedido"}
             </button>
+            {puedeVerSeccion(user, "presupuestos") && (
+              <button
+                type="button"
+                onClick={guardarComoPresupuesto}
+                disabled={!clienteId || carrito.length === 0 || enviando}
+                className="w-full py-2 text-sm font-semibold text-indigo-700 hover:underline cursor-pointer disabled:opacity-50 disabled:no-underline"
+              >
+                El cliente lo quiere pensar: guardar como presupuesto
+              </button>
+            )}
           </form>
         </div>
       </div>

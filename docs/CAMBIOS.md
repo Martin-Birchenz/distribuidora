@@ -508,3 +508,16 @@ Migración opcional **015** (`015_cobranza.sql`, no destructiva, se puede repeti
 | Botón "Recordar": abre WhatsApp con el mensaje armado (saldo, cuánto tiene más de 30 días, enlace al estado de cuenta en PDF y alias/CBU para transferir). Queda registrado y se ve "Último aviso: hace N días". Filtros: con deuda de más de 30 días, sin aviso en la última semana. | `services/cobranza.service.js`, `utils/documentos.js` |
 | El administrador edita el texto del mensaje con vista previa. Si un dato no está cargado (por ejemplo el CBU), la línea que lo usa no se manda. | `components/Cobranza.jsx` |
 | Nuevo aviso del día: comercios que deben hace más de 60 días y no recibieron recordatorio esta semana. | `services/avisos.service.js` |
+
+## Etapa 28: presupuestos (rama `mejora/etapa-28-presupuestos`, sobre la 27)
+
+Requiere la migración **016** (`016_presupuestos.sql`, no destructiva, se puede repetir). Sin ella, la pantalla avisa qué falta.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Nueva sección "Presupuestos" (administración y preventistas): para un comercio cargado o para otro cliente (nombre y teléfono), con referencia, lista, días de validez, descuento por artículo (hasta 50%) y observaciones. Los precios los calcula el servidor con la lista, las promociones del día y la bonificación del comercio; el preventista cotiza con la lista del comercio. | `services/presupuestos.service.js`, `PresupuestosPage.jsx` |
+| Estados: abierto, por vencer (2 días), vencido, aceptado, no aceptado, anulado. Resumen con lo abierto en juego. | `services/presupuestos.service.js` |
+| PDF y envío por WhatsApp con enlace (válido 30 días). | `services/documentosPdf.service.js`, `routes/documentos.routes.js`, `utils/enlaceDocumento.js` |
+| "Pasar a pedido": mientras está vigente respeta los precios cotizados (el renglón dice "Precio del presupuesto PR-…"); vencido, por defecto usa los de hoy (se puede elegir). Valida stock y crédito como cualquier pedido. No se puede pasar dos veces. | `services/presupuestos.service.js`, `services/pedido.service.js` |
+| En Tomar pedido: "El cliente lo quiere pensar: guardar como presupuesto". | `PreventaPage.jsx` |
+| Aviso del día: presupuestos que vencen en 2 días o vencieron sin respuesta. | `services/avisos.service.js` |

@@ -218,6 +218,30 @@ const CONTROLES = [
     },
   },
   {
+    roles: ["SUPERADMIN", "ADMIN", "PREVENTISTA"],
+    requiere: ["presupuestos"],
+    async correr(d) {
+      const hoy = hoyAR();
+      const [[r]] = await pool.query(
+        `SELECT SUM(vence_el >= ?) AS por_vencer, SUM(vence_el < ?) AS vencidos, COALESCE(SUM(total), 0) AS monto
+         FROM presupuestos WHERE distribuidora_id = ? AND estado = 'ABIERTO' AND pedido_id IS NULL AND vence_el >= ? AND vence_el <= ?`,
+        [hoy, hoy, d, masDias(hoy, -7), masDias(hoy, 2)],
+      );
+      const porVencer = Number(r.por_vencer || 0);
+      const vencidos = Number(r.vencidos || 0);
+      if (!porVencer && !vencidos) return null;
+      return {
+        id: "presupuestos",
+        nivel: "atencion",
+        titulo: porVencer
+          ? `${plural(porVencer, "presupuesto vence", "presupuestos vencen")} en 2 días`
+          : `${plural(vencidos, "presupuesto venció", "presupuestos vencieron")} sin respuesta`,
+        detalle: `${pesos(r.monto)} en juego. Llamá para cerrarlos o marcá la respuesta.`,
+        ir: porVencer ? "/app/presupuestos?estado=POR_VENCER" : "/app/presupuestos?estado=VENCIDO",
+      };
+    },
+  },
+  {
     roles: ADMIN,
     requiere: ["caja_sesiones"],
     async correr(d) {
