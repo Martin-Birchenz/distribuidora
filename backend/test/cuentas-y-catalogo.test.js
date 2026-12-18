@@ -205,3 +205,37 @@ test("una devolución no acredita más de lo que el pedido debitó en la cuenta"
   assert.equal(res.body.data.credito_cuenta_corriente, 150);
   assert.equal(res.body.data.saldo_cuenta_corriente, 4850);
 });
+
+test("editar un artículo solo cambia lo que viene: no pisa stock, costo, unidad ni visibilidad", async () => {
+  h.db.reset();
+  h.tenantActivo();
+  h.db.on(/^UPDATE productos SET/, { affectedRows: 1 });
+  const res = await h.request("PATCH", "/internal/productos/2", { token: h.staffToken("ADMIN"), body: { nombre: "Arroz largo fino" } });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const q = h.db.queries(/^UPDATE productos SET/)[0];
+  assert.match(q.sql, /^UPDATE productos SET nombre = \? WHERE/);
+  assert.doesNotMatch(q.sql, /stock_actual|costo_reposicion|unidad_venta|visible_en_web/);
+});
+
+test("editar un comercio (por ejemplo, el tope) no le cambia la lista de precios ni le corta el portal", async () => {
+  h.db.reset();
+  h.tenantActivo();
+  h.db.on(/^UPDATE clientes_comercios SET/, { affectedRows: 1 });
+  const res = await h.request("PATCH", "/internal/clientes/5", { token: h.staffToken("ADMIN"), body: { credit_limit: 500000 } });
+  assert.ok([200, 201].includes(res.status), JSON.stringify(res.body));
+  const q = h.db.queries(/^UPDATE clientes_comercios SET/)[0];
+  assert.match(q.sql, /^UPDATE clientes_comercios SET credit_limit = \? WHERE/);
+});
+
+test("un identificador inválido en la dirección responde 400, no error interno", async () => {
+  h.db.reset();
+  h.tenantActivo();
+  h.db.on(/FROM pedidos/, () => {
+    const e = new Error("Unknown column 'NaN' in 'WHERE'");
+    e.code = "ER_BAD_FIELD_ERROR";
+    e.sqlMessage = "Unknown column 'NaN' in 'WHERE'";
+    throw e;
+  });
+  const res = await h.request("GET", "/internal/pedidos/undefined", { token: h.staffToken("ADMIN") });
+  assert.equal(res.status, 400);
+});

@@ -18,6 +18,11 @@ const errorHandler = (err, req, res, next) => {
     });
   }
 
+  // Un id que no es número en la dirección (/pedidos/undefined) llega a MySQL como NaN
+  if (err.code === "ER_BAD_FIELD_ERROR" && /Unknown column 'NaN'/.test(err.sqlMessage || err.message || "")) {
+    return res.status(400).json({ success: false, message: "Identificador inválido", timestamp });
+  }
+
   // JSON mal formado en el body
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({
