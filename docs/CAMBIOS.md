@@ -391,3 +391,15 @@ Traída de GestorCar (WSAA + WSFEv1 por delegación) y adaptada a una distribuid
 | Menú: el grupo de cobranzas pasa a llamarse **Finanzas** y suma Caja y gastos y Rentabilidad. | `InternalLayout.jsx` |
 
 **Verificación:** 174 tests (8 nuevos). Pantallas revisadas en el navegador (escritorio y celular). **No probado contra MySQL real.**
+
+## Etapa 20: página pública renovada y conectada (rama `mejora/etapa-20-landing`)
+
+Sin migraciones.
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Página del producto nueva**, con el mismo diseño del sistema: portada, el recorrido de un pedido en seis pasos (pedido, depósito, reparto, factura, cobro, números), los seis problemas que resuelve, pantallas reales con datos de ejemplo, qué incluye cada módulo, planes (Core, Full y módulo de IA, sin precios), preguntas frecuentes actualizadas y pedido de demo que arma el mensaje de WhatsApp. Solo describe funciones que el sistema ya tiene. | `LandingPage.jsx`, `public/landing/*.webp` |
+| **Conectada:** la página ahora está en la raíz del sitio (también sigue en `/promo`). Quien ya inició sesión va directo a su panel. El login tiene "Conocer el sistema" y una dirección inexistente lleva a la portada en vez de al login. Título y vista previa al compartir el enlace (Open Graph). | `App.jsx`, `LoginPage.jsx`, `index.html` |
+| **Portal: "Repetir este pedido".** El comercio que inició sesión ve sus últimos 5 pedidos y los vuelve a cargar en el carrito con un toque, con el stock y los precios de hoy (avisa lo que no tiene stock). | `public.routes.js`, `PortalTiendaPage.jsx` |
+
+**Verificación:** 175 tests (1 nuevo). Página revisada en el navegador en escritorio y celular, sin desbordes; enlaces del login y direcciones inexistentes probados.

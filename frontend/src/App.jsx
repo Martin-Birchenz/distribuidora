@@ -46,6 +46,15 @@ function RequireStaff({ children }) {
   return children;
 }
 
+/** La raíz: quien ya inició sesión va a su panel; el resto ve la página del producto. */
+function Inicio() {
+  const { user, isAuthenticated } = useAuth();
+  if (isAuthenticated) {
+    return <Navigate to={user?.role === "SUPERADMIN" ? "/superadmin" : rutaInicial(user?.role)} replace />;
+  }
+  return <LandingPage />;
+}
+
 /** Evita que un rol entre por URL a una sección que no le corresponde. */
 function Seccion({ id, children }) {
   const { user } = useAuth();
@@ -61,7 +70,8 @@ export default function App() {
       <ToastProvider>
         <BrowserRouter>
           <Routes>
-            {/* Página Comercial Apartada */}
+            {/* Página del producto: en la raíz (o el panel si ya hay sesión) y en /promo */}
+            <Route path="/" element={<Inicio />} />
             <Route path="/promo" element={<LandingPage />} />
 
             {/* Portal Público B2B Multi-Tenant (Modo Camaleón) */}
@@ -253,7 +263,7 @@ export default function App() {
               />
             </Route>
 
-            <Route path="*" element={<Navigate to="/login" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </ToastProvider>

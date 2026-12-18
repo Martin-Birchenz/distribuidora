@@ -1,951 +1,589 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
-  CheckCircle2,
-  ClipboardList,
-  Truck,
-  Wallet,
-  Package,
-  ShoppingBag,
-  Globe,
+  Banknote,
   Bot,
-  Smartphone,
-  ShieldCheck,
-  FileCheck2,
+  Check,
   ChevronDown,
-  MessageCircle,
-  Mail,
+  ClipboardList,
   ExternalLink,
-  Play,
-  Send,
+  FileCheck2,
+  Globe,
+  Landmark,
+  Mail,
+  Menu,
+  MessageCircle,
+  Package,
+  Receipt,
+  ShieldCheck,
+  ShoppingCart,
+  Smartphone,
+  TrendingUp,
+  Truck,
+  WifiOff,
+  X,
 } from "lucide-react";
-import { MarcaIcono } from "../../components/Marca";
+import { MarcaLogo } from "../../components/Marca";
 
 const WHATSAPP_NUMBER = "5491176850348";
-const WHATSAPP_DEFAULT_MSG = encodeURIComponent(
-  "Hola Martín, vi la plataforma para distribuidoras de MB Software y me gustaría coordinar una demostración.",
-);
+const EMAIL = "birchenzmartin@gmail.com";
+const wa = (texto) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(texto)}`;
+const MENSAJE_DEMO = "Hola Martín, vi GestorMayorista y me gustaría coordinar una demostración para mi distribuidora.";
 
-const FUNCIONALIDADES = [
+/** El recorrido de un pedido, de punta a punta. */
+const RECORRIDO = [
   {
-    icon: ShoppingBag,
-    nombre: "Toma de pedidos y preventa",
-    descripcion:
-      "Carga ágil de pedidos desde celular o computadora con selección de comercio, lista de precios y notas de entrega.",
-    beneficio:
-      "Elimina planillas sueltas y errores de transcripción entre la calle y el depósito.",
+    icono: ShoppingCart,
+    paso: "Pedido",
+    titulo: "Entra por donde el cliente quiera",
+    texto: "El preventista lo toma en el celular (aun sin señal), el comercio lo hace en tu portal web o lo manda por WhatsApp y el bot lo carga solo.",
   },
   {
-    icon: Package,
-    nombre: "Catálogo y listas de precios",
-    descripcion:
-      "Administración centralizada por SKU con listas Minorista, Mayorista y Especial asignadas a cada cliente.",
-    beneficio:
-      "Garantiza que cada comercio reciba exactamente el precio acordado sin cálculos manuales.",
+    icono: Package,
+    paso: "Depósito",
+    titulo: "Se arma sin errores",
+    texto: "Stock reservado al confirmar, hoja de carga por camión, lector de código de barras y aviso de lo que está por vencer.",
   },
   {
-    icon: ShieldCheck,
-    nombre: "Control de stock en tiempo real",
-    descripcion:
-      "Validación previa de disponibilidad, descuento automático al confirmar pedidos y reposición ante cancelaciones.",
-    beneficio:
-      "Evita vender mercadería sin existencia real y reduce quiebres de entrega.",
+    icono: Truck,
+    paso: "Reparto",
+    titulo: "Sale y vuelve rendido",
+    texto: "Hoja de ruta por zona, cobros y cheques en la calle, envases que devuelve cada comercio y rendición del camión contra lo esperado.",
   },
   {
-    icon: Wallet,
-    nombre: "Cuentas corrientes y límites de crédito",
-    descripcion:
-      "Registro de saldos por comercio, historial de movimientos y retención automática para aprobación cuando se supera el límite.",
-    beneficio:
-      "Control financiero claro antes de despachar mercadería a cuenta corriente.",
+    icono: Receipt,
+    paso: "Factura",
+    titulo: "Factura ARCA en un clic",
+    texto: "A, B o C según el cliente, con CAE y QR. De a uno o todos los pedidos del día juntos. Notas de crédito y libro IVA para el contador.",
   },
   {
-    icon: Truck,
-    nombre: "Hoja de carga, reparto y remitos",
-    descripcion:
-      "Consolidación de bultos para depósito, asignación de camiones por lote y emisión de remitos en formato A4 o ticket.",
-    beneficio:
-      "Acelera el armado de camiones y ordena la entrega por zona de reparto.",
+    icono: Banknote,
+    paso: "Cobro",
+    titulo: "La plata, conciliada",
+    texto: "Cuenta corriente al día, cartera de cheques con vencimientos y el extracto del banco que se concilia solo con cada comercio.",
   },
   {
-    icon: FileCheck2,
-    nombre: "Devoluciones y facturación ARCA (en integración)",
-    descripcion:
-      "Devoluciones parciales o totales con impacto automático en stock y saldo. La emisión de comprobantes con CAE de ARCA está en etapa de integración.",
-    beneficio:
-      "Cierra el circuito administrativo y fiscal desde el mismo panel operativo.",
+    icono: TrendingUp,
+    paso: "Números",
+    titulo: "Sabés cuánto ganaste",
+    texto: "Caja diaria con arqueo, gastos y la rentabilidad real por artículo, vendedor, zona y comercio.",
   },
+];
+
+/** Los cuellos de botella de toda distribuidora y cómo los resuelve. */
+const PROBLEMAS = [
+  {
+    problema: "Pedidos por WhatsApp, audios y papelitos",
+    solucion: "Un solo lugar para todos los pedidos. El bot de WhatsApp y la IA arman el carrito con tu catálogo, tus precios y tu stock; vos solo revisás.",
+  },
+  {
+    problema: "Precios desactualizados con cada aumento",
+    solucion: "Importás la lista del proveedor, ves cómo queda cada precio antes de aplicarlo y, si te equivocaste, lo deshacés. Promos por cantidad que se aplican solas.",
+  },
+  {
+    problema: "El stock del sistema no coincide con el depósito",
+    solucion: "Conteo de inventario guiado (también con lector), bajas con motivo y en pesos, y aviso de vencimientos antes de que se pierda la mercadería.",
+  },
+  {
+    problema: "Cobranza lenta y cheques en una caja de zapatos",
+    solucion: "Cartera de cheques con fechas de depósito, endosos a proveedores, rechazos que se vuelven a cargar al comercio y transferencias conciliadas con el banco.",
+  },
+  {
+    problema: "El camión vuelve y nadie sabe si la plata cierra",
+    solucion: "Cada camión rinde contra lo que tenía que cobrar, y la caja suma sola el efectivo del día para que el cierre sea contar y confirmar.",
+  },
+  {
+    problema: "Se vende mucho, pero no se sabe si se gana",
+    solucion: "Cada venta guarda su costo. Ves el margen por artículo, vendedor, zona y cliente, y el resultado del mes después de gastos y mermas.",
+  },
+];
+
+const MODULOS = [
+  {
+    grupo: "Ventas",
+    icono: ShoppingCart,
+    items: ["Preventa en el celular, funciona sin señal", "Pedido rápido con F2 y buscador Ctrl K", "Promociones, escalas y bonificación por comercio", "Aumentos masivos con vista previa y deshacer", "Pedidos de WhatsApp con IA"],
+  },
+  {
+    grupo: "Finanzas",
+    icono: Landmark,
+    items: ["Cuentas corrientes con límite de crédito", "Recibos y estados de cuenta en PDF por WhatsApp", "Cheques y eCheqs: depositar, endosar, rechazos", "Conciliación del extracto bancario", "Facturación electrónica ARCA y libro IVA"],
+  },
+  {
+    grupo: "Logística",
+    icono: Truck,
+    items: ["Camiones y hoja de carga consolidada", "Hoja de ruta por zona", "Cobros y cheques en la calle", "Envases retornables por comercio", "Rendición del reparto"],
+  },
+  {
+    grupo: "Depósito y compras",
+    icono: Package,
+    items: ["Stock con mínimo y alertas", "Vencimientos por lote", "Conteo de inventario y mermas", "Código de barras", "Compras, proveedores y cuenta con cada uno"],
+  },
+  {
+    grupo: "Gestión",
+    icono: TrendingUp,
+    items: ["Caja diaria con arqueo por billete", "Gastos por categoría", "Rentabilidad por artículo, vendedor, zona y cliente", "Sugerencias de compra con IA", "Usuarios por rol y registro de cambios"],
+  },
+  {
+    grupo: "Tu tienda online",
+    icono: Globe,
+    items: ["Portal mayorista con tu marca y colores", "Cada comercio ve su lista de precios", "Promos y ahorro en el carrito", "Pedidos las 24 horas", "Repetir pedidos anteriores"],
+  },
+];
+
+const PANTALLAS = [
+  { id: "pedido", titulo: "Tomar pedido", texto: "Catálogo con promos, precio final y el aviso de cuánto le falta al cliente para la siguiente escala." },
+  { id: "banco", titulo: "Banco", texto: "Subís el extracto y el sistema te dice de qué comercio es cada transferencia." },
+  { id: "stock", titulo: "Control de stock", texto: "Lo vencido y lo que vence esta semana, con su valor y la promo para liquidarlo." },
+  { id: "caja", titulo: "Caja del día", texto: "El efectivo que entró y salió, solo, y el arqueo al cerrar." },
+  { id: "rentabilidad", titulo: "Rentabilidad", texto: "Ventas, costo, gastos y mermas: el resultado real del mes." },
 ];
 
 const FAQS = [
   {
-    q: "¿Cómo funciona la plataforma?",
-    a: "Es un sistema web multiempresa en la nube. Tu distribuidora accede con sus propios usuarios (Administración y Preventistas) para cargar clientes, catálogo, precios y stock, tomar pedidos y organizar el reparto y la facturación desde un solo lugar.",
+    q: "¿Tengo que instalar algo?",
+    a: "No. Funciona en el navegador, en la computadora, la tablet o el celular. El preventista lo puede agregar a la pantalla de inicio del teléfono como si fuera una app, y sigue tomando pedidos aunque se quede sin señal: se envían solos cuando vuelve.",
   },
   {
-    q: "¿Puedo usarlo desde el celular?",
-    a: "Sí. Toda la interfaz operativa está diseñada para funcionar tanto en celulares y tablets (ideal para preventistas en la calle o control rápido) como en computadoras de oficina y depósito.",
+    q: "Tengo todo en Excel, ¿se puede pasar?",
+    a: "Sí. Los artículos con sus precios, costos, stock y códigos de barras se importan desde una planilla, y las listas de los proveedores también. Te acompañamos en la carga inicial.",
   },
   {
-    q: "¿Qué modalidades existen?",
-    a: "Podés contratar el Plan Core (operación interna completa con preventistas, stock, cuentas corrientes, reparto y remitos) o el Plan Full, que suma un portal web público propio con los colores y el nombre de tu distribuidora para que tus clientes carguen pedidos online.",
+    q: "¿Qué necesito para facturar con ARCA?",
+    a: "Tu CUIT con clave fiscal, un punto de venta para facturación electrónica por web services y delegar el servicio de facturación a MB Software. El sistema te guía paso a paso y lo probamos primero en el entorno de pruebas de ARCA.",
   },
   {
-    q: "¿Se puede integrar atención por WhatsApp con Inteligencia Artificial?",
-    a: "Como módulo opcional, la IA ya interpreta los pedidos que te llegan por WhatsApp: pegás el mensaje y arma el carrito con tu catálogo, precios y stock reales. La atención automática directa en WhatsApp está en desarrollo.",
+    q: "¿Cómo funciona el bot de WhatsApp?",
+    a: "Tus clientes le escriben al número de la distribuidora y el bot les muestra el catálogo con su lista de precios, arma el pedido y lo deja cargado en el sistema. Si es alguien que no está dado de alta, el pedido queda para que lo revises antes de confirmarlo. Necesita una cuenta de WhatsApp Business.",
   },
   {
-    q: "¿Cómo es la puesta en marcha y el soporte?",
-    a: "Configuramos el entorno independiente de tu empresa, cargamos la estructura inicial de listas y usuarios, y acompañamos a tu equipo en el arranque con soporte directo de MB Software.",
+    q: "¿Mis datos están separados de los de otras distribuidoras?",
+    a: "Sí. Cada distribuidora tiene su propio entorno, sus usuarios y sus datos. Cada persona ve solo lo que corresponde a su rol (administración, preventista, depósito o repartidor) y los cambios importantes quedan registrados con quién los hizo.",
   },
   {
-    q: "¿Cuánto cuesta y cómo puedo verlo funcionando?",
-    a: "El valor depende de la modalidad elegida (Plan Core o Plan Full) y la cantidad de preventistas activos. Podés solicitar una demostración en vivo sin cargo para verlo operando y recibir una propuesta a medida.",
+    q: "¿Cuánto cuesta?",
+    a: "Depende del plan y de la cantidad de usuarios. Pedí una demostración: te mostramos el sistema con tus propios ejemplos y te pasamos una propuesta sin compromiso.",
   },
 ];
 
+function Seccion({ id, tono = "claro", className = "", children }) {
+  return (
+    <section id={id} className={`${tono === "oscuro" ? "bg-[#16191D] text-white" : tono === "papel" ? "bg-[#EDEDEA]" : "bg-white"} ${className}`}>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20">{children}</div>
+    </section>
+  );
+}
+
+function Rotulo({ children, claro }) {
+  return <p className={`text-xs font-semibold uppercase tracking-[0.14em] ${claro ? "text-orange-400" : "text-orange-700"}`}>{children}</p>;
+}
+
 export default function LandingPage() {
-  const [openFaq, setOpenFaq] = useState(0);
-  const [form, setForm] = useState({
-    nombre: "",
-    empresa: "",
-    telefono: "",
-    modalidad: "Plan Full (Operación + Portal Web)",
-    mensaje: "",
-  });
+  const [menu, setMenu] = useState(false);
+  const [pantalla, setPantalla] = useState("pedido");
+  const [faq, setFaq] = useState(0);
+  const [form, setForm] = useState({ nombre: "", empresa: "", telefono: "", interes: "Ver el sistema completo", mensaje: "" });
   const [enviado, setEnviado] = useState(false);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    const anterior = document.title;
+    document.title = "GestorMayorista · Sistema para distribuidoras y mayoristas";
+    return () => {
+      document.title = anterior;
+    };
+  }, []);
+
+  const enviar = (e) => {
     e.preventDefault();
     const texto = [
-      `Hola Martín, solicito una demostración del sistema para distribuidoras de MB Software.`,
+      "Hola Martín, quiero una demostración de GestorMayorista.",
       `• Nombre: ${form.nombre}`,
-      `• Empresa: ${form.empresa}`,
+      `• Distribuidora: ${form.empresa}`,
       `• Teléfono: ${form.telefono}`,
-      `• Interés: ${form.modalidad}`,
+      `• Me interesa: ${form.interes}`,
       form.mensaje ? `• Consulta: ${form.mensaje}` : null,
     ]
       .filter(Boolean)
       .join("\n");
-
     setEnviado(true);
-    window.open(
-      `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(texto)}`,
-      "_blank",
-      "noopener,noreferrer",
-    );
+    window.open(wa(texto), "_blank", "noopener");
   };
 
+  const actual = PANTALLAS.find((p) => p.id === pantalla);
+  const enlaces = [
+    ["#recorrido", "Cómo funciona"],
+    ["#modulos", "Qué incluye"],
+    ["#planes", "Planes"],
+    ["#preguntas", "Preguntas"],
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 selection:bg-amber-500 selection:text-slate-950">
-      {/* Navbar */}
-      <header className="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <a href="#inicio" className="flex items-center gap-2.5 min-w-0">
-            <MarcaIcono size={36} fondo className="shrink-0 rounded-xl ring-1 ring-slate-700" />
-            <div className="truncate">
-              <span className="font-extrabold text-white tracking-tight text-sm sm:text-base block leading-none">
-                MB Software
-              </span>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400 block mt-0.5">
-                Gestión para Distribuidoras
-              </span>
-            </div>
+    <div className="tema-df min-h-screen bg-white">
+      {/* Barra superior */}
+      <header className="sticky top-0 z-40 bg-[#16191D] text-white border-b border-white/10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-6">
+          <a href="#inicio" aria-label="GestorMayorista, inicio">
+            <MarcaLogo />
           </a>
-
-          <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-slate-300">
-            <a href="#problemas" className="hover:text-amber-400 transition">
-              Soluciones
-            </a>
-            <a
-              href="#funcionalidades"
-              className="hover:text-amber-400 transition"
-            >
-              Módulos
-            </a>
-            <a href="#modalidades" className="hover:text-amber-400 transition">
-              Modalidades
-            </a>
-            <a href="#faq" className="hover:text-amber-400 transition">
-              Preguntas frecuentes
-            </a>
+          <nav className="hidden md:flex items-center gap-5 text-sm text-white/80">
+            {enlaces.map(([h, t]) => (
+              <a key={h} href={h} className="hover:text-white">
+                {t}
+              </a>
+            ))}
           </nav>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            <Link
-              to="/login"
-              className="px-3.5 py-2 rounded-xl border border-slate-700 hover:border-slate-500 text-slate-200 text-xs font-bold transition"
-            >
+          <div className="ml-auto flex items-center gap-2">
+            <Link to="/login" className="hidden sm:inline-flex h-9 items-center px-3 text-sm text-white/90 hover:text-white border border-white/25 rounded">
               Ingresar
             </Link>
-            <a
-              href="#demo"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold transition shadow-sm"
-            >
-              Solicitar demo
+            <a href="#demo" className="inline-flex h-9 items-center px-3 text-sm font-semibold bg-[#F97316] hover:bg-orange-600 text-[#16191D] rounded">
+              Pedir demo
             </a>
+            <button type="button" className="md:hidden p-2 -mr-2 cursor-pointer" aria-label={menu ? "Cerrar menú" : "Abrir menú"} onClick={() => setMenu((m) => !m)}>
+              {menu ? <X size={20} /> : <Menu size={20} />}
+            </button>
           </div>
         </div>
+        {menu && (
+          <nav className="md:hidden border-t border-white/10 px-4 py-2 flex flex-col text-sm">
+            {enlaces.map(([h, t]) => (
+              <a key={h} href={h} className="py-2.5 text-white/90" onClick={() => setMenu(false)}>
+                {t}
+              </a>
+            ))}
+            <Link to="/login" className="py-2.5 text-white/90">
+              Ingresar al sistema
+            </Link>
+          </nav>
+        )}
       </header>
 
-      {/* Hero */}
-      <section
-        id="inicio"
-        className="relative overflow-hidden border-b border-slate-800/80"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-amber-400 text-[11px] font-bold uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-amber-400" />
-              Plataforma B2B Multi-Empresa en la Nube
-            </div>
-
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-[1.12]">
-              Ordená tus pedidos, stock, cuentas corrientes y reparto en{" "}
-              <span className="text-amber-400">un solo sistema.</span>
-            </h1>
-
-            <p className="text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
-              Software de gestión comercial y logística diseñado para
-              distribuidoras mayoristas y minoristas. Conectá preventistas en la
-              calle, depósito, administración, reparto y portal web para
-              clientes sin planillas dispersas.
+      {/* Portada */}
+      <section id="inicio" className="bg-[#16191D] text-white">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-10 grid lg:grid-cols-[1fr_1.15fr] gap-10 items-center">
+          <div>
+            <Rotulo claro>Para distribuidoras y mayoristas</Rotulo>
+            <h1 className="mt-3 text-4xl sm:text-5xl font-bold leading-[1.05]">Del pedido al cobro, en un solo sistema.</h1>
+            <p className="mt-5 text-base sm:text-lg text-white/75 max-w-xl">
+              Preventa, depósito, reparto, facturación ARCA, cheques, banco y rentabilidad. Pensado para que el pedido fluya sin planillas, sin
+              llamados y sin cargar dos veces lo mismo.
             </p>
-
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-              <a
-                href="#demo"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm transition shadow-lg"
-              >
-                Solicitar una demostración
-                <ArrowRight className="w-4 h-4" />
+            <div className="mt-7 flex flex-wrap gap-3">
+              <a href="#demo" className="inline-flex h-12 items-center gap-2 px-5 font-semibold bg-[#F97316] hover:bg-orange-600 text-[#16191D] rounded">
+                Pedir una demo <ArrowRight size={18} />
               </a>
-
-              <a
-                href="#como-funciona"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-bold text-sm transition"
-              >
-                Ver cómo funciona
+              <a href={wa(MENSAJE_DEMO)} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center gap-2 px-5 border border-white/30 hover:bg-white/10 rounded">
+                <MessageCircle size={18} /> Escribir por WhatsApp
               </a>
             </div>
-
-            <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-800/80 text-xs">
-              <div>
-                <p className="font-extrabold text-white">100% Web y Móvil</p>
-                <p className="text-slate-400 mt-0.5">
-                  Sin instalaciones locales
-                </p>
-              </div>
-              <div>
-                <p className="font-extrabold text-white">Entorno propio</p>
-                <p className="text-slate-400 mt-0.5">
-                  Datos aislados por empresa
-                </p>
-              </div>
-              <div>
-                <p className="font-extrabold text-white">Portal B2B + IA</p>
-                <p className="text-slate-400 mt-0.5">
-                  Tienda y WhatsApp opcionales
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Mockup realista del sistema */}
-          <div className="lg:col-span-5">
-            <div className="bg-slate-900 rounded-3xl border border-slate-800 p-4 shadow-2xl space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <span className="text-[11px] font-mono text-slate-400 ml-2">
-                    Panel Operativo • Reparto y Pedidos
-                  </span>
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[10px] font-bold">
-                  EN VIVO
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
-                  <p className="text-[10px] text-slate-400 uppercase font-bold">
-                    Listas
-                  </p>
-                  <p className="text-sm font-extrabold text-white mt-1">
-                    3 niveles
-                  </p>
-                  <p className="text-[10px] text-amber-400 mt-0.5">
-                    Min / May / Esp
-                  </p>
-                </div>
-                <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
-                  <p className="text-[10px] text-slate-400 uppercase font-bold">
-                    Crédito
-                  </p>
-                  <p className="text-sm font-extrabold text-white mt-1">
-                    Control CC
-                  </p>
-                  <p className="text-[10px] text-emerald-400 mt-0.5">
-                    Límite activo
-                  </p>
-                </div>
-                <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
-                  <p className="text-[10px] text-slate-400 uppercase font-bold">
-                    Despacho
-                  </p>
-                  <p className="text-sm font-extrabold text-white mt-1">
-                    Hoja Carga
-                  </p>
-                  <p className="text-[10px] text-sky-400 mt-0.5">
-                    A4 / Ticket
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-white text-slate-900 rounded-2xl p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between text-xs border-b border-slate-100 pb-2">
-                  <span className="font-extrabold text-slate-900">
-                    Flujo de pedido integrado
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                    CONFIRMADO
-                  </span>
-                </div>
-                <div className="space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between bg-slate-50 px-2.5 py-2 rounded-xl">
-                    <span className="font-semibold text-slate-700">
-                      1. Toma de pedido (Preventa / Web)
-                    </span>
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  </div>
-                  <div className="flex items-center justify-between bg-slate-50 px-2.5 py-2 rounded-xl">
-                    <span className="font-semibold text-slate-700">
-                      2. Validación de stock y límite CC
-                    </span>
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  </div>
-                  <div className="flex items-center justify-between bg-slate-50 px-2.5 py-2 rounded-xl">
-                    <span className="font-semibold text-slate-700">
-                      3. Consolidación de camión y remito
-                    </span>
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Problema y solución */}
-      <section
-        id="problemas"
-        className="py-16 sm:py-20 bg-slate-900/50 border-b border-slate-800/80"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-              Del desorden operativo al control diario
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1.5">
-              Problemas reales de una distribuidora y cómo los resuelve el
-              sistema
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-3">
-              <span className="inline-block px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-400 text-[11px] font-bold">
-                Problema habitual
-              </span>
-              <h3 className="text-lg font-extrabold text-white">
-                Pedidos por mensaje, papel o Excel desactualizado
-              </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Cuando varios preventistas toman pedidos sin ver el stock real,
-                se prometen bultos que no están en depósito o se aplican precios
-                viejos.
-              </p>
-              <div className="pt-3 border-t border-slate-800 text-xs text-emerald-400 font-semibold">
-                Solución: catálogo único con stock descontado al confirmar y
-                listas de precios asignadas por comercio.
-              </div>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-3">
-              <span className="inline-block px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-400 text-[11px] font-bold">
-                Problema habitual
-              </span>
-              <h3 className="text-lg font-extrabold text-white">
-                Cuentas corrientes sin freno ni trazabilidad
-              </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Entregar mercadería fiada sin controlar el saldo acumulado
-                expone la caja de la distribuidora y dificulta conciliar pagos y
-                devoluciones.
-              </p>
-              <div className="pt-3 border-t border-slate-800 text-xs text-emerald-400 font-semibold">
-                Solución: cuenta corriente con historial de débitos/créditos y
-                retención automática si supera el límite configurado.
-              </div>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-3">
-              <span className="inline-block px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-400 text-[11px] font-bold">
-                Problema habitual
-              </span>
-              <h3 className="text-lg font-extrabold text-white">
-                Armado lento de camiones, remitos y facturación
-              </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Sumar a mano cuántos bultos de cada producto hay que bajar para
-                el reparto consume horas antes de cada salida.
-              </p>
-              <div className="pt-3 border-t border-slate-800 text-xs text-emerald-400 font-semibold">
-                Solución: comanda consolidada de depósito, asignación de camión
-                en lote y remitos A4/ticket.
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Demostración del sistema */}
-      <section
-        id="como-funciona"
-        className="py-16 sm:py-20 border-b border-slate-800/80"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-5 space-y-4">
-            <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-              Recorrido guiado
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
-              Mirá cómo opera el circuito completo en minutos
-            </h2>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Desde que un preventista o un comercio carga un pedido hasta que
-              depósito imprime la hoja de carga consolidada y administración
-              emite los comprobantes.
-            </p>
-            <ul className="space-y-2 text-xs text-slate-300">
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                Interfaz clara para administración, depósito y preventistas
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                Acceso rápido desde celular o computadora
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                Demostración personalizada en vivo con casos de tu rubro
-              </li>
+            <ul className="mt-8 grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-white/80">
+              {["Funciona en el celular, aun sin señal", "Factura electrónica ARCA", "Pedidos por WhatsApp con IA", "Tu propia tienda mayorista online"].map((t) => (
+                <li key={t} className="flex items-start gap-2">
+                  <Check size={16} className="text-orange-400 mt-0.5 shrink-0" /> {t}
+                </li>
+              ))}
             </ul>
           </div>
-
-          <div className="lg:col-span-7">
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center text-center min-h-[280px] relative overflow-hidden">
-              <div className="w-16 h-16 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-lg mb-4">
-                <Play className="w-7 h-7 fill-current ml-0.5" />
-              </div>
-              <h3 className="text-lg font-extrabold text-white">
-                Demostración interactiva en vivo
-              </h3>
-              <p className="text-xs text-slate-400 max-w-md mt-1.5 leading-relaxed">
-                Coordiná una sesión de 10 minutos por videollamada o presencial
-                en Entre Ríos para recorrer el panel real, el portal B2B y el
-                flujo de reparto.
-              </p>
-              <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${WHATSAPP_DEFAULT_MSG}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold transition"
-              >
-                <MessageCircle className="w-4 h-4" />
-                Pedir demo guiada por WhatsApp
-              </a>
-            </div>
+          <div className="relative">
+            <img
+              src="/landing/pedido.webp"
+              alt="Pantalla de toma de pedidos de GestorMayorista con promociones en el carrito"
+              width="1200"
+              height="750"
+              className="w-full border border-white/15 rounded shadow-2xl"
+            />
+            <img
+              src="/landing/reparto-movil.webp"
+              alt="Hoja de ruta del repartidor en el celular"
+              width="390"
+              height="844"
+              loading="lazy"
+              className="hidden sm:block absolute -bottom-8 -left-8 w-36 border-4 border-[#16191D] rounded-lg shadow-2xl"
+            />
           </div>
         </div>
+        <p className="max-w-6xl mx-auto px-4 sm:px-6 pb-6 text-[11px] text-white/45 text-right">Pantallas reales del sistema con datos de ejemplo.</p>
       </section>
 
-      {/* Funcionalidades principales */}
-      <section
-        id="funcionalidades"
-        className="py-16 sm:py-20 bg-slate-900/40 border-b border-slate-800/80"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-              Módulos implementados
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1.5">
-              Todo lo que necesitás para operar tu distribuidora
-            </h2>
-          </div>
+      {/* Recorrido */}
+      <Seccion id="recorrido" tono="papel">
+        <Rotulo>Cómo funciona</Rotulo>
+        <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-slate-900 max-w-3xl">Un pedido, seis pasos, ninguna planilla en el medio</h2>
+        <p className="mt-3 text-slate-600 max-w-2xl">
+          Cada paso toma lo que dejó el anterior: lo que vende el preventista ya está en el depósito, lo que entrega el camión ya está en la cuenta del
+          cliente, y lo que cobra ya está en la caja.
+        </p>
+        <ol className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-px bg-slate-300 border border-slate-300">
+          {RECORRIDO.map((r, i) => (
+            <li key={r.paso} className="bg-white p-5">
+              <div className="flex items-center gap-3">
+                <span className="cifra text-xs font-semibold text-orange-700">0{i + 1}</span>
+                <r.icono size={20} className="text-indigo-600" />
+                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{r.paso}</span>
+              </div>
+              <h3 className="mt-3 text-lg font-semibold text-slate-900">{r.titulo}</h3>
+              <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{r.texto}</p>
+            </li>
+          ))}
+        </ol>
+      </Seccion>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {FUNCIONALIDADES.map((fn) => {
-              const Icon = fn.icon;
-              return (
-                <div
-                  key={fn.nombre}
-                  className="bg-slate-900 border border-slate-800 hover:border-amber-500/40 rounded-3xl p-6 flex flex-col justify-between transition"
-                >
-                  <div className="space-y-3">
-                    <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <h3 className="text-base font-extrabold text-white">
-                      {fn.nombre}
-                    </h3>
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      {fn.descripcion}
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-slate-800 text-xs text-amber-400 font-semibold">
-                    Beneficio: {fn.beneficio}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      {/* Problemas */}
+      <Seccion id="problemas">
+        <Rotulo>Lo que se termina</Rotulo>
+        <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-slate-900 max-w-3xl">Los seis dolores de cabeza de toda distribuidora</h2>
+        <div className="mt-10 grid md:grid-cols-2 gap-x-10 gap-y-8">
+          {PROBLEMAS.map((p) => (
+            <div key={p.problema} className="border-l-4 border-orange-500 pl-4">
+              <p className="text-slate-500 line-through decoration-slate-400">{p.problema}</p>
+              <p className="mt-1.5 text-slate-900 leading-relaxed">{p.solucion}</p>
+            </div>
+          ))}
         </div>
-      </section>
+      </Seccion>
 
-      {/* Experiencia visual / Multi-dispositivo */}
-      <section className="py-16 sm:py-20 border-b border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-              Diseño operativo y multi-canal
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1.5">
-              Pensado para oficina, depósito, preventa móvil y tus clientes
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-slate-800 text-amber-400 flex items-center justify-center">
-                <ClipboardList className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-extrabold text-white">
-                Panel Administrativo y Depósito
-              </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Tablero general, aprobación de crédito, consolidación de carga
-                por camión, impresión de remitos y rendición de caja.
-              </p>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-slate-800 text-amber-400 flex items-center justify-center">
-                <Smartphone className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-extrabold text-white">
-                Interfaz Móvil para Preventistas
-              </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Carga rápida de pedidos desde el celular durante la visita al
-                comercio, con cálculo automático según la lista asignada.
-              </p>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-slate-800 text-amber-400 flex items-center justify-center">
-                <Globe className="w-5 h-5" />
-              </div>
-              <h3 className="text-base font-extrabold text-white">
-                Portal Web B2B Personalizable
-              </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Cada distribuidora con Plan Full dispone de su propia URL y
-                colores corporativos para que sus comercios realicen pedidos
-                online.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Modalidades y personalización */}
-      <section
-        id="modalidades"
-        className="py-16 sm:py-20 bg-slate-900/50 border-b border-slate-800/80"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-              Arquitectura Multi-Tenant
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1.5">
-              Modalidades adaptadas al tamaño de tu operación
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between space-y-6">
-              <div className="space-y-3">
-                <span className="inline-block px-3 py-1 rounded-full bg-slate-800 text-slate-200 text-xs font-bold">
-                  PLAN CORE
-                </span>
-                <h3 className="text-xl font-extrabold text-white">
-                  Operación Interna Completa
-                </h3>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Ideal para distribuidoras que gestionan ventas con su equipo
-                  de preventistas, depósito y administración.
-                </p>
-                <ul className="space-y-2 pt-2 text-xs text-slate-300">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    Entorno independiente y seguro para tu empresa
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    Catálogo, stock, 3 listas de precios y cuentas corrientes
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    Hoja de carga, remitos A4/ticket y rendición de caja
-                  </li>
-                </ul>
-              </div>
-              <a
-                href="#demo"
-                className="w-full py-3 rounded-xl border border-slate-700 hover:border-amber-500 text-center text-xs font-extrabold text-white transition"
-              >
-                Consultar Plan Core
-              </a>
-            </div>
-
-            <div className="bg-slate-900 border-2 border-amber-500 rounded-3xl p-6 flex flex-col justify-between space-y-6 shadow-xl">
-              <div className="space-y-3">
-                <span className="inline-block px-3 py-1 rounded-full bg-amber-500 text-slate-950 text-xs font-extrabold">
-                  PLAN FULL • MÁS ELEGIDO
-                </span>
-                <h3 className="text-xl font-extrabold text-white">
-                  Operación + Portal Web B2B
-                </h3>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Todo el Plan Core más tu propia tienda mayorista online con la
-                  identidad visual de tu distribuidora.
-                </p>
-                <ul className="space-y-2 pt-2 text-xs text-slate-200">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    Todo lo incluido en el Plan Core
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    Portal público propio con tus colores y marca
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                    Recepción de pedidos online de tus comercios las 24 hs
-                  </li>
-                </ul>
-              </div>
-              <a
-                href="#demo"
-                className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-center text-xs font-extrabold text-slate-950 transition"
-              >
-                Solicitar demo Plan Full
-              </a>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 flex flex-col justify-between space-y-6">
-              <div className="space-y-3">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold">
-                  <Bot className="w-3.5 h-3.5" />
-                  MÓDULO OPCIONAL
-                </span>
-                <h3 className="text-xl font-extrabold text-white">
-                  Pedidos de WhatsApp con IA
-                </h3>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Pegá el mensaje del cliente y la IA arma el pedido con tu
-                  catálogo y stock reales. Revisás y confirmás en un clic.
-                </p>
-                <ul className="space-y-2 pt-2 text-xs text-slate-300">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    Interpretación de pedidos por texto o audio
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    Precios según la lista asignada al comercio
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    Ingreso directo al panel listo para preparar
-                  </li>
-                </ul>
-              </div>
-              <a
-                href="#demo"
-                className="w-full py-3 rounded-xl border border-slate-700 hover:border-emerald-500 text-center text-xs font-extrabold text-white transition"
-              >
-                Consultar integración IA
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Preguntas frecuentes */}
-      <section id="faq" className="py-16 sm:py-20 border-b border-slate-800/80">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
-          <div className="text-center">
-            <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-              Dudas habituales
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1.5">
-              Preguntas frecuentes
-            </h2>
-          </div>
-
-          <div className="space-y-3">
-            {FAQS.map((item, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div
-                  key={item.q}
-                  className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 cursor-pointer"
-                  >
-                    <span className="font-bold text-sm text-white">
-                      {item.q}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-amber-400 shrink-0 transition-transform ${
-                        isOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-                  {isOpen && (
-                    <div className="px-5 pb-4 text-xs text-slate-300 leading-relaxed border-t border-slate-800/70 pt-3">
-                      {item.a}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Final + Formulario de contacto */}
-      <section id="demo" className="py-16 sm:py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          <div className="lg:col-span-5 space-y-5">
-            <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-              Hablemos de tu distribuidora
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
-              Solicitá una demostración sin compromiso
-            </h2>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Te mostramos el sistema funcionando paso a paso y evaluamos qué
-              modalidad se adapta mejor a tu equipo de preventa, depósito y
-              administración.
-            </p>
-
-            <div className="space-y-3 pt-2 text-xs text-slate-300">
-              <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${WHATSAPP_DEFAULT_MSG}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-900 border border-slate-800 hover:border-amber-500/50 transition"
-              >
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
-                  <MessageCircle className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className="font-bold text-white">WhatsApp directo</p>
-                  <p className="text-slate-400">+54 9 11 7685-0348</p>
-                </div>
-              </a>
-
-              <a
-                href="mailto:birchenzmartin@gmail.com"
-                className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-900 border border-slate-800 hover:border-amber-500/50 transition"
-              >
-                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
-                  <Mail className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className="font-bold text-white">Correo electrónico</p>
-                  <p className="text-slate-400">birchenzmartin@gmail.com</p>
-                </div>
-              </a>
-            </div>
-          </div>
-
-          <div className="lg:col-span-7">
-            <div className="bg-white text-slate-900 rounded-3xl shadow-2xl overflow-hidden border border-slate-800">
-              <div className="bg-slate-900 px-6 py-4 border-b border-slate-800">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
-                  Contacto comercial • MB Software
-                </p>
-                <h3 className="text-base font-extrabold text-white mt-0.5">
-                  Coordinar demostración
-                </h3>
-              </div>
-
-              <form onSubmit={handleSubmit} className="p-6 space-y-4">
-                {enviado && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
-                    ¡Listo! Abrimos WhatsApp con tu consulta preparada para
-                    coordinar la demostración.
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Tu nombre *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={form.nombre}
-                      onChange={(e) =>
-                        setForm({ ...form, nombre: e.target.value })
-                      }
-                      placeholder="Ej: Juan Pérez"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Nombre de la distribuidora *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={form.empresa}
-                      onChange={(e) =>
-                        setForm({ ...form, empresa: e.target.value })
-                      }
-                      placeholder="Ej: Distribuidora del Centro"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Teléfono / WhatsApp *
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      value={form.telefono}
-                      onChange={(e) =>
-                        setForm({ ...form, telefono: e.target.value })
-                      }
-                      placeholder="Ej: 3435 123456"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Modalidad de interés
-                    </label>
-                    <select
-                      value={form.modalidad}
-                      onChange={(e) =>
-                        setForm({ ...form, modalidad: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
-                    >
-                      <option value="Plan Core (Operación Interna)">
-                        Plan Core (Operación Interna)
-                      </option>
-                      <option value="Plan Full (Operación + Portal Web)">
-                        Plan Full (Operación + Portal Web)
-                      </option>
-                      <option value="Plan Full + Chatbot IA WhatsApp">
-                        Plan Full + Chatbot IA WhatsApp
-                      </option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Comentario opcional
-                  </label>
-                  <textarea
-                    rows="3"
-                    value={form.mensaje}
-                    onChange={(e) =>
-                      setForm({ ...form, mensaje: e.target.value })
-                    }
-                    placeholder="Contanos cuántos preventistas o repartos manejan actualmente..."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm cursor-pointer transition shadow-sm inline-flex items-center justify-center gap-2"
-                >
-                  <Send className="w-4 h-4" />
-                  Enviar consulta por WhatsApp
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="bg-slate-900 border-t border-slate-800 py-8 text-xs text-slate-400">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <MarcaIcono size={28} fondo className="shrink-0 rounded-lg ring-1 ring-slate-700" />
-            <div>
-              <span className="font-bold text-white">MB Software</span> •
-              Plataforma de Gestión para Distribuidoras
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <a
-              href="https://mbsoftware.com.ar"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-amber-400 inline-flex items-center gap-1 transition"
+      {/* Pantallas */}
+      <Seccion id="pantallas" tono="oscuro">
+        <Rotulo claro>Así se ve</Rotulo>
+        <h2 className="mt-2 text-3xl sm:text-4xl font-bold">Claro para el que lo usa todos los días</h2>
+        <div className="mt-8 flex flex-wrap gap-2" role="tablist">
+          {PANTALLAS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={pantalla === p.id}
+              onClick={() => setPantalla(p.id)}
+              className={`px-3 h-9 text-sm rounded border cursor-pointer ${pantalla === p.id ? "bg-white text-[#16191D] border-white font-semibold" : "border-white/25 text-white/80 hover:bg-white/10"}`}
             >
-              mbsoftware.com.ar <ExternalLink className="w-3 h-3" />
+              {p.titulo}
+            </button>
+          ))}
+        </div>
+        <p className="mt-4 text-white/75">{actual.texto}</p>
+        <img
+          key={actual.id}
+          src={`/landing/${actual.id}.webp`}
+          alt={`Pantalla ${actual.titulo} de GestorMayorista`}
+          width="1200"
+          height="750"
+          loading="lazy"
+          className="mt-5 w-full border border-white/15 rounded"
+        />
+        <p className="mt-2 text-[11px] text-white/45">Datos de ejemplo.</p>
+      </Seccion>
+
+      {/* Módulos */}
+      <Seccion id="modulos" tono="papel">
+        <Rotulo>Qué incluye</Rotulo>
+        <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-slate-900">Todo lo que una distribuidora necesita</h2>
+        <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {MODULOS.map((m) => (
+            <div key={m.grupo} className="bg-white border border-slate-300 p-5">
+              <div className="flex items-center gap-2.5">
+                <m.icono size={20} className="text-indigo-600" />
+                <h3 className="font-semibold text-slate-900">{m.grupo}</h3>
+              </div>
+              <ul className="mt-3 space-y-1.5 text-sm text-slate-700">
+                {m.items.map((it) => (
+                  <li key={it} className="flex items-start gap-2">
+                    <Check size={15} className="text-orange-600 mt-0.5 shrink-0" /> {it}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="mt-8 grid sm:grid-cols-3 gap-4 text-sm">
+          {[
+            [WifiOff, "Sin señal no se frena", "La preventa guarda los pedidos en el teléfono y los manda cuando vuelve la conexión."],
+            [ShieldCheck, "Cada uno ve lo suyo", "Permisos por rol y registro de quién hizo cada cambio importante."],
+            [Smartphone, "Celular, tablet o PC", "Sin instalar nada. Se agrega a la pantalla de inicio como una app."],
+          ].map(([Icono, t, d]) => (
+            <div key={t} className="flex gap-3">
+              <Icono size={20} className="text-slate-900 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold text-slate-900">{t}</p>
+                <p className="text-slate-600">{d}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Seccion>
+
+      {/* Planes */}
+      <Seccion id="planes">
+        <Rotulo>Planes</Rotulo>
+        <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-slate-900">Empezá con lo que necesitás</h2>
+        <div className="mt-10 grid lg:grid-cols-3 gap-4 items-stretch">
+          <div className="border border-slate-300 p-6 flex flex-col">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Plan Core</p>
+            <h3 className="mt-1 text-xl font-semibold text-slate-900">La operación completa</h3>
+            <p className="mt-2 text-sm text-slate-600">Para la distribuidora que vende con preventistas y reparte con sus camiones.</p>
+            <ul className="mt-4 space-y-1.5 text-sm text-slate-700 flex-1">
+              {["Preventa, pedidos y promociones", "Depósito, compras y vencimientos", "Reparto, envases y rendición", "Cuentas corrientes, cheques y banco", "Facturación ARCA", "Caja, gastos y rentabilidad"].map((t) => (
+                <li key={t} className="flex gap-2">
+                  <Check size={15} className="text-orange-600 mt-0.5 shrink-0" /> {t}
+                </li>
+              ))}
+            </ul>
+            <a href="#demo" onClick={() => setForm((f) => ({ ...f, interes: "Plan Core" }))} className="mt-6 inline-flex h-11 justify-center items-center border border-slate-900 text-slate-900 font-semibold rounded hover:bg-slate-100">
+              Consultar
             </a>
-            <span>•</span>
-            <a
-              href="https://instagram.com/birchenz_martin_"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-amber-400 transition"
-            >
-              @birchenz_martin_
+          </div>
+          <div className="border-2 border-indigo-600 p-6 flex flex-col relative">
+            <span className="absolute -top-3 left-6 bg-indigo-600 text-white text-[11px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5">El más elegido</span>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-indigo-700">Plan Full</p>
+            <h3 className="mt-1 text-xl font-semibold text-slate-900">Operación + tienda online</h3>
+            <p className="mt-2 text-sm text-slate-600">Todo el Plan Core, más tu portal mayorista para que los comercios pidan solos.</p>
+            <ul className="mt-4 space-y-1.5 text-sm text-slate-700 flex-1">
+              {["Todo lo del Plan Core", "Portal web con tu nombre y tus colores", "Cada comercio con su lista de precios", "Promos y ahorro visibles en el carrito", "Pedidos las 24 horas"].map((t) => (
+                <li key={t} className="flex gap-2">
+                  <Check size={15} className="text-indigo-600 mt-0.5 shrink-0" /> {t}
+                </li>
+              ))}
+            </ul>
+            <a href="#demo" onClick={() => setForm((f) => ({ ...f, interes: "Plan Full" }))} className="mt-6 inline-flex h-11 justify-center items-center bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded">
+              Pedir demo del Plan Full
             </a>
-            <span>•</span>
-            <Link to="/login" className="hover:text-white transition">
-              Acceso clientes
+          </div>
+          <div className="border border-slate-300 bg-[#16191D] text-white p-6 flex flex-col">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-orange-400 flex items-center gap-1.5">
+              <Bot size={14} /> Módulo de IA
+            </p>
+            <h3 className="mt-1 text-xl font-semibold">WhatsApp e inteligencia</h3>
+            <p className="mt-2 text-sm text-white/70">Se suma a cualquiera de los dos planes.</p>
+            <ul className="mt-4 space-y-1.5 text-sm text-white/85 flex-1">
+              {["Bot de WhatsApp que toma pedidos", "Pegás el mensaje del cliente y arma el carrito", "Sugerencias de compra según lo que se vende", "Avisos de clientes que dejaron de comprar"].map((t) => (
+                <li key={t} className="flex gap-2">
+                  <Check size={15} className="text-orange-400 mt-0.5 shrink-0" /> {t}
+                </li>
+              ))}
+            </ul>
+            <a href="#demo" onClick={() => setForm((f) => ({ ...f, interes: "Módulo de IA y WhatsApp" }))} className="mt-6 inline-flex h-11 justify-center items-center border border-white/40 font-semibold rounded hover:bg-white/10">
+              Consultar
+            </a>
+          </div>
+        </div>
+        <div className="mt-8 border border-slate-300 bg-[#EDEDEA] p-5 grid sm:grid-cols-3 gap-4 text-sm">
+          {[
+            [ClipboardList, "Puesta en marcha", "Cargamos con vos los artículos, clientes y usuarios desde tus planillas."],
+            [FileCheck2, "ARCA configurado", "Te guiamos con el punto de venta y la delegación, y lo probamos antes de facturar de verdad."],
+            [MessageCircle, "Soporte directo", "Hablás con quien hace el sistema, por WhatsApp."],
+          ].map(([Icono, t, d]) => (
+            <div key={t} className="flex gap-3">
+              <Icono size={20} className="text-indigo-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold text-slate-900">{t}</p>
+                <p className="text-slate-600">{d}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Seccion>
+
+      {/* Preguntas */}
+      <Seccion id="preguntas" tono="papel">
+        <Rotulo>Preguntas frecuentes</Rotulo>
+        <h2 className="mt-2 text-3xl sm:text-4xl font-bold text-slate-900">Lo que siempre nos preguntan</h2>
+        <div className="mt-8 border border-slate-300 bg-white divide-y divide-slate-300">
+          {FAQS.map((f, i) => (
+            <div key={f.q}>
+              <button
+                type="button"
+                className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left font-semibold text-slate-900 cursor-pointer"
+                aria-expanded={faq === i}
+                onClick={() => setFaq(faq === i ? -1 : i)}
+              >
+                {f.q}
+                <ChevronDown size={18} className={`shrink-0 transition-transform ${faq === i ? "rotate-180" : ""}`} />
+              </button>
+              {faq === i && <p className="px-5 pb-5 -mt-1 text-slate-700 leading-relaxed">{f.a}</p>}
+            </div>
+          ))}
+        </div>
+      </Seccion>
+
+      {/* Demo */}
+      <Seccion id="demo" tono="oscuro">
+        <div className="grid lg:grid-cols-2 gap-10">
+          <div>
+            <Rotulo claro>Demostración sin cargo</Rotulo>
+            <h2 className="mt-2 text-3xl sm:text-4xl font-bold">Miralo funcionando con tus propios ejemplos</h2>
+            <p className="mt-4 text-white/75">
+              En una videollamada te mostramos el recorrido completo, desde que entra un pedido hasta que se cobra, con artículos y clientes parecidos a
+              los tuyos. Después te pasamos una propuesta.
+            </p>
+            <div className="mt-6 space-y-3 text-sm">
+              <a href={wa(MENSAJE_DEMO)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-white hover:text-orange-300">
+                <MessageCircle size={18} className="text-orange-400" /> WhatsApp +54 9 11 7685-0348
+              </a>
+              <a href={`mailto:${EMAIL}?subject=${encodeURIComponent("Demo de GestorMayorista")}`} className="flex items-center gap-3 text-white hover:text-orange-300">
+                <Mail size={18} className="text-orange-400" /> {EMAIL}
+              </a>
+            </div>
+          </div>
+          <form onSubmit={enviar} className="bg-white text-slate-900 border border-white/20 rounded p-5 sm:p-6 space-y-3">
+            {[
+              ["nombre", "Tu nombre", "text", "name"],
+              ["empresa", "Distribuidora", "text", "organization"],
+              ["telefono", "Teléfono", "tel", "tel"],
+            ].map(([k, l, t, ac]) => (
+              <label key={k} className="block">
+                <span className="block text-xs font-semibold text-slate-600 mb-1">{l}</span>
+                <input
+                  required
+                  type={t}
+                  autoComplete={ac}
+                  value={form[k]}
+                  onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                  className="w-full h-11 px-3 border border-slate-300 rounded focus:outline-none focus:border-slate-900"
+                />
+              </label>
+            ))}
+            <label className="block">
+              <span className="block text-xs font-semibold text-slate-600 mb-1">Qué te interesa</span>
+              <select value={form.interes} onChange={(e) => setForm({ ...form, interes: e.target.value })} className="w-full h-11 px-3 border border-slate-300 rounded bg-white">
+                {["Ver el sistema completo", "Plan Core", "Plan Full", "Módulo de IA y WhatsApp", "Facturación ARCA", "Cheques, banco y caja"].map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="block text-xs font-semibold text-slate-600 mb-1">Algo que quieras contarnos (opcional)</span>
+              <textarea
+                rows={3}
+                value={form.mensaje}
+                onChange={(e) => setForm({ ...form, mensaje: e.target.value })}
+                placeholder="Ej.: somos 4 preventistas y 2 camiones, facturamos a mano…"
+                className="w-full px-3 py-2 border border-slate-300 rounded focus:outline-none focus:border-slate-900"
+              />
+            </label>
+            <button type="submit" className="w-full h-12 inline-flex justify-center items-center gap-2 bg-[#F97316] hover:bg-orange-600 text-[#16191D] font-semibold rounded cursor-pointer">
+              <MessageCircle size={18} /> Enviar por WhatsApp
+            </button>
+            <p className="text-xs text-slate-500" aria-live="polite">
+              {enviado ? "Se abrió WhatsApp con tu mensaje listo: solo falta tocar Enviar." : "Se abre WhatsApp con el mensaje armado. No guardamos tus datos en esta página."}
+            </p>
+          </form>
+        </div>
+      </Seccion>
+
+      {/* Pie */}
+      <footer className="bg-[#0E1013] text-white/70 text-sm">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <MarcaLogo />
+          <span>Un producto de MB Software</span>
+          <div className="ml-auto flex flex-wrap gap-x-5 gap-y-2">
+            <a href="https://mbsoftware.com.ar" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-white">
+              mbsoftware.com.ar <ExternalLink size={12} />
+            </a>
+            <a href="https://instagram.com/birchenz_martin_" target="_blank" rel="noopener noreferrer" className="hover:text-white">
+              Instagram
+            </a>
+            <Link to="/login" className="hover:text-white">
+              Ingresar al sistema
             </Link>
           </div>
         </div>

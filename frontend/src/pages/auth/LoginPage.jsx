@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Lock, Mail } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { rutaInicial } from "../../utils/roles";
@@ -44,7 +44,12 @@ export default function LoginPage() {
   return (
     <div className="tema-df min-h-screen flex flex-col">
       <header className="bg-[#16191D] px-4 min-h-11 flex items-center">
-        <MarcaLogo />
+        <Link to="/" aria-label="Ir a la página de GestorMayorista">
+          <MarcaLogo />
+        </Link>
+        <Link to="/" className="ml-auto text-xs text-white/70 hover:text-white">
+          Conocer el sistema
+        </Link>
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4">

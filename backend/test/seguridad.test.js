@@ -167,3 +167,17 @@ test("JSON mal formado devuelve 400", async () => {
   });
   assert.equal(res.status, 400);
 });
+
+test("portal: el comercio ve sus últimos pedidos para repetirlos; un invitado no", async () => {
+  h.db.reset();
+  h.tenantActivo();
+  let res = await h.request("GET", "/public/t/distri-test/mis-pedidos");
+  assert.equal(res.status, 401);
+  h.db.on(/FROM pedidos WHERE distribuidora_id = \? AND cliente_comercio_id = \?/, [{ id: 7, numero_pedido: "P-000007", estado: "ENTREGADO", total: "5000.00", created_at: new Date() }]);
+  h.db.on(/FROM pedido_items WHERE pedido_id IN/, [{ pedido_id: 7, producto_id: 3, nombre_snapshot: "Yerba", cantidad: 4 }]);
+  res = await h.request("GET", "/public/t/distri-test/mis-pedidos", { token: h.comercioToken(50) });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.data[0].items, [{ producto_id: 3, nombre: "Yerba", cantidad: 4 }]);
+  const q = h.db.queries(/FROM pedidos WHERE distribuidora_id = \? AND cliente_comercio_id = \?/)[0];
+  assert.deepEqual(q.params, [1, 50]);
+});
