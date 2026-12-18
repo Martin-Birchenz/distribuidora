@@ -38,6 +38,7 @@ class CatalogoController {
         const filas = Array.isArray(data) ? data : data.items || [];
         for (const p of filas) {
           delete p.costo_reposicion;
+          delete p.costo_usd;
         }
       }
       return sendSuccess(res, data, "Catálogo obtenido");

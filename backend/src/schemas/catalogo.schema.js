@@ -44,6 +44,8 @@ const createProductoSchema = z.object({
     .nullable()
     .optional(),
   codigos: codigosExtraSchema.optional(),
+  // Costo en dólares (migración 019); vacío = se compra en pesos
+  costo_usd: z.coerce.number().min(0).max(99999999).nullable().optional(),
 });
 
 // Edición: solo los campos que vienen. Sin valores por defecto: con .partial() zod
@@ -65,6 +67,7 @@ const updateProductoSchema = z.object({
   is_active: z.boolean().optional(),
   codigo_barras: createProductoSchema.shape.codigo_barras,
   codigos: codigosExtraSchema.optional(),
+  costo_usd: createProductoSchema.shape.costo_usd,
 });
 
 const ajusteStockSchema = z.object({
@@ -143,6 +146,7 @@ const ALIAS_EXCEL = {
   barras: ["codigo_barras", "codigodebarras", "codbarras", "barras", "ean", "ean13", "gtin", "upc"],
   // Código de la caja o el bulto (DUN-14) y cuántas unidades trae
   caja: ["codigo_caja", "codbarrascaja", "barras_caja", "ean_caja", "dun", "dun14", "codigo_bulto", "barras_bulto"],
+  costo_usd: ["costo_usd", "costousd", "costo_dolar", "costo_dolares", "costo_u$s", "usd"],
   unidades_caja: ["unidades_caja", "unidades_por_caja", "uxcaja", "unidadesporcaja", "unidades_bulto", "unidades_por_bulto", "uxbulto"],
   especial: [
     "precio_especial",
@@ -204,6 +208,7 @@ const excelProductoRowSchema = z.preprocess(
       Codigo_Barras: pickCol(rawRow, ALIAS_EXCEL.barras),
       Codigo_Caja: pickCol(rawRow, ALIAS_EXCEL.caja),
       Unidades_Caja: num(ALIAS_EXCEL.unidades_caja),
+      Costo_USD: num(ALIAS_EXCEL.costo_usd),
     };
   },
   z.object({
@@ -242,6 +247,7 @@ const excelProductoRowSchema = z.preprocess(
       .refine((v) => v.length <= 32, "Código de caja demasiado largo")
       .optional(),
     Unidades_Caja: z.number({ error: "Unidades por caja inválidas" }).int("Unidades por caja: número entero").min(1).max(10000).optional(),
+    Costo_USD: z.number({ error: "Costo en dólares inválido" }).min(0).max(99999999).optional(),
   }),
 );
 

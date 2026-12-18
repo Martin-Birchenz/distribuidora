@@ -15,6 +15,7 @@ const VISTAS = [
   ["promos", "Promociones"],
   ["aumentos", "Aumentos de precios"],
   ["bonificaciones", "Bonificación por comercio"],
+  ["dolar", "Dólar"],
 ];
 const LISTAS = [
   ["MINORISTA", "Minorista"],
@@ -56,6 +57,7 @@ export default function PreciosPage() {
       {vista === "promos" && <Promociones />}
       {vista === "aumentos" && <Aumentos />}
       {vista === "bonificaciones" && <Bonificaciones />}
+      {vista === "dolar" && <Dolar />}
     </div>
   );
 }
@@ -702,6 +704,193 @@ function Bonificaciones() {
             ))}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+// ───────────────────────── Costos en dólares ─────────────────────────
+
+function Dolar() {
+  const toast = useToast();
+  const [datos, setDatos] = useState(null);
+  const [falta, setFalta] = useState(null);
+  const [cot, setCot] = useState("");
+  const [margen, setMargen] = useState(true);
+  const [redondeo, setRedondeo] = useState(10);
+  const [previa, setPrevia] = useState(null);
+  const [trabajando, setTrabajando] = useState(false);
+  const cargar = useCallback(
+    () =>
+      api
+        .get("/internal/dolar")
+        .then(({ data }) => setDatos(data.data))
+        .catch((err) => (esFaltaMigracion(err) ? setFalta(err.response.data.message) : toast.fromError(err))),
+    [toast],
+  );
+  useEffect(() => {
+    const t = setTimeout(cargar, 0);
+    return () => clearTimeout(t);
+  }, [cargar]);
+
+  const enviar = (confirmar) => {
+    setTrabajando(true);
+    return api
+      .post("/internal/dolar/actualizar", { cotizacion: Number(cot), mantener_margen: margen, redondeo: Number(redondeo), confirmar })
+      .then(({ data }) => {
+        if (!confirmar) return setPrevia(data.data);
+        const r = data.data;
+        setPrevia(null);
+        setCot("");
+        cargar();
+        toast.success(
+          `${r.motivo}: ${r.aplicados} valores actualizados`,
+          10000,
+          r.lote
+            ? {
+                label: "Deshacer",
+                onClick: () =>
+                  api
+                    .post(`/internal/precios/cambios/${r.lote}/deshacer`)
+                    .then(() => toast.success("Cambio deshecho"))
+                    .catch((e) => toast.fromError(e)),
+              }
+            : undefined,
+        );
+      })
+      .catch((err) => toast.fromError(err))
+      .finally(() => setTrabajando(false));
+  };
+
+  if (falta) return <AvisoMigracion mensaje={falta} />;
+  if (!datos) return <p className="text-sm text-slate-500">Cargando…</p>;
+  const sube = previa && previa.anterior ? ((previa.cotizacion / previa.anterior - 1) * 100).toFixed(1) : null;
+  return (
+    <div className="grid lg:grid-cols-[20rem_1fr] gap-4 items-start">
+      <div className="bg-white border border-slate-300 p-4 space-y-3 text-sm">
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Dólar cargado</div>
+          <div className="cifra text-2xl font-semibold">{datos.actual ? `$ ${importe(datos.actual.valor)}` : "Sin cargar"}</div>
+          {datos.actual && <div className="text-xs text-slate-500">desde el {fechaHora(datos.actual.fecha)}</div>}
+          <div className="text-xs text-slate-600 mt-1">
+            {datos.articulos_en_dolares
+              ? `${datos.articulos_en_dolares} ${datos.articulos_en_dolares === 1 ? "artículo tiene" : "artículos tienen"} costo en dólares.`
+              : "Ningún artículo tiene costo en dólares todavía: cargalo en la ficha del artículo (Catálogo) o en la planilla (columna Costo_USD)."}
+          </div>
+        </div>
+        <label className="block">
+          <span className={etiqueta}>Cotización nueva (pesos por dólar)</span>
+          <input className={`${campo} cifra`} type="number" min="0" step="0.01" value={cot} onChange={(e) => (setCot(e.target.value), setPrevia(null))} placeholder="Ej.: 1450" />
+        </label>
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-0.5" checked={margen} onChange={(e) => (setMargen(e.target.checked), setPrevia(null))} />
+          <span>Mover también los precios, manteniendo el margen de cada artículo</span>
+        </label>
+        {margen && (
+          <label className="block">
+            <span className={etiqueta}>Redondear precios</span>
+            <select className={campo} value={redondeo} onChange={(e) => (setRedondeo(e.target.value), setPrevia(null))}>
+              <option value={0}>Sin redondeo</option>
+              <option value={1}>Al peso</option>
+              <option value={10}>A $10</option>
+              <option value={50}>A $50</option>
+              <option value={100}>A $100</option>
+            </select>
+          </label>
+        )}
+        <button type="button" className={`${btn.primario} w-full justify-center`} disabled={trabajando || !(Number(cot) > 0)} onClick={() => enviar(false)}>
+          Ver cómo quedan
+        </button>
+        <p className="text-xs text-slate-500">La cotización la cargás vos (oficial, mayorista o la de tu proveedor). Primero ves cómo queda; se aplica al confirmar y se puede deshacer.</p>
+        {datos.historial.length > 0 && (
+          <div className="pt-2 border-t border-slate-200">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Cotizaciones anteriores</div>
+            <ul className="text-xs space-y-0.5">
+              {datos.historial.map((h, i) => (
+                <li key={i} className="flex justify-between gap-2">
+                  <span className="text-slate-600">{fechaHora(h.fecha)}</span>
+                  <span className="cifra">$ {importe(h.valor)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      <div className="min-w-0">
+        {previa ? (
+          <div className="bg-white border border-slate-300">
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-b border-slate-300">
+              <div className="flex-1 min-w-[12rem]">
+                <div className="font-semibold text-slate-900">
+                  Dólar a $ {importe(previa.cotizacion)}
+                  {sube !== null && <span className={`ml-2 text-xs ${Number(sube) >= 0 ? "text-rose-700" : "text-emerald-700"}`}>({Number(sube) >= 0 ? "+" : ""}{sube.replace(".", ",")}% contra el anterior)</span>}
+                </div>
+                <div className="text-xs text-slate-600">
+                  {previa.articulos.length} {previa.articulos.length === 1 ? "artículo" : "artículos"} · {previa.cambios} {previa.cambios === 1 ? "valor cambia" : "valores cambian"}
+                </div>
+              </div>
+              <button type="button" className={btn.chico} onClick={() => setPrevia(null)}>
+                Cancelar
+              </button>
+              <button type="button" className={btn.primario} disabled={trabajando} onClick={() => enviar(true)}>
+                {trabajando ? "Aplicando…" : "Aplicar"}
+              </button>
+            </div>
+            {previa.articulos.length === 0 ? (
+              <p className="p-4 text-sm text-slate-600">No hay artículos con costo en dólares. Igual se guarda la cotización.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm min-w-[640px]">
+                  <thead>
+                    <tr className="text-left text-xs text-slate-500 border-b border-slate-300">
+                      <th className="py-2 px-3">Artículo</th>
+                      <th className="py-2 px-3 text-right">U$S</th>
+                      <th className="py-2 px-3 text-right">Costo</th>
+                      <th className="py-2 px-3 text-right">Mayorista</th>
+                      <th className="py-2 px-3 text-right">Minorista</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {previa.articulos.map((a) => (
+                      <tr key={a.id} className="border-b border-slate-100">
+                        <td className="py-1.5 px-3">
+                          <div className="font-medium text-slate-900">{a.nombre}</div>
+                          <div className="text-xs text-slate-500">
+                            {a.sku}
+                            {a.sin_margen && <span className="text-amber-800"> · sin costo anterior: solo cambia el costo</span>}
+                          </div>
+                        </td>
+                        <td className="py-1.5 px-3 text-right cifra">{importe(a.costo_usd)}</td>
+                        {[
+                          [a.costo_actual, a.costo_nuevo],
+                          [a.precio_mayorista.actual, a.precio_mayorista.nuevo],
+                          [a.precio_minorista.actual, a.precio_minorista.nuevo],
+                        ].map(([antes, despues], i) => (
+                          <td key={i} className="py-1.5 px-3 text-right cifra whitespace-nowrap">
+                            {antes === despues ? (
+                              importe(despues)
+                            ) : (
+                              <>
+                                <span className="text-slate-400 line-through mr-1.5">{importe(antes)}</span>
+                                <span className="font-semibold">{importe(despues)}</span>
+                              </>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="bg-white border border-slate-300 p-5 text-sm text-slate-600">
+            Cargá la cotización nueva y tocá "Ver cómo quedan" para ver el costo y los precios de cada artículo en dólares antes de aplicarlos. Los cambios
+            aplicados aparecen en "Aumentos de precios" → últimos cambios, desde donde también se pueden deshacer.
+          </div>
+        )}
       </div>
     </div>
   );

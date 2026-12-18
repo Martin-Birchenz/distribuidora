@@ -543,3 +543,13 @@ Migración **018** (`018_gastos_fijos.sql`, no destructiva, se puede repetir) pa
 | "Pagar": carga el gasto en Gastos (si es en efectivo, sale de la caja como cualquier gasto) y el vencimiento pasa al siguiente. "No corresponde": pasa al siguiente sin cargar gasto. Un mismo vencimiento no se paga dos veces. Todo queda en auditoría. | `services/gastosFijos.service.js` |
 | Punto de equilibrio: gastos fijos del mes ÷ margen bruto de los últimos 30 días = cuánto vender en el mes y por día (lunes a sábado), cuánto llevás vendido contra lo que tendrías que llevar a hoy y el resultado del mes (margen − gastos − mermas). | `services/gastosFijos.service.js`, `FinanzasPage.jsx` |
 | Aviso del día: gastos fijos vencidos o por vencer. | `services/avisos.service.js` |
+
+## Etapa 31: costos en dólares (rama `mejora/etapa-31-dolar`, sobre la 30)
+
+Migración **019** (`019_costos_dolar.sql`, no destructiva, se puede repetir). Necesita la 004 (historial de precios para deshacer).
+
+| Cambio | Archivo(s) |
+|---|---|
+| Cada artículo puede tener su costo en dólares (ficha del artículo o columna `Costo_USD` de la planilla). Con cotización cargada, el costo en pesos se calcula solo. | `services/catalogo.service.js`, `schemas/catalogo.schema.js`, `CatalogoPage.jsx` |
+| Nueva pestaña "Dólar" en Precios y promos: se carga la cotización (a mano: oficial, mayorista o la del proveedor; no se consulta ningún servicio externo), se ve cómo quedan el costo y los precios de cada artículo en dólares, y se aplica. Opcional: mover los precios manteniendo el margen, con redondeo. Se puede deshacer desde los últimos cambios de precios. Historial de cotizaciones. | `services/dolar.service.js`, `routes/compras.routes.js`, `PreciosPage.jsx` |
+| Quien no puede ver costos tampoco recibe el costo en dólares. | `controllers/catalogo.controller.js` |
