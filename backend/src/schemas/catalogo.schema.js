@@ -29,8 +29,24 @@ const createProductoSchema = z.object({
     .optional(),
 });
 
-const updateProductoSchema = createProductoSchema.partial().extend({
+// Edición: solo los campos que vienen. Sin valores por defecto: con .partial() zod
+// completaba stock_actual = 0, costo = 0, unidad "Bulto" y visible = true en cada edición.
+const updateProductoSchema = z.object({
+  categoria_id: z.coerce.number().int().positive().nullable().optional(),
+  sku: z.string().min(1, "El SKU es obligatorio").max(60).trim().optional(),
+  nombre: z.string().min(2, "El nombre es obligatorio").max(180).trim().optional(),
+  marca: z.string().max(100).trim().nullable().optional(),
+  unidad_venta: z.string().min(1).max(40).trim().optional(),
+  image_url: z.string().url().max(255).nullable().optional().or(z.literal("")),
+  precio_minorista: z.coerce.number().nonnegative().optional(),
+  precio_mayorista: z.coerce.number().nonnegative().optional(),
+  precio_especial: z.coerce.number().nonnegative().optional(),
+  costo_reposicion: z.coerce.number().nonnegative().optional(),
+  stock_actual: z.coerce.number().int().optional(),
+  stock_minimo: z.coerce.number().int().nonnegative().optional(),
+  visible_en_web: z.boolean().optional(),
   is_active: z.boolean().optional(),
+  codigo_barras: createProductoSchema.shape.codigo_barras,
 });
 
 const ajusteStockSchema = z.object({
