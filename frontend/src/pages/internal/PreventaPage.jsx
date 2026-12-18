@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import Miniatura from "../../components/Miniatura";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import {
   Search,
@@ -722,7 +723,8 @@ export default function PreventaPage() {
                     key={prod.id}
                     className="py-2.5 flex items-center justify-between gap-3"
                   >
-                    <div className="min-w-0">
+                    <Miniatura src={prod.image_url} tam="w-11 h-11" />
+                    <div className="min-w-0 flex-1">
                       <div className="text-[11px] text-slate-500 cifra">
                         {prod.sku} · stock {prod.stock_actual}
                       </div>

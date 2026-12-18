@@ -585,3 +585,14 @@ Migración opcional **022** (`022_dolar_automatico.sql`, no destructiva, se pued
 |---|---|
 | "Traer cotización de hoy" en Precios y promos → Dólar: muestra oficial, mayorista, blue y MEP (venta) de dolarapi.com, un servicio gratuito y sin clave; se toca una y se usa. Si el servicio no responde, se carga a mano como antes. | `services/dolar.service.js`, `PreciosPage.jsx` |
 | "Seguir el dólar solo": de lunes a viernes después de las 12, el servidor trae la cotización elegida y, si se movió más que el umbral (por defecto 1%), actualiza costos (y precios con el mismo margen, si se elige). Queda en auditoría, en los avisos del día y se puede deshacer. Dos servidores no la aplican dos veces el mismo día. | `services/dolar.service.js`, `server.js`, `services/avisos.service.js` |
+
+## Etapa 35: datos de demostración (rama `mejora/demo-distribuidora`)
+
+Migración opcional **023** (`023_demo.sql`, no destructiva, se puede repetir). Sin ella, el botón avisa que falta.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Consola SuperAdmin → botón "Demo" en cada distribuidora: llena una cuenta **vacía** con datos inventados para mostrarla: 38 artículos con foto (dibujos propios, marcas ficticias) y código de barras, 8 categorías, 7 proveedores con días de visita, 24 comercios de Córdoba con ubicación y zona, compras con lotes y vencimientos, unos 45 días de pedidos (calle, portal y WhatsApp), entregas, cobranzas en efectivo, transferencia y cheque, depósitos, pagos a proveedores, gastos y gastos fijos, cotizaciones del dólar, promociones, comisiones, envases, presupuestos, la caja abierta y el reparto de hoy. Corre en segundo plano (segundos a pocos minutos) y muestra el avance. | `services/demo.service.js`, `demo/catalogo.json`, `routes/superadmin.routes.js`, `pages/superadmin/SuperAdminDashboard.jsx`, `frontend/public/demo/` |
+| No se carga si la cuenta ya tiene artículos, comercios o pedidos, ni dos veces. Los usuarios inventados (preventistas, depósito) quedan inactivos y sin forma de entrar. Los dos primeros comercios tienen el portal con PIN 1234. | `services/demo.service.js` |
+| "Borrar todos los datos": solo en cuentas cargadas con la demo, escribiendo el nombre exacto. Deja la cuenta vacía para arrancar en serio; los usuarios del cliente y su configuración quedan. | `services/demo.service.js` |
+| Foto chiquita del artículo (si tiene) en Catálogo, Tomar pedido y el buscador. | `components/Miniatura.jsx`, `CatalogoPage.jsx`, `PreventaPage.jsx`, `BuscarArticulo.jsx` |

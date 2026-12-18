@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import Miniatura from "../../components/Miniatura";
 import { useSearchParams } from "react-router-dom";
 import {
   Search,
@@ -490,6 +491,9 @@ export default function CatalogoPage() {
                 productos.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4">
+                     <div className="flex items-center gap-3">
+                      <Miniatura src={p.image_url} />
+                      <div className="min-w-0">
                       <div className="font-semibold text-slate-900">
                         {canEdit ? (
                           <button type="button" className="text-left hover:underline cursor-pointer" onClick={() => abrirEdicion(p)}>
@@ -506,6 +510,8 @@ export default function CatalogoPage() {
                         {p.unidad_venta}
                         {p.categoria_nombre ? ` • ${p.categoria_nombre}` : ""}
                       </div>
+                      </div>
+                     </div>
                     </td>
                     <td className="py-3 px-4 font-bold text-slate-900">
                       ${Number(p.precio_mayorista).toLocaleString("es-AR")}

@@ -8,6 +8,7 @@ import {
   Wrench,
   X,
   Loader2,
+  Sparkles,
 } from "lucide-react";
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
@@ -17,6 +18,104 @@ import { importe } from "../../utils/formato";
 import { Dialogo } from "../../components/ui";
 import { btn } from "../../utils/estilos";
 import Suscripciones from "./Suscripciones";
+
+/** Datos de demostración: llena una distribuidora vacía para mostrarla, y los borra después. */
+function DatosDemo({ dist, onCerrar, onCambio }) {
+  const toast = useToast();
+  const [e, setE] = useState(null);
+  const [confirmacion, setConfirmacion] = useState("");
+  const [trabajando, setTrabajando] = useState(false);
+  const leer = () =>
+    api
+      .get(`/superadmin/distribuidoras/${dist.id}/demo`)
+      .then(({ data }) => setE(data.data))
+      .catch((err) => setE({ error: err?.response?.data?.message || "No se pudo leer el estado" }));
+  useEffect(() => {
+    leer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dist.id]);
+  useEffect(() => {
+    if (e?.estado !== "CARGANDO") return undefined;
+    const t = setTimeout(leer, 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [e]);
+  const cargar = () => {
+    setTrabajando(true);
+    api
+      .post(`/superadmin/distribuidoras/${dist.id}/demo`)
+      .then(({ data }) => {
+        toast.success(data.message || "Cargando");
+        return leer();
+      })
+      .catch((err) => toast.fromError(err))
+      .finally(() => setTrabajando(false));
+  };
+  const borrar = () => {
+    setTrabajando(true);
+    api
+      .post(`/superadmin/distribuidoras/${dist.id}/demo/borrar`, { confirmacion })
+      .then(({ data }) => {
+        toast.success(data.message || "Borrada");
+        setConfirmacion("");
+        onCambio?.();
+        return leer();
+      })
+      .catch((err) => toast.fromError(err))
+      .finally(() => setTrabajando(false));
+  };
+  const listo = e?.estado === "LISTA";
+  return (
+    <Dialogo titulo={`Demo · ${dist.nombre_fantasia}`} onCerrar={onCerrar}>
+      {!e ? (
+        <p className="text-sm text-slate-500">Cargando…</p>
+      ) : e.error ? (
+        <p className="text-sm text-amber-800">{e.error}</p>
+      ) : e.estado === "CARGANDO" ? (
+        <div className="flex items-center gap-2 text-sm text-slate-700">
+          <Loader2 className="w-4 h-4 animate-spin" /> {e.detalle || "Cargando…"}
+        </div>
+      ) : !e.estado ? (
+        <div className="space-y-3 text-sm">
+          <p>
+            Llena la cuenta con datos inventados para que se vea con movimiento: 38 artículos con foto, comercios, proveedores, compras,
+            unos 45 días de pedidos, cobranzas, cheques, gastos, presupuestos, promociones y el reparto de hoy.
+          </p>
+          <p className="text-slate-500">Solo funciona si la cuenta está vacía (sin artículos, comercios ni pedidos). Las marcas y los comercios son ficticios.</p>
+          <button type="button" className={btn.primario} disabled={trabajando} onClick={cargar}>
+            <Sparkles className="w-4 h-4" /> Cargar datos de demostración
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3 text-sm">
+          {listo ? (
+            <p className="text-emerald-800">La demo está cargada. El cliente ya la puede recorrer.</p>
+          ) : (
+            <p className="text-amber-800">La carga se cortó: {e.detalle}. Borrala y volvé a cargarla.</p>
+          )}
+          <div className="border-t border-slate-200 pt-3 space-y-2">
+            <p className="font-semibold">Borrar la demo</p>
+            <p className="text-slate-500">
+              Borra todos los datos de la cuenta (artículos, comercios, pedidos, caja…) y la deja vacía para arrancar en serio. Los usuarios del
+              cliente quedan.
+            </p>
+            <label className="block">
+              <span className="text-slate-600">Para confirmar, escribí «{dist.nombre_fantasia}»</span>
+              <input
+                className="mt-1 w-full h-9 px-2.5 rounded border border-slate-300"
+                value={confirmacion}
+                onChange={(ev) => setConfirmacion(ev.target.value)}
+              />
+            </label>
+            <button type="button" className={btn.senal} disabled={trabajando || confirmacion.trim() !== dist.nombre_fantasia} onClick={borrar}>
+              Borrar todos los datos
+            </button>
+          </div>
+        </div>
+      )}
+    </Dialogo>
+  );
+}
 
 /** Control de facturación ARCA de una distribuidora (solo SuperAdmin). */
 function ControlArca({ dist, onCerrar }) {
@@ -121,6 +220,7 @@ export default function SuperAdminDashboard() {
   const [filtroSalud, setFiltroSalud] = useState("");
   const [cupos, setCupos] = useState({});
   const [arca, setArca] = useState(null);
+  const [demo, setDemo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
@@ -480,6 +580,15 @@ export default function SuperAdminDashboard() {
                             </a>
                           )}
                           <button
+                            onClick={() => setDemo(dist)}
+                            title="Datos de demostración"
+                            aria-label={`Datos de demostración de ${dist.nombre_fantasia}`}
+                            className="inline-flex items-center gap-1 h-8 px-2.5 rounded border border-slate-300 hover:bg-slate-100 text-slate-800 font-semibold text-xs cursor-pointer"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            Demo
+                          </button>
+                          <button
                             onClick={() => toggleStatus(dist)}
                             title={dist.is_active ? "Suspender cuenta" : "Reactivar cuenta"}
                             aria-label={dist.is_active ? `Suspender ${dist.nombre_fantasia}` : `Reactivar ${dist.nombre_fantasia}`}
@@ -501,6 +610,7 @@ export default function SuperAdminDashboard() {
         <Suscripciones />
       </main>
       {arca && <ControlArca dist={arca} onCerrar={() => setArca(null)} />}
+      {demo && <DatosDemo dist={demo} onCerrar={() => setDemo(null)} onCambio={fetchDistribuidoras} />}
 
       {/* Modal Alta Rápida de Distribuidora */}
       {showModal && (

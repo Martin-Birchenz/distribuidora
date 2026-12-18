@@ -54,6 +54,48 @@ router.patch(
   superAdminController.actualizar,
 );
 
+// Datos de demostración (migración 023): llenar una distribuidora vacía y borrarlos después
+const demo = require("../services/demo.service");
+const origenFrontend = (req) => {
+  const permitidos = String(process.env.FRONTEND_URL || "").split(",").map((x) => x.trim().replace(/\/+$/, "")).filter(Boolean);
+  const origen = String(req.headers.origin || "").replace(/\/+$/, "");
+  // Las fotos quedan apuntando a la web principal (no a un preview que después desaparece)
+  if (permitidos.includes(origen)) return origen;
+  if (permitidos.length) return permitidos[0];
+  return /^https?:\/\/[^/]+$/.test(origen) ? origen : "";
+};
+router.get("/demo", async (req, res, next) => {
+  try {
+    return sendSuccess(res, await demo.estados());
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/distribuidoras/:id/demo", async (req, res, next) => {
+  try {
+    const id = Number.parseInt(req.params.id, 10);
+    const r = await demo.iniciar(id, req.user.userId, origenFrontend(req));
+    return sendSuccess(res, r, `Cargando la demo en ${r.distribuidora}: tarda unos minutos`, 202);
+  } catch (error) {
+    next(error);
+  }
+});
+router.get("/distribuidoras/:id/demo", async (req, res, next) => {
+  try {
+    return sendSuccess(res, await demo.estado(Number.parseInt(req.params.id, 10)));
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/distribuidoras/:id/demo/borrar", async (req, res, next) => {
+  try {
+    const r = await demo.borrar(Number.parseInt(req.params.id, 10), req.body?.confirmacion);
+    return sendSuccess(res, r, `Se borraron los datos de ${r.distribuidora}`);
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Suscripciones (migración 021): cobro del sistema a cada distribuidora
 const suscripciones = require("../services/suscripciones.service");
 const conSuscripcion = (fn, status = 200, mensaje = "Listo") => async (req, res, next) => {
