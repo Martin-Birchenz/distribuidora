@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../../context/AuthContext";
+import { esAdmin } from "../../utils/roles";
 import api from "../../config/api.js";
 import CargaCheques from "../../components/CargaCheques";
 import { DevolucionEnvases } from "./DepositoPage";
@@ -42,6 +44,76 @@ export default function HojaRutaPage() {
         setSaldosEnvases(new Map(s.data.data.map((c) => [c.cliente_comercio_id, c])));
       })
       .catch(() => setEnvases(null));
+
+  // Orden de reparto (migración 012)
+  const { user } = useAuth();
+  const [baseInfo, setBaseInfo] = useState(null);
+  useEffect(() => {
+    api
+      .get("/internal/reparto/base")
+      .then(({ data }) => setBaseInfo(data.data))
+      .catch(() => {});
+  }, []);
+  const guardarBase = () => {
+    if (!navigator.geolocation) return toast.error("Este dispositivo no permite tomar la ubicación");
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { data } = await api.put("/internal/reparto/base", { lat: pos.coords.latitude, lng: pos.coords.longitude });
+          setBaseInfo({ habilitado: true, base: data.data });
+          toast.success("Punto de salida guardado");
+        } catch (err) {
+          toast.fromError(err);
+        }
+      },
+      () => toast.error("No se pudo leer la ubicación"),
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  };
+  const [ordenando, setOrdenando] = useState(null);
+  const ordenar = async (z) => {
+    setOrdenando(z.zona);
+    try {
+      const { data } = await api.post("/internal/reparto/ordenar", { pedido_ids: z.paradas.map((p) => p.pedido_id), modo: "auto" });
+      const r = data.data;
+      toast.success(
+        `Recorrido ordenado${r.km_aprox != null ? `: ≈ ${r.km_aprox.toLocaleString("es-AR")} km` : ""}${r.sin_ubicacion ? `. ${r.sin_ubicacion} sin ubicación quedaron al final` : ""}`,
+      );
+      await cargarHojaRuta();
+    } catch (err) {
+      toast.fromError(err, "No se pudo ordenar el recorrido");
+    } finally {
+      setOrdenando(null);
+    }
+  };
+  const mover = async (z, i, delta) => {
+    const ids = z.paradas.map((p) => p.pedido_id);
+    [ids[i], ids[i + delta]] = [ids[i + delta], ids[i]];
+    // Se ve el cambio enseguida y se guarda; además queda como recorrido habitual
+    setZonas((zs) => zs.map((x) => (x.zona === z.zona ? { ...x, paradas: ids.map((id) => x.paradas.find((p) => p.pedido_id === id)) } : x)));
+    try {
+      await api.post("/internal/reparto/ordenar", { pedido_ids: ids, modo: "manual", recordar: true });
+    } catch (err) {
+      toast.fromError(err, "No se pudo guardar el orden");
+      cargarHojaRuta();
+    }
+  };
+  const guardarUbicacion = (p) => {
+    if (!navigator.geolocation) return toast.error("Este dispositivo no permite tomar la ubicación");
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          await api.put(`/internal/clientes/${p.cliente_comercio_id}/ubicacion`, { lat: pos.coords.latitude, lng: pos.coords.longitude });
+          toast.success(`Ubicación de ${p.comercio_nombre} guardada`);
+          cargarHojaRuta();
+        } catch (err) {
+          toast.fromError(err, "No se pudo guardar la ubicación");
+        }
+      },
+      () => toast.error("No se pudo leer la ubicación: revisá que el celular tenga el GPS prendido y el permiso dado"),
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  };
 
   const cargarHojaRuta = () =>
     api
@@ -164,6 +236,15 @@ export default function HojaRutaPage() {
           >
             Actualizar
           </button>
+          {baseInfo?.habilitado && !baseInfo.base && esAdmin(user?.role) && (
+            <button
+              onClick={guardarBase}
+              className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-semibold cursor-pointer"
+              title="Usalo parado en el depósito: el recorrido se ordena saliendo de ahí"
+            >
+              Estoy en el depósito: guardar punto de salida
+            </button>
+          )}
         </div>
       </div>
 
@@ -184,19 +265,67 @@ export default function HojaRutaPage() {
                 {z.zona}
               </span>
               <span className="text-xs font-semibold text-amber-300">
-                {z.cantidad_paradas} paradas • $
+                {z.cantidad_paradas} parada{z.cantidad_paradas === 1 ? "" : "s"} • $
                 {z.total_reparto_zona.toLocaleString("es-AR")}
               </span>
             </div>
 
+            {"con_ubicacion" in z && (
+              <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  disabled={ordenando === z.zona}
+                  onClick={() => ordenar(z)}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                  title="Ordena las paradas por cercanía con las ubicaciones guardadas"
+                >
+                  {ordenando === z.zona ? "Ordenando…" : "Ordenar recorrido"}
+                </button>
+                {z.mapa && (
+                  <a href={z.mapa} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-800 hover:bg-slate-100">
+                    Abrir en Google Maps
+                  </a>
+                )}
+                <span className="text-slate-600">
+                  {z.km_aprox != null && <>≈ {z.km_aprox.toLocaleString("es-AR")} km en línea recta · </>}
+                  {z.cantidad_paradas - z.con_ubicacion > 0
+                    ? `${z.cantidad_paradas - z.con_ubicacion} sin ubicación (se guarda parado en el comercio)`
+                    : "todas con ubicación"}
+                </span>
+              </div>
+            )}
+
             <div className="divide-y divide-slate-100">
-              {z.paradas.map((p) => (
+              {z.paradas.map((p, i) => (
                 <div
                   key={p.pedido_id}
                   className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
+                      {"con_ubicacion" in z && (
+                        <span className="inline-flex items-center gap-0.5">
+                          <span className="w-6 h-6 inline-flex items-center justify-center rounded-full bg-slate-900 text-white text-[11px] font-bold cifra">{i + 1}</span>
+                          <button
+                            type="button"
+                            aria-label={`Subir ${p.comercio_nombre}`}
+                            disabled={i === 0}
+                            onClick={() => mover(z, i, -1)}
+                            className="w-6 h-6 text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                          >
+                            ▲
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Bajar ${p.comercio_nombre}`}
+                            disabled={i === z.paradas.length - 1}
+                            onClick={() => mover(z, i, 1)}
+                            className="w-6 h-6 text-slate-500 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                          >
+                            ▼
+                          </button>
+                        </span>
+                      )}
                       <span className="text-xs font-extrabold text-slate-900">
                         {p.comercio_nombre}
                       </span>
@@ -204,7 +333,19 @@ export default function HojaRutaPage() {
                         {p.numero_pedido}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600">{p.direccion}</p>
+                    <p className="text-xs text-slate-600">
+                      {p.direccion}
+                      {"con_ubicacion" in z && p.cliente_comercio_id && p.lat == null && (
+                        <button
+                          type="button"
+                          onClick={() => guardarUbicacion(p)}
+                          className="ml-2 text-indigo-700 font-semibold underline cursor-pointer"
+                          title="Usá este botón parado en la puerta del comercio"
+                        >
+                          Estoy acá: guardar ubicación
+                        </button>
+                      )}
+                    </p>
                     <p className="text-[11px] text-slate-500">
                       Pedido:{" "}
                       <strong>

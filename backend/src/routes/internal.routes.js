@@ -45,6 +45,7 @@ const { fechaValida } = require("../utils/paginacion");
 const aiParserService = require("../services/aiParser.service");
 const devolucionService = require("../services/devolucion.service");
 const repartoService = require("../services/reparto.service");
+const { requiereMigracion } = require("../utils/esquema");
 const dashboardService = require("../services/dashboard.service");
 
 const router = Router();
@@ -435,6 +436,37 @@ router.post("/documentos/enlace", async (req, res, next) => {
 });
 
 // Hoja de Ruta, Asignación de Camión, Cobranza en Calle y Cierre de Rendición
+// Orden de reparto (migración 012): ordenar paradas, ubicación de comercios y punto de salida
+router.post("/reparto/ordenar", requireRole("SUPERADMIN", "ADMIN", "DEPOSITO", "REPARTIDOR"), async (req, res, next) => {
+  try {
+    return sendSuccess(res, await repartoService.ordenarParadas(req.distribuidoraId, req.body), "Recorrido ordenado");
+  } catch (error) {
+    next(error);
+  }
+});
+router.put("/clientes/:id/ubicacion", async (req, res, next) => {
+  try {
+    const r = await repartoService.guardarUbicacion(req.distribuidoraId, Number(req.params.id), req.body);
+    auditar(req, "UBICACION_COMERCIO", "cliente_comercio", r.id, `${r.lat}, ${r.lng}`);
+    return sendSuccess(res, r, "Ubicación guardada");
+  } catch (error) {
+    next(error);
+  }
+});
+router.get("/reparto/base", async (req, res, next) => {
+  try {
+    return sendSuccess(res, { habilitado: await repartoService.conOrden(), base: await repartoService.base(req.distribuidoraId) });
+  } catch (error) {
+    next(error);
+  }
+});
+router.put("/reparto/base", requireRole("SUPERADMIN", "ADMIN"), requiereMigracion(["reparto_base"], "012"), async (req, res, next) => {
+  try {
+    return sendSuccess(res, await repartoService.guardarBase(req.distribuidoraId, req.body), "Punto de salida guardado");
+  } catch (error) {
+    next(error);
+  }
+});
 router.get("/reparto/hoja-ruta", async (req, res, next) => {
   try {
     const fecha = req.query.fecha || null;

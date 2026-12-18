@@ -430,3 +430,18 @@ Sin migraciones.
 | **Comanda de carga** filtrable por depósito. | `PedidosDepositoPage.jsx` |
 
 **Verificación:** 185 tests (6 nuevos). Pantallas revisadas en escritorio y celular. **No probado contra MySQL real.**
+
+## Etapa 23: orden de reparto (rama `mejora/etapa-23-ruta`, después de la 22)
+
+**Necesita la migración `012_orden_reparto.sql`** (columnas vacías y una tabla; no toca datos). **Sin servicios pagos.**
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Ubicación de cada comercio:** el repartidor o preventista toca "Estoy acá: guardar ubicación" parado en la puerta (usa el GPS del celular; no hace falta escribir coordenadas ni pagar un servicio de mapas). El administrador guarda igual el **punto de salida** (el depósito). | `reparto.service.js`, `HojaRutaPage.jsx` |
+| **Ordenar recorrido:** con un toque, el sistema ordena las paradas de cada camión por cercanía (vecino más cercano y mejora 2-opt, en línea recta). Los comercios sin ubicación quedan al final en su orden habitual. Muestra los km aproximados. | `utils/ruta.js` |
+| **A mano:** flechas para subir o bajar una parada; ese orden queda como **recorrido habitual** de esos comercios y se usa solo los días siguientes. | ídem |
+| **Abrir en Google Maps** con las paradas en orden (gratis, sin clave; hasta 10 paradas por enlace). | ídem |
+
+**Límite honesto:** las distancias son en línea recta, no por calles. Para distancias reales por calle haría falta un servicio pago de mapas (no se agregó).
+
+**Verificación:** 192 tests (7 nuevos: optimizador en línea recta y en cuadrado, enlace de Maps, orden automático con y sin ubicación y recorrido habitual, orden manual, ubicación válida, hoja de ruta ordenada con km). Pantalla revisada en celular y escritorio. **No probado contra MySQL real.**
