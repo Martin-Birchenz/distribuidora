@@ -77,7 +77,11 @@ class PresupuestosService {
    * Precio de cada renglón con la lista, las promociones del día y la bonificación del comercio,
    * más el descuento manual. El preventista cotiza siempre con la lista del comercio.
    */
-  async calcular(distribuidoraId, rol, body, db = pool) {
+  async calcular(distribuidoraId, permisos, body, db = pool) {
+    // permisos: { rol, elegir_lista, descuento_max } (o solo el rol, con los de fábrica)
+    const perm = typeof permisos === "string" ? { rol: permisos } : permisos || {};
+    const puedeElegirLista = esAdmin(perm.rol) || Boolean(perm.elegir_lista);
+    const descuentoMax = esAdmin(perm.rol) ? 50 : Number(perm.descuento_max ?? 0);
     const data = z
       .object({
         cliente_comercio_id: z.coerce.number().int().positive().nullable().optional(),
@@ -95,13 +99,17 @@ class PresupuestosService {
       );
       if (!c) throw error(404, "Comercio cliente no encontrado");
       cliente = c;
-      if (!esAdmin(rol) && c.lista_precio_default) lista = c.lista_precio_default;
+      if (!puedeElegirLista && c.lista_precio_default) lista = c.lista_precio_default;
     }
     const promosSrv = require("./promociones.service");
     const conPromos = await promosSrv.habilitadas();
     const promos = conPromos ? await promosSrv.vigentes(distribuidoraId, db) : [];
     const bonificacion = conPromos && cliente ? await promosSrv.bonificacion(distribuidoraId, cliente.id, db) : 0;
 
+    const pasado = data.items.find((i) => Number(i.descuento_pct || 0) > descuentoMax);
+    if (pasado) {
+      throw error(403, descuentoMax > 0 ? `Tu descuento máximo es ${descuentoMax}%. Para más, pedíselo a Administración.` : "No tenés permiso para hacer descuentos. Pedíselo a Administración.");
+    }
     const ids = [...new Set(data.items.map((i) => i.producto_id))];
     const [prods] = await db.query(
       `SELECT id, sku, nombre, marca, categoria_id, unidad_venta, stock_actual, is_active, ${COL[lista]} AS precio
@@ -136,11 +144,15 @@ class PresupuestosService {
     return { lista_precio: lista, cliente, items, total };
   }
 
-  async listar(distribuidoraId, { estado = "", q = "" } = {}) {
+  async listar(distribuidoraId, { estado = "", q = "" } = {}, soloDe = null) {
     await this._exigir();
     const hoy = hoyAR();
     const where = ["p.distribuidora_id = ?"];
     const params = [distribuidoraId];
+    if (soloDe) {
+      where.push("p.creado_por = ?");
+      params.push(soloDe);
+    }
     if (estado === "ABIERTO") where.push("p.estado = 'ABIERTO'");
     else if (estado === "POR_VENCER") {
       where.push("p.estado = 'ABIERTO' AND p.vence_el >= ? AND p.vence_el <= ?");
@@ -177,8 +189,8 @@ class PresupuestosService {
       `SELECT SUM(estado = 'ABIERTO' AND vence_el >= ?) AS abiertos, SUM(estado = 'ABIERTO' AND vence_el >= ? AND vence_el <= ?) AS por_vencer,
               SUM(estado = 'ABIERTO' AND vence_el < ?) AS vencidos,
               COALESCE(SUM(CASE WHEN estado = 'ABIERTO' AND vence_el >= ? THEN total END), 0) AS monto_abierto
-       FROM presupuestos WHERE distribuidora_id = ?`,
-      [hoy, hoy, masDias(hoy, 2), hoy, hoy, distribuidoraId],
+       FROM presupuestos WHERE distribuidora_id = ?${soloDe ? " AND creado_por = ?" : ""}`,
+      [hoy, hoy, masDias(hoy, 2), hoy, hoy, distribuidoraId, ...(soloDe ? [soloDe] : [])],
     );
     return {
       presupuestos: rows.map((r) => ({
@@ -199,7 +211,7 @@ class PresupuestosService {
     };
   }
 
-  async obtener(distribuidoraId, id, db = pool) {
+  async obtener(distribuidoraId, id, db = pool, soloDe = null) {
     await this._exigir();
     const [[p]] = await db.query(
       `SELECT p.*, COALESCE(c.nombre_fantasia, p.cliente_nombre) AS cliente, COALESCE(c.telefono, p.cliente_telefono) AS telefono,
@@ -208,8 +220,8 @@ class PresupuestosService {
        LEFT JOIN clientes_comercios c ON c.id = p.cliente_comercio_id
        LEFT JOIN users u ON u.id = p.creado_por
        LEFT JOIN pedidos pe ON pe.id = p.pedido_id AND p.pedido_id > 0
-       WHERE p.id = ? AND p.distribuidora_id = ?`,
-      [id, distribuidoraId],
+       WHERE p.id = ? AND p.distribuidora_id = ?${soloDe ? " AND p.creado_por = ?" : ""}`,
+      [id, distribuidoraId, ...(soloDe ? [soloDe] : [])],
     );
     if (!p) throw error(404, "Presupuesto no encontrado");
     const [items] = await db.query(`SELECT * FROM presupuesto_items WHERE presupuesto_id = ? ORDER BY id`, [id]);
@@ -242,13 +254,13 @@ class PresupuestosService {
     }
   }
 
-  async crear(distribuidoraId, userId, rol, body) {
+  async crear(distribuidoraId, userId, permisos, body) {
     await this._exigir();
     const data = presupuestoSchema.parse(body || {});
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
-      const calc = await this.calcular(distribuidoraId, rol, data, conn);
+      const calc = await this.calcular(distribuidoraId, permisos, data, conn);
       const [[ult]] = await conn.query(`SELECT MAX(numero) AS n FROM presupuestos WHERE distribuidora_id = ? FOR UPDATE`, [distribuidoraId]);
       const n = Number(ult?.n || 0) + 1;
       const hoy = hoyAR();
@@ -284,16 +296,17 @@ class PresupuestosService {
   }
 
   /** Editar un presupuesto abierto: se recalcula con los precios de hoy y corre de nuevo la validez. */
-  async actualizar(distribuidoraId, id, rol, body) {
+  async actualizar(distribuidoraId, id, permisos, body, soloDe = null) {
     await this._exigir();
     const data = presupuestoSchema.parse(body || {});
+    if (soloDe) await this.obtener(distribuidoraId, id, pool, soloDe);
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
       const [[p]] = await conn.query(`SELECT estado, pedido_id FROM presupuestos WHERE id = ? AND distribuidora_id = ? FOR UPDATE`, [id, distribuidoraId]);
       if (!p) throw error(404, "Presupuesto no encontrado");
       if (p.estado !== "ABIERTO" || p.pedido_id !== null) throw error(409, "Solo se puede editar un presupuesto abierto");
-      const calc = await this.calcular(distribuidoraId, rol, data, conn);
+      const calc = await this.calcular(distribuidoraId, permisos, data, conn);
       const hoy = hoyAR();
       await conn.query(
         `UPDATE presupuestos SET cliente_comercio_id = ?, cliente_nombre = ?, cliente_telefono = ?, referencia = ?, lista_precio = ?,
@@ -325,10 +338,10 @@ class PresupuestosService {
     }
   }
 
-  async cambiarEstado(distribuidoraId, id, body) {
+  async cambiarEstado(distribuidoraId, id, body, soloDe = null) {
     await this._exigir();
     const { estado } = z.object({ estado: z.enum(["ABIERTO", "ACEPTADO", "NO_ACEPTADO", "ANULADO"]) }).parse(body || {});
-    const p = await this.obtener(distribuidoraId, id);
+    const p = await this.obtener(distribuidoraId, id, pool, soloDe);
     if (p.pedido_id !== null) throw error(409, `Este presupuesto ya pasó al pedido ${p.numero_pedido || ""}`.trim());
     if (p.estado === "ANULADO" && estado !== "ABIERTO") throw error(409, "El presupuesto está anulado");
     await pool.query(`UPDATE presupuestos SET estado = ? WHERE id = ? AND distribuidora_id = ?`, [estado, id, distribuidoraId]);
@@ -339,7 +352,7 @@ class PresupuestosService {
    * Pasa el presupuesto a pedido. Mientras esté vigente respeta los precios cotizados; vencido,
    * por defecto usa los de hoy (se puede elegir). El stock se valida como en cualquier pedido.
    */
-  async pasarAPedido(distribuidoraId, id, userId, body, rol = "ADMIN") {
+  async pasarAPedido(distribuidoraId, id, userId, body, rol = "ADMIN", soloDe = null) {
     await this._exigir();
     const data = z
       .object({
@@ -349,7 +362,7 @@ class PresupuestosService {
         deposito_id: z.coerce.number().int().positive().nullable().optional(),
       })
       .parse(body || {});
-    const p = await this.obtener(distribuidoraId, id);
+    const p = await this.obtener(distribuidoraId, id, pool, soloDe);
     if (p.pedido_id !== null) throw error(409, `Este presupuesto ya pasó al pedido ${p.numero_pedido || ""}`.trim());
     if (["ANULADO", "NO_ACEPTADO"].includes(p.estado)) throw error(409, "Reabrí el presupuesto antes de pasarlo a pedido");
     const comercioId = p.cliente_comercio_id || data.cliente_comercio_id;

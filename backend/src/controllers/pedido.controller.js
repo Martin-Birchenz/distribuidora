@@ -28,8 +28,9 @@ class PedidoController {
         distribuidoraId: req.distribuidoraId,
         userId: req.user.userId,
         payload: { ...req.body, notas, origen },
-        // Solo Administración puede aplicar una lista distinta a la asignada al comercio
-        usarListaDelCliente: !esAdmin,
+        // Solo quien tiene el permiso "elegir la lista" (Administración siempre) puede
+        // aplicar una lista distinta a la asignada al comercio
+        usarListaDelCliente: !(esAdmin || (await require("../services/permisos.service").deReq(req)).elegir_lista),
       });
       if (result.duplicado) {
         return sendSuccess(res, result, "Este pedido ya se había recibido", 200);
@@ -124,6 +125,7 @@ class PedidoController {
         req.user.role,
         Number(req.params.id),
         req.body.estado,
+        await require("../services/permisos.service").deReq(req),
       );
       if (data.estado_anterior) {
         auditar(

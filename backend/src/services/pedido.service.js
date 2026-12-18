@@ -495,6 +495,8 @@ class PedidoService {
     userRole,
     pedidoId,
     nuevoEstado,
+    // Permisos finos del usuario (aprobar y anular). Sin ellos, los de fábrica del rol.
+    permisos = null,
   ) {
     const connection = await pool.getConnection();
     try {
@@ -541,11 +543,18 @@ class PedidoService {
         throw httpError(403, "El reparto solo puede marcar pedidos como entregados");
       }
 
-      // Solo ADMIN o SUPERADMIN pueden aprobar un pedido retenido por límite de crédito
+      // Anular: Administración siempre; el resto según su permiso (depósito lo trae de fábrica)
+      const puedeAnular = esAdmin || (permisos ? Boolean(permisos.anular_pedidos) : userRole === "DEPOSITO");
+      if (nuevoEstado === "CANCELADO" && !puedeAnular) {
+        throw httpError(403, "No tenés permiso para anular pedidos. Pedíselo a Administración.");
+      }
+
+      // Aprobar un pedido retenido por límite de crédito: Administración o quien tenga el permiso
+      const puedeAprobar = esAdmin || Boolean(permisos?.aprobar_pedidos);
       if (
         pedido.estado === "PENDIENTE_APROBACION" &&
         nuevoEstado === "CONFIRMADO" &&
-        !esAdmin
+        !puedeAprobar
       ) {
         throw httpError(
           403,

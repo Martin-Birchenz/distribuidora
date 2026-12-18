@@ -32,6 +32,14 @@ class CatalogoController {
         req.distribuidoraId,
         req.query,
       );
+      // Permiso "ver costos": sin él, el costo no sale del servidor
+      const { ver_costos } = await require("../services/permisos.service").deReq(req);
+      if (!ver_costos) {
+        const filas = Array.isArray(data) ? data : data.items || [];
+        for (const p of filas) {
+          delete p.costo_reposicion;
+        }
+      }
       return sendSuccess(res, data, "Catálogo obtenido");
     } catch (error) {
       next(error);
