@@ -101,6 +101,46 @@ export default function PublicB2BCatalog() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, tokenComercio]);
 
+  // Últimos pedidos del comercio logueado, para repetirlos con un toque
+  const [misPedidos, setMisPedidos] = useState([]);
+  useEffect(() => {
+    if (!tokenComercio) return undefined;
+    let activo = true;
+    api
+      .get(`/public/t/${slug}/mis-pedidos`, { headers: { Authorization: `Bearer ${tokenComercio}` } })
+      .then(({ data }) => activo && setMisPedidos(data.data || []))
+      .catch(() => activo && setMisPedidos([]));
+    return () => {
+      activo = false;
+    };
+  }, [slug, tokenComercio]);
+
+  /** Carga en el carrito lo de un pedido anterior, con el stock y los precios de hoy. */
+  const repetirPedido = (pedido) => {
+    const porId = new Map(productos.map((p) => [p.id, p]));
+    const sinStock = [];
+    const nuevos = [];
+    for (const it of pedido.items) {
+      const prod = porId.get(it.producto_id);
+      if (!prod || prod.stock_actual <= 0) {
+        sinStock.push(it.nombre);
+        continue;
+      }
+      nuevos.push({
+        producto_id: prod.id,
+        nombre: prod.nombre,
+        unidad_venta: prod.unidad_venta,
+        stock_max: prod.stock_actual,
+        cantidad: Math.min(it.cantidad, prod.stock_actual),
+        prodRef: prod,
+      });
+    }
+    setCarrito(nuevos);
+    if (!nuevos.length) toast.error("Ninguno de esos artículos tiene stock hoy");
+    else if (sinStock.length) toast.info(`Se cargó el pedido ${pedido.numero_pedido}. Sin stock hoy: ${sinStock.join(", ")}`);
+    else toast.success(`Pedido ${pedido.numero_pedido} cargado en el carrito, con los precios de hoy`);
+  };
+
   const precioPorId = useMemo(
     () => new Map(productos.map((p) => [p.id, Number(p.precio || 0)])),
     [productos],
@@ -428,6 +468,32 @@ export default function PublicB2BCatalog() {
 
       {/* Grilla de Productos */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        {comercioAuth && misPedidos.length > 0 && !loading && (
+          <div className="mb-5 bg-white rounded-2xl border border-slate-200 p-4">
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2">Tus últimos pedidos</p>
+            <div className="flex gap-3 overflow-x-auto pb-1">
+              {misPedidos.map((p) => (
+                <div key={p.id} className="shrink-0 w-64 border border-slate-200 rounded-xl p-3 text-xs">
+                  <div className="flex justify-between font-bold text-slate-900">
+                    <span>{p.numero_pedido}</span>
+                    <span>${Number(p.total).toLocaleString("es-AR")}</span>
+                  </div>
+                  <p className="text-slate-500 mt-0.5">
+                    {new Date(p.fecha).toLocaleDateString("es-AR")} · {p.items.length} artículo{p.items.length === 1 ? "" : "s"}
+                  </p>
+                  <p className="text-slate-600 mt-1 truncate">{p.items.map((i) => `${i.cantidad} ${i.nombre}`).join(", ")}</p>
+                  <button
+                    type="button"
+                    onClick={() => repetirPedido(p)}
+                    className="mt-2 w-full py-1.5 rounded-lg bg-brand-primary text-white font-bold cursor-pointer"
+                  >
+                    Repetir este pedido
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {loading ? (
           <div className="text-center py-16 text-sm text-slate-400">
             Cargando catálogo disponible...
