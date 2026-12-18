@@ -26,6 +26,8 @@ import {
   nuevaReferenciaLocal,
 } from "../../utils/offlineStore";
 import { esErrorDeConexion } from "../../utils/sincronizacion";
+import { buscarPorCodigo, leerMultiplicador, tieneCodigo } from "../../utils/barras";
+import EscanerCamara from "../../components/EscanerCamara";
 import BandejaPedidos from "../../components/BandejaPedidos";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
@@ -188,14 +190,16 @@ export default function PreventaPage() {
   };
 
   const productosFiltrados = useMemo(() => {
-    const q = busquedaProd.toLowerCase().trim();
+    // "3*código" busca el código (el 3 es cuántas veces sumarlo al apretar Enter)
+    const crudo = leerMultiplicador(busquedaProd).codigo;
+    const q = crudo.toLowerCase().trim();
     if (!q) return productos.slice(0, 40);
     return productos.filter(
       (p) =>
         p.nombre.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
         (p.marca && p.marca.toLowerCase().includes(q)) ||
-        (p.codigo_barras && p.codigo_barras === busquedaProd.trim()),
+        tieneCodigo(p, crudo),
     );
   }, [productos, busquedaProd]);
 
@@ -228,6 +232,25 @@ export default function PreventaPage() {
       };
       return copia;
     });
+  };
+
+  /**
+   * Código leído (lector USB, cámara o tipeado + Enter). El código de la caja suma las
+   * unidades que tenga cargadas y "3*código" suma tres lecturas. Devuelve lo que se sumó.
+   */
+  const escanear = (texto) => {
+    const { veces, codigo } = leerMultiplicador(texto);
+    const hit = buscarPorCodigo(productos, codigo);
+    if (!hit) {
+      toast.error(`No hay ningún artículo con el código ${codigo}`);
+      return null;
+    }
+    const suma = hit.cantidad * veces;
+    const enCarrito = carrito.find((i) => i.producto_id === hit.producto.id)?.cantidad || 0;
+    agregarAlCarrito(hit.producto, suma);
+    const detalle = `${hit.producto.nombre} +${suma}${hit.descripcion ? ` (${hit.descripcion})` : ""}`;
+    if (enCarrito + suma > Number(hit.producto.stock_actual)) toast.error(`${hit.producto.nombre}: solo hay ${hit.producto.stock_actual} en stock`);
+    return detalle;
   };
 
   const handleProcesarWhatsAppIA = async () => {
@@ -632,28 +655,35 @@ export default function PreventaPage() {
 
           {/* Buscador y listado de productos */}
           <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
-            <div className="relative">
+            <div className="flex gap-2">
+            <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={busquedaProd}
                 onChange={(e) => setBusquedaProd(e.target.value)}
                 onKeyDown={(e) => {
-                  // Lector de código de barras (o Enter con el código): suma una unidad al carrito
+                  // Lector de código de barras (o Enter con el código): suma al carrito; la caja suma sus unidades
                   if (e.key !== "Enter") return;
                   const t = busquedaProd.trim();
-                  const exacto = productos.find((p) => (p.codigo_barras && p.codigo_barras === t) || p.sku.toLowerCase() === t.toLowerCase());
+                  if (!t) return;
+                  e.preventDefault();
+                  if (buscarPorCodigo(productos, leerMultiplicador(t).codigo)) {
+                    escanear(t);
+                    setBusquedaProd("");
+                    return;
+                  }
                   const unico = productosFiltrados.length === 1 ? productosFiltrados[0] : null;
-                  const prod = exacto || unico;
-                  if (prod) {
-                    e.preventDefault();
-                    agregarAlCarrito(prod);
+                  if (unico) {
+                    agregarAlCarrito(unico, leerMultiplicador(t).veces);
                     setBusquedaProd("");
                   }
                 }}
-                placeholder="Buscar o escanear: nombre, SKU, marca o código de barras"
+                placeholder="Buscar o escanear: nombre, SKU, marca o código (3*código suma 3)"
                 className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-sm"
               />
+            </div>
+            <EscanerCamara onLeer={escanear} />
             </div>
 
             {loading ? (

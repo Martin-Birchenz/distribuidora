@@ -122,7 +122,7 @@ test("solo Administración y con la migración 009", async () => {
 // ───────────── Código de barras y costo vendido ─────────────
 
 test("código de barras: no se repite entre artículos y se busca por coincidencia exacta", async () => {
-  h.db.on(/SELECT nombre FROM productos WHERE distribuidora_id = \? AND codigo_barras = \?/, [{ nombre: "Yerba 1 kg" }]);
+  h.db.on(/SELECT nombre, codigo_barras AS codigo FROM productos/, [{ nombre: "Yerba 1 kg", codigo: "7790387000017" }]);
   let res = await h.request("PATCH", "/internal/productos/2", { token: admin(), body: { codigo_barras: "7790387000017" } });
   assert.equal(res.status, 409);
   assert.match(res.body.message, /Yerba 1 kg/);
@@ -132,8 +132,8 @@ test("código de barras: no se repite entre artículos y se busca por coincidenc
   res = await h.request("GET", "/internal/productos?q=7790387000017", { token: admin() });
   assert.equal(res.status, 200);
   const q = h.db.queries(/SELECT p\.id, p\.categoria_id/)[0];
-  assert.match(q.sql, /p\.codigo_barras = \?/);
-  assert.ok(q.params.includes("7790387000017"));
+  assert.match(q.sql, /p\.codigo_barras IN \(\?\)/);
+  assert.ok(q.params.some((v) => Array.isArray(v) && v.includes("7790387000017")));
 });
 
 test("el pedido guarda el costo de cada renglón al venderlo", async () => {

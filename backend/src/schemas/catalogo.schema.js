@@ -5,6 +5,22 @@ const createCategoriaSchema = z.object({
   orden: z.coerce.number().int().default(0),
 });
 
+// Códigos de barras extra (caja, bulto, display): migración 013
+const codigosExtraSchema = z
+  .array(
+    z.object({
+      codigo: z
+        .string()
+        .trim()
+        .min(3, "El código es muy corto")
+        .max(32)
+        .regex(/^[0-9A-Za-z-]+$/, "El código de barras solo lleva números o letras"),
+      cantidad: z.coerce.number().int().min(1, "Cada lectura suma al menos 1").max(10000).default(1),
+      descripcion: z.string().trim().max(40).nullable().optional(),
+    }),
+  )
+  .max(10, "Hasta 10 códigos extra por artículo");
+
 const createProductoSchema = z.object({
   categoria_id: z.coerce.number().int().positive().nullable().optional(),
   sku: z.string().min(1, "El SKU es obligatorio").max(60).trim(),
@@ -27,6 +43,7 @@ const createProductoSchema = z.object({
     .regex(/^[0-9A-Za-z-]*$/, "El código de barras solo lleva números o letras")
     .nullable()
     .optional(),
+  codigos: codigosExtraSchema.optional(),
 });
 
 // Edición: solo los campos que vienen. Sin valores por defecto: con .partial() zod
@@ -47,6 +64,7 @@ const updateProductoSchema = z.object({
   visible_en_web: z.boolean().optional(),
   is_active: z.boolean().optional(),
   codigo_barras: createProductoSchema.shape.codigo_barras,
+  codigos: codigosExtraSchema.optional(),
 });
 
 const ajusteStockSchema = z.object({
@@ -123,6 +141,9 @@ const ALIAS_EXCEL = {
     "precio1",
   ],
   barras: ["codigo_barras", "codigodebarras", "codbarras", "barras", "ean", "ean13", "gtin", "upc"],
+  // Código de la caja o el bulto (DUN-14) y cuántas unidades trae
+  caja: ["codigo_caja", "codbarrascaja", "barras_caja", "ean_caja", "dun", "dun14", "codigo_bulto", "barras_bulto"],
+  unidades_caja: ["unidades_caja", "unidades_por_caja", "uxcaja", "unidadesporcaja", "unidades_bulto", "unidades_por_bulto", "uxbulto"],
   especial: [
     "precio_especial",
     "especial",
@@ -181,6 +202,8 @@ const excelProductoRowSchema = z.preprocess(
       Precio_Especial: num(ALIAS_EXCEL.especial),
       Stock: stock === undefined ? undefined : Math.round(stock),
       Codigo_Barras: pickCol(rawRow, ALIAS_EXCEL.barras),
+      Codigo_Caja: pickCol(rawRow, ALIAS_EXCEL.caja),
+      Unidades_Caja: num(ALIAS_EXCEL.unidades_caja),
     };
   },
   z.object({
@@ -213,10 +236,17 @@ const excelProductoRowSchema = z.preprocess(
       .transform((v) => String(typeof v === "number" ? Math.round(v) : v).trim())
       .refine((v) => v.length <= 32, "Código de barras demasiado largo")
       .optional(),
+    Codigo_Caja: z
+      .union([z.string(), z.number()])
+      .transform((v) => String(typeof v === "number" ? Math.round(v) : v).trim())
+      .refine((v) => v.length <= 32, "Código de caja demasiado largo")
+      .optional(),
+    Unidades_Caja: z.number({ error: "Unidades por caja inválidas" }).int("Unidades por caja: número entero").min(1).max(10000).optional(),
   }),
 );
 
 module.exports = {
+  codigosExtraSchema,
   createCategoriaSchema,
   createProductoSchema,
   updateProductoSchema,

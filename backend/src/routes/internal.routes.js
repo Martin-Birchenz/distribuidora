@@ -108,6 +108,36 @@ router.post(
 );
 
 router.get("/productos", catalogoController.getProductosInterno);
+// Códigos de barras: buscar lo que leyó el lector, imprimir etiquetas y dar códigos internos
+router.get("/productos/por-codigo/:codigo", async (req, res, next) => {
+  try {
+    const r = await require("../services/codigos.service").buscar(req.distribuidoraId, req.params.codigo);
+    if (!r) return res.status(404).json({ success: false, message: `No hay ningún artículo con el código ${String(req.params.codigo).slice(0, 32)}` });
+    return res.json({ success: true, data: r });
+  } catch (error) {
+    return next(error);
+  }
+});
+router.get("/productos/etiquetas", requireRole("SUPERADMIN", "ADMIN", "DEPOSITO"), async (req, res, next) => {
+  try {
+    const { buffer } = await require("../services/etiquetasPdf.service").generar(req.distribuidoraId, req.query);
+    return enviarPdf(res, buffer, "etiquetas.pdf");
+  } catch (error) {
+    return next(error);
+  }
+});
+router.post("/productos/codigos-internos", requireRole("SUPERADMIN", "ADMIN", "DEPOSITO"), async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : null;
+    const r = await catalogoService.generarCodigosInternos(req.distribuidoraId, ids);
+    if (r.generados) {
+      auditar(req, "CODIGOS_INTERNOS", "producto", null, `${r.generados} artículos con código interno nuevo`);
+    }
+    return res.json({ success: true, data: r });
+  } catch (error) {
+    return next(error);
+  }
+});
 router.get(
   "/productos/plantilla-excel",
   catalogoController.descargarPlantillaExcel,

@@ -6,6 +6,8 @@ import { useToast } from "../../components/ToastProvider";
 import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import BuscarArticulo from "../../components/BuscarArticulo";
 import DevolucionEnvases from "../../components/DevolucionEnvases";
+import EscanerCamara from "../../components/EscanerCamara";
+import { buscarPorCodigo, leerMultiplicador } from "../../utils/barras";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
 import { olvidarDepositos, useDepositos } from "../../utils/depositos";
 import { pesos, fechaDia, fechaHora } from "../../utils/formato";
@@ -487,6 +489,22 @@ function Conteo({ onError }) {
       })
       .catch((err) => onError(err, toast));
 
+  // Cada lectura suma 1; el código de la caja suma sus unidades y "3*código" suma tres lecturas
+  const contarLectura = (texto) => {
+    const { veces, codigo } = leerMultiplicador(texto);
+    const hit = buscarPorCodigo(productos || [], codigo);
+    if (!hit) {
+      toast.error(`No hay ningún artículo con el código ${codigo}`);
+      return `Sin artículo: ${codigo}`;
+    }
+    const p = hit.producto;
+    const nuevo = Number(contados[p.id] || 0) + hit.cantidad * veces;
+    setContados((c) => ({ ...c, [p.id]: String(Number(c[p.id] || 0) + hit.cantidad * veces) }));
+    const texto2 = `${p.nombre}: ${nuevo}${hit.descripcion ? ` (+${hit.cantidad * veces}, ${hit.descripcion})` : ""}`;
+    setUltimo(texto2);
+    return texto2;
+  };
+
   const filas = useMemo(() => {
     const t = q.trim().toLowerCase();
     return (productos || []).filter((p) => !t || p.nombre.toLowerCase().includes(t) || String(p.sku).toLowerCase().includes(t));
@@ -597,7 +615,7 @@ function Conteo({ onError }) {
         <label className="relative block w-full sm:w-72">
           <input
             className={`${campo} border-indigo-400`}
-            placeholder="Escanear: cada lectura suma 1"
+            placeholder="Escanear: suma 1 (la caja, sus unidades)"
             aria-label="Escanear código de barras"
             value={escaneo}
             onChange={(e) => setEscaneo(e.target.value)}
@@ -605,14 +623,12 @@ function Conteo({ onError }) {
               if (e.key !== "Enter") return;
               e.preventDefault();
               const t = escaneo.trim();
-              const p = productos.find((x) => (x.codigo_barras && x.codigo_barras === t) || String(x.sku).toLowerCase() === t.toLowerCase());
               setEscaneo("");
-              if (!p) return toast.error(`No hay ningún artículo con el código ${t}`);
-              setContados((c) => ({ ...c, [p.id]: String(Number(c[p.id] || 0) + 1) }));
-              setUltimo(`${p.nombre}: ${Number(contados[p.id] || 0) + 1}`);
+              if (t) contarLectura(t);
             }}
           />
         </label>
+        <EscanerCamara continuo onLeer={contarLectura} />
         {ultimo && <span className="self-center text-sm text-emerald-700 font-semibold">✓ {ultimo}</span>}
       </div>
       <div className="bg-white border border-slate-300 overflow-x-auto">

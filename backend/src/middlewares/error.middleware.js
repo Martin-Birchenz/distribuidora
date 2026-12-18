@@ -80,6 +80,8 @@ const errorHandler = (err, req, res, next) => {
   }
 
   const body = { success: false, message, timestamp };
+  // Código de error para la pantalla (por ejemplo FALTA_MIGRACION, que muestra el aviso de migración)
+  if (err.statusCode && typeof err.codigo === "string") body.codigo = err.codigo;
   if (Array.isArray(err.validationErrors)) {
     body.errors = err.validationErrors;
   }
