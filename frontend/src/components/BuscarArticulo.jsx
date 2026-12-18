@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Miniatura from "./Miniatura";
 import api from "../config/api";
 import { importe } from "../utils/formato";
 import { leerMultiplicador } from "../utils/barras";
@@ -121,6 +122,7 @@ export default function BuscarArticulo({ onElegir, placeholder = "Buscar artícu
                 className={`px-3 py-2 cursor-pointer flex items-center gap-3 text-sm ${i === activo ? "bg-indigo-600 text-white" : ""}`}
               >
                 <span className={`cifra text-xs w-20 shrink-0 ${i === activo ? "text-indigo-100" : "text-slate-500"}`}>{p.sku}</span>
+                <Miniatura src={p.image_url} tam="w-7 h-7" />
                 <span className="flex-1 truncate">{p.nombre}</span>
                 <span className={`cifra text-xs shrink-0 ${i === activo ? "text-indigo-100" : "text-slate-500"}`}>
                   stock {p.stock_actual} · costo {importe(p.costo_reposicion)}
