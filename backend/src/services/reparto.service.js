@@ -1,5 +1,7 @@
 const { z } = require("zod");
 const pool = require("../config/db");
+const ruta = require("../utils/ruta");
+const { existenTablas } = require("../utils/esquema");
 const chequesModulo = require("./cheques.service");
 
 const registrarCobroSchema = z.object({
@@ -28,9 +30,21 @@ const cerrarRendicionSchema = z.object({
 });
 
 class RepartoService {
+  /** ¿Está la migración 012 (orden de reparto)? */
+  conOrden() {
+    return existenTablas(["reparto_base"]);
+  }
+
+  async base(distribuidoraId) {
+    if (!(await this.conOrden())) return null;
+    const [[b]] = await pool.query(`SELECT lat, lng FROM reparto_base WHERE distribuidora_id = ?`, [distribuidoraId]);
+    return b ? { lat: Number(b.lat), lng: Number(b.lng) } : null;
+  }
+
   async obtenerHojaDeRuta(distribuidoraId, fecha = null) {
     const filtroFecha = fecha ? "AND DATE(p.created_at) = ?" : "";
     const params = fecha ? [distribuidoraId, fecha] : [distribuidoraId];
+    const conOrden = await this.conOrden();
 
     const [rows] = await pool.query(
       `SELECT p.id AS pedido_id,
@@ -47,6 +61,7 @@ class RepartoService {
               COALESCE(c.telefono, p.guest_telefono, '') AS telefono,
               COALESCE(NULLIF(TRIM(c.zona_reparto), ''), 'General') AS zona_reparto,
               COALESCE(c.current_balance, 0) AS saldo_cuenta_corriente
+              ${conOrden ? ", c.lat, c.lng, c.orden_ruta, p.orden_reparto" : ""}
        FROM pedidos p
        LEFT JOIN clientes_comercios c ON p.cliente_comercio_id = c.id
        WHERE p.distribuidora_id = ?
@@ -88,9 +103,115 @@ class RepartoService {
       grupo.paradas.push(parada);
     }
 
-    return Array.from(zonasMap.values()).sort((a, b) =>
-      a.zona.localeCompare(b.zona),
+    const grupos = Array.from(zonasMap.values()).sort((a, b) => a.zona.localeCompare(b.zona));
+    if (conOrden) {
+      // Orden de las paradas: el elegido para el pedido, si no el recorrido habitual del comercio
+      const base = await this.base(distribuidoraId);
+      const clave = (p) => [p.orden_reparto ?? 1e9, p.orden_ruta ?? 1e9, p.pedido_id];
+      for (const g of grupos) {
+        g.paradas.sort((a, b) => {
+          const x = clave(a);
+          const y = clave(b);
+          return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+        });
+        for (const p of g.paradas) {
+          p.lat = p.lat != null ? Number(p.lat) : null;
+          p.lng = p.lng != null ? Number(p.lng) : null;
+        }
+        const conUbicacion = g.paradas.filter((p) => p.lat != null && p.lng != null);
+        g.con_ubicacion = conUbicacion.length;
+        g.km_aprox = conUbicacion.length ? Math.round(ruta.largo(base, conUbicacion) * 10) / 10 : null;
+        g.mapa = ruta.enlaceMaps(base, conUbicacion);
+      }
+    }
+    return grupos;
+  }
+
+  /**
+   * Ordena las paradas de un camión. "auto": por cercanía con las ubicaciones guardadas
+   * (las que no tienen ubicación quedan al final, en su recorrido habitual). "manual": en
+   * el orden recibido. Con `recordar`, queda como recorrido habitual de esos comercios.
+   */
+  async ordenarParadas(distribuidoraId, body) {
+    const { pedido_ids, modo, recordar } = z
+      .object({
+        pedido_ids: z.array(z.coerce.number().int().positive()).min(1).max(300),
+        modo: z.enum(["auto", "manual"]).default("auto"),
+        recordar: z.boolean().default(false),
+      })
+      .parse(body);
+    if (!(await this.conOrden())) {
+      const e = new Error("Para ordenar el reparto hay que aplicar la migración 012");
+      e.statusCode = 503;
+      e.codigo = "FALTA_MIGRACION";
+      throw e;
+    }
+    const [rows] = await pool.query(
+      `SELECT p.id, p.cliente_comercio_id, c.lat, c.lng, c.orden_ruta
+       FROM pedidos p LEFT JOIN clientes_comercios c ON c.id = p.cliente_comercio_id
+       WHERE p.distribuidora_id = ? AND p.id IN (?) AND p.deleted_at IS NULL`,
+      [distribuidoraId, pedido_ids],
     );
+    if (rows.length !== new Set(pedido_ids).size) {
+      const e = new Error("Algún pedido no existe");
+      e.statusCode = 404;
+      throw e;
+    }
+    let orden;
+    if (modo === "manual") {
+      orden = pedido_ids.map((id) => rows.find((r) => r.id === id));
+    } else {
+      const base = await this.base(distribuidoraId);
+      const con = rows.filter((r) => r.lat != null && r.lng != null).map((r) => ({ ...r, lat: Number(r.lat), lng: Number(r.lng) }));
+      const sin = rows
+        .filter((r) => r.lat == null || r.lng == null)
+        .sort((a, b) => (a.orden_ruta ?? 1e9) - (b.orden_ruta ?? 1e9) || pedido_ids.indexOf(a.id) - pedido_ids.indexOf(b.id));
+      orden = [...ruta.ordenar(base, con), ...sin];
+    }
+    for (let i = 0; i < orden.length; i++) {
+      await pool.query(`UPDATE pedidos SET orden_reparto = ? WHERE id = ? AND distribuidora_id = ?`, [i + 1, orden[i].id, distribuidoraId]);
+      if (recordar && orden[i].cliente_comercio_id) {
+        await pool.query(`UPDATE clientes_comercios SET orden_ruta = ? WHERE id = ? AND distribuidora_id = ?`, [(i + 1) * 10, orden[i].cliente_comercio_id, distribuidoraId]);
+      }
+    }
+    const conCoord = orden.filter((r) => r.lat != null && r.lng != null).map((r) => ({ lat: Number(r.lat), lng: Number(r.lng) }));
+    return {
+      orden: orden.map((r) => r.id),
+      sin_ubicacion: orden.filter((r) => r.lat == null || r.lng == null).length,
+      km_aprox: conCoord.length ? Math.round(ruta.largo(await this.base(distribuidoraId), conCoord) * 10) / 10 : null,
+    };
+  }
+
+  /** Guarda la ubicación de un comercio (la toma el celular parado en el lugar). */
+  async guardarUbicacion(distribuidoraId, clienteId, body) {
+    const { lat, lng } = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).parse(body);
+    if (!(await this.conOrden())) {
+      const e = new Error("Para guardar ubicaciones hay que aplicar la migración 012");
+      e.statusCode = 503;
+      e.codigo = "FALTA_MIGRACION";
+      throw e;
+    }
+    const [res] = await pool.query(`UPDATE clientes_comercios SET lat = ?, lng = ? WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL`, [
+      lat,
+      lng,
+      clienteId,
+      distribuidoraId,
+    ]);
+    if (!res.affectedRows) {
+      const e = new Error("Comercio no encontrado");
+      e.statusCode = 404;
+      throw e;
+    }
+    return { id: clienteId, lat, lng };
+  }
+
+  async guardarBase(distribuidoraId, body) {
+    const { lat, lng } = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) }).parse(body);
+    await pool.query(
+      `INSERT INTO reparto_base (distribuidora_id, lat, lng) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE lat = VALUES(lat), lng = VALUES(lng)`,
+      [distribuidoraId, lat, lng],
+    );
+    return { lat, lng };
   }
 
   async asignarCamionLote(distribuidoraId, payload) {
