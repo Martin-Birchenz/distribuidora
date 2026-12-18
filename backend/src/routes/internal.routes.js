@@ -465,6 +465,43 @@ router.post("/documentos/enlace", async (req, res, next) => {
   }
 });
 
+// Cobranza: antigüedad de la deuda y recordatorio por WhatsApp (texto editable con la migración 015)
+router.get("/cobranza/antiguedad", conCuentas, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await require("../services/cobranza.service").antiguedad(req.distribuidoraId));
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/cobranza/recordatorio/:id", conCuentas, async (req, res, next) => {
+  try {
+    const id = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ success: false, message: "Comercio inválido" });
+    const base = process.env.PUBLIC_API_URL || `${req.protocol}://${req.get("host")}`;
+    const r = await require("../services/cobranza.service").recordatorio(req.distribuidoraId, req.user.userId, id, base);
+    auditar(req, "RECORDATORIO_DEUDA", "cliente_comercio", id, `Recordatorio de deuda a ${r.comercio}`);
+    return sendSuccess(res, r);
+  } catch (error) {
+    next(error);
+  }
+});
+router.get("/cobranza/plantilla", conCuentas, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await require("../services/cobranza.service").plantilla(req.distribuidoraId));
+  } catch (error) {
+    next(error);
+  }
+});
+router.put("/cobranza/plantilla", requireRole("SUPERADMIN", "ADMIN"), async (req, res, next) => {
+  try {
+    const r = await require("../services/cobranza.service").guardarPlantilla(req.distribuidoraId, req.body);
+    auditar(req, "PLANTILLA_RECORDATORIO", "distribuidora", req.distribuidoraId, r.propia ? "Mensaje de recordatorio editado" : "Mensaje de recordatorio de fábrica");
+    return sendSuccess(res, r);
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Hoja de Ruta, Asignación de Camión, Cobranza en Calle y Cierre de Rendición
 // Orden de reparto (migración 012): ordenar paradas, ubicación de comercios y punto de salida
 router.post("/reparto/ordenar", requireRole("SUPERADMIN", "ADMIN", "DEPOSITO", "REPARTIDOR"), async (req, res, next) => {

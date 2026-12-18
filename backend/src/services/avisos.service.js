@@ -199,6 +199,25 @@ const CONTROLES = [
     },
   },
   {
+    roles: ["SUPERADMIN", "ADMIN", "PREVENTISTA"],
+    async correr(d) {
+      const { comercios } = await require("./cobranza.service").antiguedad(d);
+      const hoy = hoyAR();
+      const viejos = comercios.filter(
+        (c) => c.d61_90 + c.d90 > 0 && (!c.ultimo_recordatorio || new Date(c.ultimo_recordatorio) < new Date(`${masDias(hoy, -7)}T00:00:00-03:00`)),
+      );
+      if (!viejos.length) return null;
+      const monto = viejos.reduce((a, c) => a + c.d61_90 + c.d90, 0);
+      return {
+        id: "deuda-vieja",
+        nivel: "atencion",
+        titulo: `${plural(viejos.length, "comercio debe", "comercios deben")} hace más de 60 días (${pesos(monto)})`,
+        detalle: "No les mandaste recordatorio esta semana. Mandalo por WhatsApp desde la deuda por antigüedad.",
+        ir: "/app/cuentas-corrientes?p=antiguedad",
+      };
+    },
+  },
+  {
     roles: ADMIN,
     requiere: ["caja_sesiones"],
     async correr(d) {

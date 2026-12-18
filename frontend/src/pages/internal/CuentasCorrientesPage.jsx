@@ -17,8 +17,39 @@ import CargaCheques from "../../components/CargaCheques";
 import { chequeVacio, chequesCompletos, chequesIncompletos, totalCheques } from "../../utils/cheques";
 import { useAuth } from "../../context/AuthContext";
 import { esAdmin } from "../../utils/roles";
+import CobranzaAntiguedad from "../../components/Cobranza";
+
+const VISTAS = [
+  ["cobros", "Cobros y saldos"],
+  ["antiguedad", "Deuda por antigüedad"],
+];
 
 export default function CuentasCorrientesPage() {
+  const [params, setParams] = useSearchParams();
+  const { user } = useAuth();
+  const vista = params.get("p") === "antiguedad" ? "antiguedad" : "cobros";
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-1 border-b border-slate-300" role="tablist">
+        {VISTAS.map(([k, l]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={vista === k}
+            onClick={() => setParams(k === "cobros" ? {} : { p: k }, { replace: true })}
+            className={`px-3 py-2 text-sm -mb-px border-b-2 cursor-pointer ${vista === k ? "border-indigo-600 text-slate-900 font-semibold" : "border-transparent text-slate-600 hover:text-slate-900"}`}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      {vista === "cobros" ? <CobrosYSaldos /> : <CobranzaAntiguedad puedeEditarMensaje={esAdmin(user?.role)} />}
+    </div>
+  );
+}
+
+function CobrosYSaldos() {
   const toast = useToast();
   const { user } = useAuth();
   const puedeEditarTope = esAdmin(user?.role);

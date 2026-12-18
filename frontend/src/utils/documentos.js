@@ -63,3 +63,16 @@ export async function enviarPorWhatsApp(documento) {
     throw err;
   }
 }
+
+/** Arma el recordatorio de deuda del comercio y abre WhatsApp con el mensaje. */
+export async function enviarRecordatorio(comercioId) {
+  const w = pestanaNueva();
+  try {
+    const { data } = await api.post(`/internal/cobranza/recordatorio/${comercioId}`);
+    irA(w, data.data.whatsapp_url);
+    return data.data;
+  } catch (err) {
+    if (w && !w.closed) w.close();
+    throw err;
+  }
+}

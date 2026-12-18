@@ -497,3 +497,14 @@ Migración opcional **014** (`014_proveedor_dias_visita.sql`, no destructiva, se
 | El tablero muestra arriba "Lo que hay para atender". | `DashboardPage.jsx` |
 | Proveedores: elegir qué días pasa; en la lista se ve "Hoy pasa". | `services/proveedores.service.js`, `ProveedoresPage.jsx` |
 | Catálogo abre filtrado desde el aviso (`?stock=sin` / `?stock=bajo`). | `CatalogoPage.jsx` |
+
+## Etapa 27: cobranza por WhatsApp (rama `mejora/etapa-27-cobranza`, sobre la 26)
+
+Migración opcional **015** (`015_cobranza.sql`, no destructiva, se puede repetir): guarda el mensaje propio y el historial de recordatorios. Sin ella se usa el mensaje de fábrica y no queda registro de a quién se le avisó.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Nueva pestaña "Deuda por antigüedad" en Cuentas y cobros: cuánto debe cada comercio hasta 30 días, 31 a 60, 61 a 90 y más de 90, con totales y porcentaje. Los pagos cancelan primero lo más viejo; un saldo sin cargos que lo expliquen (saldo inicial) cuenta como de más de 90 días. Primero aparece el que debe hace más tiempo. | `services/cobranza.service.js`, `components/Cobranza.jsx`, `CuentasCorrientesPage.jsx` |
+| Botón "Recordar": abre WhatsApp con el mensaje armado (saldo, cuánto tiene más de 30 días, enlace al estado de cuenta en PDF y alias/CBU para transferir). Queda registrado y se ve "Último aviso: hace N días". Filtros: con deuda de más de 30 días, sin aviso en la última semana. | `services/cobranza.service.js`, `utils/documentos.js` |
+| El administrador edita el texto del mensaje con vista previa. Si un dato no está cargado (por ejemplo el CBU), la línea que lo usa no se manda. | `components/Cobranza.jsx` |
+| Nuevo aviso del día: comercios que deben hace más de 60 días y no recibieron recordatorio esta semana. | `services/avisos.service.js` |
