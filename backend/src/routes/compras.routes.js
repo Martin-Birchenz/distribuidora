@@ -163,5 +163,20 @@ module.exports = function comprasRoutes(upload) {
     }, "Cambio deshecho"),
   );
 
+  // Costos en dólares (migración 019): cotización cargada a mano, vista previa y aplicar
+  const dolar = require("../services/dolar.service");
+  router.get("/dolar", admin, ok((req) => dolar.resumen(req.distribuidoraId)));
+  // Solo la cotización (para la ficha del artículo); sin la migración devuelve null
+  router.get("/dolar/cotizacion", requireRole("SUPERADMIN", "ADMIN", "DEPOSITO"), ok((req) => dolar.actual(req.distribuidoraId)));
+  router.post(
+    "/dolar/actualizar",
+    admin,
+    ok(async (req) => {
+      const r = await dolar.actualizar(req.distribuidoraId, req.user.userId, req.body);
+      if (req.body?.confirmar) auditar(req, "DOLAR_COTIZACION", "precios", null, `${r.motivo}: ${r.aplicados} valores cambiados`);
+      return r;
+    }),
+  );
+
   return router;
 };

@@ -39,6 +39,7 @@ const INITIAL_PRODUCTO = {
   visible_en_web: true,
   codigo_barras: "",
   codigos: [],
+  costo_usd: "",
 };
 
 // Códigos extra comparables (para mandarlos solo si cambiaron: necesitan la migración 013)
@@ -73,17 +74,28 @@ export default function CatalogoPage() {
   const [editandoId, setEditandoId] = useState(null);
   const [barrasOriginal, setBarrasOriginal] = useState("");
   const [codigosOriginal, setCodigosOriginal] = useState("[]");
+  const [usdOriginal, setUsdOriginal] = useState("");
+  const [dolarHoy, setDolarHoy] = useState(null);
+  useEffect(() => {
+    // Cotización para mostrar el costo en pesos de los artículos en dólares
+    api
+      .get("/internal/dolar/cotizacion")
+      .then(({ data }) => setDolarHoy(data.data?.valor ?? null))
+      .catch(() => {});
+  }, []);
   const [etiquetasAbierto, setEtiquetasAbierto] = useState(false);
   const abrirEdicion = (p) => {
     setEditandoId(p.id);
     setBarrasOriginal(p.codigo_barras || "");
     setCodigosOriginal(normalizarCodigos(p.codigos));
+    setUsdOriginal(p.costo_usd ? String(Number(p.costo_usd)) : "");
     setNuevoProd({
       ...INITIAL_PRODUCTO,
       ...p,
       marca: p.marca || "",
       categoria_id: p.categoria_id || "",
       codigo_barras: p.codigo_barras || "",
+      costo_usd: p.costo_usd ? String(Number(p.costo_usd)) : "",
       codigos: (p.codigos || []).map((c) => ({ ...c, descripcion: c.descripcion || "" })),
       visible_en_web: Boolean(p.visible_en_web),
     });
@@ -173,6 +185,8 @@ export default function CatalogoPage() {
           ? Number(nuevoProd.categoria_id)
           : null,
         costo_reposicion: Number(nuevoProd.costo_reposicion || 0),
+        // Costo en dólares: solo si cambió (necesita la migración 019)
+        ...(String(nuevoProd.costo_usd || "") !== (editandoId ? usdOriginal : "") ? { costo_usd: nuevoProd.costo_usd ? Number(nuevoProd.costo_usd) : null } : {}),
         precio_mayorista: Number(nuevoProd.precio_mayorista),
         precio_minorista: Number(
           nuevoProd.precio_minorista || nuevoProd.precio_mayorista,
@@ -785,6 +799,34 @@ export default function CatalogoPage() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t text-xs">
+              <div className="col-span-2 sm:col-span-4 flex flex-wrap items-end gap-2.5">
+                <label className="block">
+                  <span className="block font-bold text-slate-700 mb-1">Costo en dólares (opcional)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.0001"
+                    value={nuevoProd.costo_usd}
+                    onChange={(e) => {
+                      const usd = e.target.value;
+                      setNuevoProd((x) => ({
+                        ...x,
+                        costo_usd: usd,
+                        ...(dolarHoy && Number(usd) > 0 ? { costo_reposicion: String(Math.round(Number(usd) * dolarHoy * 100) / 100) } : {}),
+                      }));
+                    }}
+                    placeholder="U$S"
+                    className="w-36 px-2.5 py-2 rounded-xl border border-slate-300"
+                  />
+                </label>
+                <p className="text-[11px] text-slate-500 pb-2">
+                  {Number(nuevoProd.costo_usd) > 0
+                    ? dolarHoy
+                      ? `Costo en pesos con el dólar a $ ${dolarHoy.toLocaleString("es-AR")}. Se actualiza al cargar una cotización nueva en Precios y promos → Dólar.`
+                      : "Cargá la cotización en Precios y promos → Dólar para calcular el costo en pesos."
+                    : "Si lo comprás en dólares, cargalo acá y el costo en pesos sigue al dólar."}
+                </p>
+              </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
                   Costo ($)

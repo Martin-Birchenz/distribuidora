@@ -1,5 +1,5 @@
 const pool = require("../config/db");
-const { existenTablas } = require("../utils/esquema");
+const { existenTablas, existeColumna } = require("../utils/esquema");
 const promocionesService = require("./promociones.service");
 const { leerPlanilla } = require("../utils/planilla");
 const codigosService = require("./codigos.service");
@@ -95,7 +95,7 @@ class CatalogoService {
     const consulta = `
       SELECT p.id, p.categoria_id, c.nombre AS categoria_nombre, p.sku, p.nombre, p.marca,
              p.unidad_venta, p.image_url, p.precio_minorista, p.precio_mayorista, p.precio_especial,
-             p.costo_reposicion, ${stockExpr} AS stock_actual, p.stock_minimo, p.visible_en_web, p.is_active${conBarras ? ", p.codigo_barras" : ""}${porDeposito ? ", p.stock_actual AS stock_total" : ""}
+             p.costo_reposicion, ${stockExpr} AS stock_actual, p.stock_minimo, p.visible_en_web, p.is_active${conBarras ? ", p.codigo_barras" : ""}${(await existeColumna("productos", "costo_usd")) ? ", p.costo_usd" : ""}${porDeposito ? ", p.stock_actual AS stock_total" : ""}
       FROM productos p
       LEFT JOIN categorias c ON p.categoria_id = c.id
       ${where}
@@ -228,6 +228,7 @@ class CatalogoService {
       ],
     );
     if (data.codigos?.length) await codigosService.guardar(distribuidoraId, res.insertId, data.codigos, data.codigo_barras || null);
+    if (data.costo_usd !== undefined && data.costo_usd !== null) await this._guardarCostoUsd(distribuidoraId, res.insertId, data.costo_usd);
     if (data.codigo_barras) await this._guardarBarras(distribuidoraId, res.insertId, data.codigo_barras);
     return { id: res.insertId, ...data };
   }
@@ -296,6 +297,26 @@ class CatalogoService {
     return { generados, omitidos };
   }
 
+  /**
+   * Costo en dólares (migración 019): si hay cotización cargada, el costo en pesos se
+   * recalcula con ella. Vacío o 0 = el artículo vuelve a costearse en pesos.
+   */
+  async _guardarCostoUsd(distribuidoraId, productoId, costoUsd) {
+    const dolar = require("./dolar.service");
+    if (!(await existeColumna("productos", "costo_usd"))) {
+      const e = new Error("Para cargar costos en dólares hay que aplicar la migración 019");
+      e.statusCode = 503;
+      e.codigo = "FALTA_MIGRACION";
+      throw e;
+    }
+    const usd = costoUsd === null || Number(costoUsd) <= 0 ? null : Number(costoUsd);
+    const enPesos = usd === null ? null : await dolar.costoEnPesos(distribuidoraId, usd);
+    await pool.query(
+      `UPDATE productos SET costo_usd = ?${enPesos !== null ? ", costo_reposicion = ?" : ""} WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL`,
+      [usd, ...(enPesos !== null ? [enPesos] : []), productoId, distribuidoraId],
+    );
+  }
+
   async actualizarProducto(distribuidoraId, productoId, updates) {
     const fields = [];
     const values = [];
@@ -337,7 +358,11 @@ class CatalogoService {
     if (updates.codigo_barras !== undefined) {
       await this._guardarBarras(distribuidoraId, productoId, updates.codigo_barras);
     }
-    if ((updates.codigos !== undefined || updates.codigo_barras !== undefined) && fields.length === 0) return { updated: true };
+    // El costo en dólares va después del resto: si hay cotización, el costo en pesos sale de ahí
+    if ((updates.codigos !== undefined || updates.codigo_barras !== undefined || updates.costo_usd !== undefined) && fields.length === 0) {
+      if (updates.costo_usd !== undefined) await this._guardarCostoUsd(distribuidoraId, productoId, updates.costo_usd);
+      return { updated: true };
+    }
 
     if (fields.length === 0) return { updated: false };
 
@@ -352,6 +377,7 @@ class CatalogoService {
       err.statusCode = 404;
       throw err;
     }
+    if (updates.costo_usd !== undefined) await this._guardarCostoUsd(distribuidoraId, productoId, updates.costo_usd);
 
     return { updated: true };
   }
@@ -554,6 +580,20 @@ class CatalogoService {
       const conBarras = await existenTablas(["gastos"]);
       const conCajas = await codigosService.habilitado();
       // Código de la caja (migración 013): se agrega o actualiza; si ya es de otro artículo, se saltea
+      // Costo en dólares (migración 019): con cotización cargada, el costo en pesos sale de ahí
+      const conUsd = await existeColumna("productos", "costo_usd");
+      const cotizacion = conUsd ? await require("./dolar.service").actual(distribuidoraId, connection) : null;
+      const guardarUsd = async (productoId, item) => {
+        if (!conUsd || item.Costo_USD === undefined) return;
+        const usd = item.Costo_USD > 0 ? item.Costo_USD : null;
+        const pesos = usd && cotizacion ? Math.round(usd * cotizacion.valor * 100) / 100 : null;
+        await connection.query(`UPDATE productos SET costo_usd = ?${pesos !== null ? ", costo_reposicion = ?" : ""} WHERE id = ? AND distribuidora_id = ?`, [
+          usd,
+          ...(pesos !== null ? [pesos] : []),
+          productoId,
+          distribuidoraId,
+        ]);
+      };
       const guardarCaja = async (productoId, item) => {
         if (!conCajas || !item.Codigo_Caja) return;
         const otro = await codigosService.enUso(connection, distribuidoraId, [item.Codigo_Caja], productoId);
@@ -594,10 +634,11 @@ class CatalogoService {
             ],
           );
           creados++;
-          if ((item.Codigo_Barras && conBarras) || item.Codigo_Caja) {
+          if ((item.Codigo_Barras && conBarras) || item.Codigo_Caja || item.Costo_USD !== undefined) {
             const [[nuevo]] = await connection.query(`SELECT id FROM productos WHERE distribuidora_id = ? AND sku = ? ORDER BY id DESC LIMIT 1`, [distribuidoraId, item.SKU]);
             if (nuevo && item.Codigo_Barras && conBarras) await connection.query(`UPDATE productos SET codigo_barras = ? WHERE id = ?`, [item.Codigo_Barras, nuevo.id]);
             if (nuevo) await guardarCaja(nuevo.id, item);
+            if (nuevo) await guardarUsd(nuevo.id, item);
           }
           continue;
         }
@@ -626,6 +667,7 @@ class CatalogoService {
           values,
         );
         await guardarCaja(existenteId, item);
+        await guardarUsd(existenteId, item);
         actualizados++;
       }
 
