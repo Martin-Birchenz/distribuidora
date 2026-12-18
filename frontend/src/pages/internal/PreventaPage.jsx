@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import api from "../../config/api";
+import { useDepositos, depositoGuardado, guardarDeposito } from "../../utils/depositos";
 import { precioRenglon, proximaEscala, promosDe } from "../../utils/promos";
 import { importe, fechaHora } from "../../utils/formato";
 import {
@@ -99,10 +100,16 @@ export default function PreventaPage() {
 
   // Con señal: datos frescos y copia en el celular. Sin señal: la última copia guardada.
   const claveCache = (k) => `preventa:${user?.distribuidoraId}:${k}`;
+  // Varios depósitos (migración 011): el pedido sale del elegido y el stock es el de ese depósito
+  const depositos = useDepositos();
+  const [depositoElegido, setDepositoElegido] = useState(depositoGuardado);
+  const depositoId = depositos.length
+    ? (depositos.find((d) => d.id === depositoElegido) || depositos.find((d) => d.es_principal) || depositos[0]).id
+    : null;
   const cargarDatos = () =>
     Promise.all([
       api.get("/internal/clientes", { timeout: 15000 }),
-      api.get("/internal/productos?solo_con_stock=true", { timeout: 15000 }),
+      api.get(`/internal/productos?solo_con_stock=true${depositoId ? `&deposito_id=${depositoId}` : ""}`, { timeout: 15000 }),
       // Promos del día: si falla, se sigue a precio de lista (el servidor calcula igual al guardar)
       api.get("/internal/promociones/vigentes", { timeout: 15000 }).then((r) => r.data.data).catch(() => null),
     ])
@@ -117,7 +124,7 @@ export default function PreventaPage() {
         setProductos(prod);
         setAvisoOffline(null);
         guardarCacheLocal(claveCache("clientes"), cli).catch(() => {});
-        guardarCacheLocal(claveCache("productos"), prod).catch(() => {});
+        guardarCacheLocal(claveCache(depositoId ? `productos:${depositoId}` : "productos"), prod).catch(() => {});
       })
       .catch(async (err) => {
         if (!esErrorDeConexion(err)) {
@@ -127,8 +134,8 @@ export default function PreventaPage() {
         try {
           const [cli, prod, fecha] = await Promise.all([
             leerCacheLocal(claveCache("clientes")),
-            leerCacheLocal(claveCache("productos")),
-            leerFechaCacheLocal(claveCache("productos")),
+            leerCacheLocal(claveCache(depositoId ? `productos:${depositoId}` : "productos")),
+            leerFechaCacheLocal(claveCache(depositoId ? `productos:${depositoId}` : "productos")),
           ]);
           if (cli && prod) {
             setClientes(cli);
@@ -154,8 +161,9 @@ export default function PreventaPage() {
     const alVolver = () => cargarDatos();
     window.addEventListener("online", alVolver);
     return () => window.removeEventListener("online", alVolver);
+    // Se recarga al cambiar de depósito: el stock disponible es el de ese depósito
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [depositoId]);
 
   const clienteSeleccionado = useMemo(
     () => clientes.find((c) => String(c.id) === String(clienteId)) || null,
@@ -297,6 +305,7 @@ export default function PreventaPage() {
       lista_aplicada: listaPrecio,
       condicion_pago: condicionPago,
       notas: notas.trim() || undefined,
+      ...(depositoId ? { deposito_id: depositoId } : {}),
       items: carrito.map((c) => ({
         producto_id: c.producto_id,
         cantidad: c.cantidad,
@@ -524,6 +533,25 @@ export default function PreventaPage() {
                   <option value="ESPECIAL">Especial</option>
                 </select>
               </div>
+              {depositos.length > 0 && (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Sale de</label>
+                  <select
+                    value={depositoId || ""}
+                    onChange={(e) => {
+                      setDepositoElegido(Number(e.target.value));
+                      guardarDeposito(e.target.value);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                  >
+                    {depositos.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
             {clienteSeleccionado && (

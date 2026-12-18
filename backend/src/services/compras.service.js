@@ -1,6 +1,7 @@
 const { z } = require("zod");
 const pool = require("../config/db");
 const deposito = require("./deposito.service");
+const depositos = require("./depositos.service");
 const { moverCuenta } = require("./proveedores.service");
 const { fechaValida } = require("../utils/paginacion");
 const precios = require("./precios.service");
@@ -42,6 +43,8 @@ const compraSchema = z.object({
   notas: z.string().trim().max(500).optional().nullable(),
   actualizar_costos: z.boolean().default(true),
   items: z.array(itemSchema).min(1, "La compra no tiene artículos").max(500),
+  // A qué depósito entra (migración 011; vacío = principal)
+  deposito_id: z.coerce.number().int().positive().optional().nullable(),
 });
 
 const recepcionSchema = z.object({
@@ -215,6 +218,10 @@ class ComprasService {
         ],
       );
       compraId = res.insertId;
+      if (data.deposito_id && (await depositos.habilitado())) {
+        const dep = await depositos.resolver(conn, distribuidoraId, data.deposito_id);
+        if (dep) await conn.query(`UPDATE compras SET deposito_id = ? WHERE id = ?`, [dep.id, compraId]);
+      }
       for (const it of items) {
         await conn.query(
           `INSERT INTO compra_items (compra_id, producto_id, descripcion, cantidad, costo_unitario, subtotal)
@@ -254,6 +261,7 @@ class ComprasService {
     let cambiosCosto = [];
     try {
       await conn.beginTransaction();
+      const depositoCompra = await depositos.resolver(conn, distribuidoraId, compra.deposito_id);
       let subtotal = 0;
       for (const it of compra.items) {
         const cant = recibidas.has(it.producto_id) ? recibidas.get(it.producto_id) : it.cantidad;
@@ -261,6 +269,7 @@ class ComprasService {
         subtotal += cant * it.costo_unitario;
         if (cant > 0) {
           await moverStock(conn, { distribuidoraId, productoId: it.producto_id, cantidad: cant, tipo: "COMPRA", compraId: id, userId });
+          await depositos.mover(conn, distribuidoraId, it.producto_id, depositoCompra, cant);
           if (data.actualizar_costos && it.costo_unitario > 0) {
             cambiosCosto.push({ producto_id: it.producto_id, campo: "costo_reposicion", nuevo: it.costo_unitario });
           }
@@ -324,6 +333,7 @@ class ComprasService {
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
+      const depositoCompra = await depositos.resolver(conn, distribuidoraId, compra.deposito_id);
       if (compra.estado === "RECIBIDA") {
         for (const it of compra.items) {
           if (it.cantidad_recibida <= 0) continue;
@@ -334,7 +344,11 @@ class ComprasService {
               `No se puede anular: de "${p.nombre}" quedan ${p.stock_actual} y la compra sumó ${it.cantidad_recibida}. Hacé un ajuste de stock o una nota de crédito.`,
             );
           }
+          if (depositoCompra) {
+            await depositos.exigir(conn, distribuidoraId, { id: it.producto_id, nombre: p.nombre, stock_actual: p.stock_actual }, depositoCompra, it.cantidad_recibida);
+          }
           await moverStock(conn, { distribuidoraId, productoId: it.producto_id, cantidad: -it.cantidad_recibida, tipo: "ANULACION_COMPRA", compraId: id, userId });
+          await depositos.mover(conn, distribuidoraId, it.producto_id, depositoCompra, -it.cantidad_recibida);
         }
         const neto = compra.condicion === "CONTADO" ? 0 : compra.total;
         if (neto > 0) {

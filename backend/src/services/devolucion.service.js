@@ -1,5 +1,6 @@
 const { z } = require("zod");
 const pool = require("../config/db");
+const depositosService = require("./depositos.service");
 const { netoDebitadoPedido } = require("./cuentaCorrienteHelpers");
 
 const registrarDevolucionSchema = z.object({
@@ -23,7 +24,7 @@ class DevolucionService {
       await connection.beginTransaction();
 
       const [pedRows] = await connection.query(
-        `SELECT id, numero_pedido, cliente_comercio_id, condicion_pago, estado, total
+        `SELECT *
          FROM pedidos
          WHERE id = ? AND distribuidora_id = ? AND deleted_at IS NULL
          FOR UPDATE`,
@@ -37,6 +38,7 @@ class DevolucionService {
       }
 
       const pedido = pedRows[0];
+      const depositoPedido = await depositosService.resolver(connection, distribuidoraId, pedido.deposito_id);
       if (["CANCELADO", "PENDIENTE_APROBACION"].includes(pedido.estado)) {
         const err = new Error(
           `No se puede registrar devolución en un pedido con estado ${pedido.estado}`,
@@ -95,6 +97,8 @@ class DevolucionService {
            WHERE id = ? AND distribuidora_id = ?`,
           [devItem.cantidad_devuelta, devItem.producto_id, distribuidoraId],
         );
+        // Lo devuelto vuelve al depósito del que salió el pedido (migración 011)
+        await depositosService.mover(connection, distribuidoraId, devItem.producto_id, depositoPedido, devItem.cantidad_devuelta);
       }
 
       const nuevoTotalPedido = Math.max(

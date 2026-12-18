@@ -10,6 +10,7 @@ import {
   Loader2,
 } from "lucide-react";
 import api from "../../config/api";
+import { useDepositos } from "../../utils/depositos";
 import { abrirPdf, enviarPorWhatsApp } from "../../utils/documentos";
 import { FacturarPedido } from "./FacturacionPage";
 import { Encabezado, EstadoPedido, MenuMas, Paginador } from "../../components/ui";
@@ -201,9 +202,12 @@ export default function PedidosDepositoPage() {
     }
   };
 
-  const abrirHojaCarga = async () => {
+  // Con varios depósitos, la comanda se arma por depósito (migración 011)
+  const depositos = useDepositos();
+  const [depositoHoja, setDepositoHoja] = useState("");
+  const abrirHojaCarga = async (dep = depositoHoja) => {
     try {
-      const { data } = await api.get("/internal/pedidos/hoja-carga");
+      const { data } = await api.get("/internal/pedidos/hoja-carga", { params: dep ? { deposito: dep } : {} });
       setHojaCarga(data.data);
     } catch (err) {
       toast.fromError(err, "Error al generar la comanda consolidada");
@@ -316,7 +320,7 @@ export default function PedidosDepositoPage() {
             </button>
           </>
         )}
-        <button onClick={abrirHojaCarga} className={btn.linea}>
+        <button onClick={() => abrirHojaCarga()} className={btn.linea}>
           <ClipboardList className="w-4 h-4" aria-hidden="true" />
           Comanda de carga
         </button>
@@ -401,6 +405,24 @@ export default function PedidosDepositoPage() {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-lg font-bold text-slate-900">Comanda consolidada de depósito</h2>
+              {depositos.length > 0 && (
+                <select
+                  aria-label="Depósito de la comanda"
+                  className="mt-1 h-8 px-2 border border-slate-300 rounded bg-white text-xs print:hidden"
+                  value={depositoHoja}
+                  onChange={(e) => {
+                    setDepositoHoja(e.target.value);
+                    abrirHojaCarga(e.target.value);
+                  }}
+                >
+                  <option value="">Todos los depósitos</option>
+                  {depositos.map((d) => (
+                    <option key={d.id} value={d.es_principal ? "principal" : d.id}>
+                      {d.nombre}
+                    </option>
+                  ))}
+                </select>
+              )}
               <p className="text-xs text-slate-500">
                 {hojaCarga.resumen.total_remitos} remitos · {hojaCarga.resumen.total_bultos_fisicos} bultos · Reparto{" "}
                 <span className="cifra">{importe(hojaCarga.resumen.monto_total_reparto)}</span>

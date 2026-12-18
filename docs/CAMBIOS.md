@@ -415,3 +415,18 @@ Sin migraciones.
 | El **preventista** ve en Tomar pedido cómo viene su mes: cuánto vendió y cuánto lleva de comisión. No ve costos ni lo de otros vendedores. | `PreventaPage.jsx` |
 
 **Verificación:** 179 tests (4 nuevos). Pantalla revisada en escritorio y celular. **No probado contra MySQL real.**
+
+## Etapa 22: varios depósitos y traspasos (rama `mejora/etapa-22-depositos`, después de la 21)
+
+**Necesita la migración `011_depositos.sql`** (cuatro tablas nuevas y dos columnas vacías; no toca datos). Mientras haya un solo depósito, todo funciona exactamente como antes y no aparece nada nuevo en las pantallas.
+
+| Cambio | Archivo(s) |
+|---|---|
+| **Cómo funciona:** el stock total de cada artículo sigue siendo el de siempre. Cada depósito extra (sucursal, segundo galpón) guarda su cantidad, y el **principal tiene el resto**. Así todo lo que ya existía sigue igual. | `depositos.service.js` |
+| **Control de stock → Depósitos y traspasos:** alta de depósitos, tabla con el stock de cada artículo en cada depósito y **traspasos** entre depósitos (con nota de remito o chofer; no deja pasar más de lo que hay). | `DepositoPage.jsx` |
+| **Pedidos:** en Tomar pedido aparece "Sale de" (se recuerda en el celular); el catálogo muestra el stock de ese depósito y el pedido se valida y descuenta de ahí. Al cancelar o devolver, vuelve al mismo depósito. Aprobar un pedido retenido también valida el depósito. | `pedido.service.js`, `devolucion.service.js`, `PreventaPage.jsx` |
+| **Compras:** "Entra a" elige el depósito; anular la compra lo descuenta del mismo. | `compras.service.js`, `ComprasPage.jsx` |
+| **Bajas, ajustes y conteo de inventario** por depósito. | `deposito.service.js` |
+| **Comanda de carga** filtrable por depósito. | `PedidosDepositoPage.jsx` |
+
+**Verificación:** 185 tests (6 nuevos). Pantallas revisadas en escritorio y celular. **No probado contra MySQL real.**
