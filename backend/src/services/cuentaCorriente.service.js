@@ -141,8 +141,9 @@ class CuentaCorrienteService {
       [distribuidoraId],
     );
 
+    // Solo lo que deben: un saldo a favor de un comercio no descuenta la deuda de otro
     const totalCalle = rows.reduce(
-      (acc, r) => acc + Number(r.current_balance),
+      (acc, r) => acc + Math.max(0, Number(r.current_balance)),
       0,
     );
     const comerciosConDeuda = rows.filter(

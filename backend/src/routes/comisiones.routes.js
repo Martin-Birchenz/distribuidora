@@ -38,7 +38,7 @@ module.exports = function comisionesRoutes() {
     admin,
     ok(async (req) => {
       const r = await comisiones.liquidar(req.distribuidoraId, req.user.userId, req.body);
-      auditar(req, "COMISION_LIQUIDADA", "usuario", req.body.usuario_id, `${r.vendedor}: $${r.comision} (${r.desde} a ${r.hasta})`);
+      auditar(req, "COMISION_LIQUIDADA", "usuario", req.body.usuario_id, `${r.vendedor}: $${Number(r.comision).toLocaleString("es-AR")} (del ${r.desde.split("-").reverse().join("/")} al ${r.hasta.split("-").reverse().join("/")})`);
       return r;
     }, "Comisión liquidada", 201),
   );
