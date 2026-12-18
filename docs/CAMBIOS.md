@@ -403,3 +403,15 @@ Sin migraciones.
 | **Portal: "Repetir este pedido".** El comercio que inició sesión ve sus últimos 5 pedidos y los vuelve a cargar en el carrito con un toque, con el stock y los precios de hoy (avisa lo que no tiene stock). | `public.routes.js`, `PortalTiendaPage.jsx` |
 
 **Verificación:** 175 tests (1 nuevo). Página revisada en el navegador en escritorio y celular, sin desbordes; enlaces del login y direcciones inexistentes probados.
+
+## Etapa 21: comisiones de vendedores (rama `mejora/etapa-21-comisiones`)
+
+**Necesita la migración `010_comisiones.sql`** (dos tablas nuevas; no toca datos).
+
+| Cambio | Archivo(s) |
+|---|---|
+| Pantalla **Comisiones** (Finanzas): por período (mes, quincenas, mes pasado), cada preventista con sus pedidos, lo que vendió, lo que cobró y su comisión. La comisión se configura ahí mismo: un % **sobre lo que vende**, **sobre lo que cobra** o **sobre la ganancia** (venta menos costo). | `comisiones.service.js`, `ComisionesPage.jsx` |
+| **Liquidar:** queda fija (no cambia si después se modifica un pedido) y, si se quiere, se carga sola como gasto "Sueldos y cargas" (por transferencia o en efectivo, que sale de la caja). No deja liquidar dos veces el mismo período. Se puede anular (también borra el gasto, salvo que ya esté en una caja cerrada). | ídem |
+| El **preventista** ve en Tomar pedido cómo viene su mes: cuánto vendió y cuánto lleva de comisión. No ve costos ni lo de otros vendedores. | `PreventaPage.jsx` |
+
+**Verificación:** 179 tests (4 nuevos). Pantalla revisada en escritorio y celular. **No probado contra MySQL real.**

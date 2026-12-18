@@ -51,6 +51,15 @@ const precioSegunLista = (prod, lista) => {
 
 export default function PreventaPage() {
   const { user } = useAuth();
+  // Cómo viene el mes del vendedor (comisiones, migración 010); si no está, no se muestra
+  const [miMes, setMiMes] = useState(null);
+  useEffect(() => {
+    if (user?.role !== "PREVENTISTA" || !navigator.onLine) return;
+    api
+      .get("/internal/comisiones/mi-mes")
+      .then(({ data }) => setMiMes(data.data))
+      .catch(() => {});
+  }, [user?.role]);
   const toast = useToast();
   const { bandeja } = useOutletContext() || {};
   const [avisoOffline, setAvisoOffline] = useState(null);
@@ -405,6 +414,16 @@ export default function PreventaPage() {
             Cargá pedidos por cliente, lista de precios o pegando el mensaje de
             WhatsApp
           </p>
+          {miMes && miMes.pedidos > 0 && (
+            <p className="text-xs text-slate-700 mt-1">
+              Este mes: <strong className="cifra">${miMes.venta.toLocaleString("es-AR")}</strong> en {miMes.pedidos} pedido{miMes.pedidos === 1 ? "" : "s"}
+              {miMes.config?.activo && miMes.comision > 0 && (
+                <>
+                  {" "}· tu comisión va <strong className="cifra text-emerald-700">${miMes.comision.toLocaleString("es-AR")}</strong>
+                </>
+              )}
+            </p>
+          )}
         </div>
         <button
           type="button"

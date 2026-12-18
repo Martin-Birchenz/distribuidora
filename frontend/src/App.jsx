@@ -24,6 +24,7 @@ import ComprasPage, { NuevaCompraPage } from "./pages/internal/ComprasPage";
 import ProveedoresPage from "./pages/internal/ProveedoresPage";
 import FacturacionPage from "./pages/internal/FacturacionPage";
 import ChequesPage from "./pages/internal/ChequesPage";
+import ComisionesPage from "./pages/internal/ComisionesPage";
 import PreciosPage from "./pages/internal/PreciosPage";
 import DepositoPage from "./pages/internal/DepositoPage";
 import CajaPage, { RentabilidadPage } from "./pages/internal/FinanzasPage";
@@ -138,6 +139,14 @@ export default function App() {
                 element={
                   <Seccion id="catalogo">
                     <CatalogoPage />
+                  </Seccion>
+                }
+              />
+              <Route
+                path="comisiones"
+                element={
+                  <Seccion id="comisiones">
+                    <ComisionesPage />
                   </Seccion>
                 }
               />
