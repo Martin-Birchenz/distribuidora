@@ -25,6 +25,7 @@ import {
 import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
 import { esAdmin } from "../../utils/roles";
+import { usePermisos } from "../../hooks/usePermisos";
 
 const POR_PAGINA = 50;
 
@@ -32,6 +33,7 @@ export default function PedidosDepositoPage() {
   const toast = useToast();
   const { user } = useAuth();
   const admin = esAdmin(user?.role);
+  const permisos = usePermisos();
   const [pedidos, setPedidos] = useState([]);
   const [filtroEstado, setFiltroEstado] = useState("");
   const [params] = useSearchParams();
@@ -235,11 +237,11 @@ export default function PedidosDepositoPage() {
   // Acción principal = el próximo paso del circuito; el resto va en "Más"
   const accionesPedido = (p) => {
     const puedeAnular =
-      !["ENTREGADO", "CANCELADO"].includes(p.estado) && (p.estado !== "DESPACHADO" || admin);
+      permisos.anular_pedidos && !["ENTREGADO", "CANCELADO"].includes(p.estado) && (p.estado !== "DESPACHADO" || admin);
     const puedeDevolver = p.estado !== "CANCELADO" && p.estado !== "PENDIENTE_APROBACION";
     return (
       <>
-        {p.estado === "PENDIENTE_APROBACION" && admin && (
+        {p.estado === "PENDIENTE_APROBACION" && (admin || permisos.aprobar_pedidos) && (
           <button onClick={() => cambiarEstado(p.id, "CONFIRMADO")} className={btn.senal + " h-8 px-2.5 text-xs"}>
             <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
             Aprobar

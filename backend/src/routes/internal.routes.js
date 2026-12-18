@@ -113,6 +113,7 @@ router.get("/productos/por-codigo/:codigo", async (req, res, next) => {
   try {
     const r = await require("../services/codigos.service").buscar(req.distribuidoraId, req.params.codigo);
     if (!r) return res.status(404).json({ success: false, message: `No hay ningún artículo con el código ${String(req.params.codigo).slice(0, 32)}` });
+    if (!(await require("../services/permisos.service").deReq(req)).ver_costos) delete r.producto.costo_reposicion;
     return res.json({ success: true, data: r });
   } catch (error) {
     return next(error);
@@ -420,7 +421,7 @@ router.post("/documentos/enlace", async (req, res, next) => {
         texto: `te enviamos el remito ${pedido.numero_pedido} por $ ${importePdf(pedido.total)}.`,
       };
     } else if (tipo === "presupuesto") {
-      const p = await require("../services/presupuestos.service").obtener(req.distribuidoraId, id);
+      const p = await require("../services/presupuestos.service").obtener(req.distribuidoraId, id, undefined, await alcancePresupuestos(req));
       const [a, m, d] = p.vence_el.split("-");
       datos = {
         comercio: p.cliente,
@@ -476,6 +477,9 @@ router.post("/documentos/enlace", async (req, res, next) => {
 // Presupuestos (migración 016): administración y preventistas
 const conPresupuestos = requireRole("SUPERADMIN", "ADMIN", "PREVENTISTA");
 const presupuestos = () => require("../services/presupuestos.service");
+const permisosDe = async (req) => ({ rol: req.user.role, ...(await require("../services/permisos.service").deReq(req)) });
+// Sin el permiso "ver presupuestos de otros", cada vendedor ve solo los suyos
+const alcancePresupuestos = async (req) => ((await require("../services/permisos.service").deReq(req)).ver_presupuestos_de_otros ? null : req.user.userId);
 const idValido = (req, res) => {
   const id = Number.parseInt(req.params.id, 10);
   if (!Number.isInteger(id) || id <= 0) {
@@ -486,21 +490,21 @@ const idValido = (req, res) => {
 };
 router.get("/presupuestos", conPresupuestos, async (req, res, next) => {
   try {
-    return sendSuccess(res, await presupuestos().listar(req.distribuidoraId, { estado: String(req.query.estado || ""), q: String(req.query.q || "") }));
+    return sendSuccess(res, await presupuestos().listar(req.distribuidoraId, { estado: String(req.query.estado || ""), q: String(req.query.q || "") }, await alcancePresupuestos(req)));
   } catch (error) {
     next(error);
   }
 });
 router.post("/presupuestos/calcular", conPresupuestos, async (req, res, next) => {
   try {
-    return sendSuccess(res, await presupuestos().calcular(req.distribuidoraId, req.user.role, req.body));
+    return sendSuccess(res, await presupuestos().calcular(req.distribuidoraId, await permisosDe(req), req.body));
   } catch (error) {
     next(error);
   }
 });
 router.post("/presupuestos", conPresupuestos, async (req, res, next) => {
   try {
-    const p = await presupuestos().crear(req.distribuidoraId, req.user.userId, req.user.role, req.body);
+    const p = await presupuestos().crear(req.distribuidoraId, req.user.userId, await permisosDe(req), req.body);
     auditar(req, "PRESUPUESTO_CREAR", "presupuesto", p.id, `${p.numero_texto} para ${p.cliente} por $${p.total.toLocaleString("es-AR")}`);
     return sendSuccess(res, p, "Presupuesto guardado", 201);
   } catch (error) {
@@ -511,7 +515,7 @@ router.get("/presupuestos/:id", conPresupuestos, async (req, res, next) => {
   try {
     const id = idValido(req, res);
     if (!id) return;
-    return sendSuccess(res, await presupuestos().obtener(req.distribuidoraId, id));
+    return sendSuccess(res, await presupuestos().obtener(req.distribuidoraId, id, undefined, await alcancePresupuestos(req)));
   } catch (error) {
     next(error);
   }
@@ -520,7 +524,7 @@ router.put("/presupuestos/:id", conPresupuestos, async (req, res, next) => {
   try {
     const id = idValido(req, res);
     if (!id) return;
-    const p = await presupuestos().actualizar(req.distribuidoraId, id, req.user.role, req.body);
+    const p = await presupuestos().actualizar(req.distribuidoraId, id, await permisosDe(req), req.body, await alcancePresupuestos(req));
     auditar(req, "PRESUPUESTO_EDITAR", "presupuesto", id, `${p.numero_texto}: $${p.total.toLocaleString("es-AR")}`);
     return sendSuccess(res, p);
   } catch (error) {
@@ -531,7 +535,7 @@ router.patch("/presupuestos/:id/estado", conPresupuestos, async (req, res, next)
   try {
     const id = idValido(req, res);
     if (!id) return;
-    const p = await presupuestos().cambiarEstado(req.distribuidoraId, id, req.body);
+    const p = await presupuestos().cambiarEstado(req.distribuidoraId, id, req.body, await alcancePresupuestos(req));
     auditar(req, "PRESUPUESTO_ESTADO", "presupuesto", id, `${p.numero_texto}: ${p.estado}`);
     return sendSuccess(res, p);
   } catch (error) {
@@ -542,7 +546,7 @@ router.post("/presupuestos/:id/pedido", conPresupuestos, async (req, res, next) 
   try {
     const id = idValido(req, res);
     if (!id) return;
-    const r = await presupuestos().pasarAPedido(req.distribuidoraId, id, req.user.userId, req.body, req.user.role);
+    const r = await presupuestos().pasarAPedido(req.distribuidoraId, id, req.user.userId, req.body, req.user.role, await alcancePresupuestos(req));
     auditar(req, "PRESUPUESTO_A_PEDIDO", "presupuesto", id, `${r.presupuesto.numero_texto} → pedido ${r.pedido.numeroPedido} (precios ${r.precios === "presupuesto" ? "del presupuesto" : "de hoy"})`);
     return sendSuccess(res, r, "Pedido cargado desde el presupuesto", 201);
   } catch (error) {
@@ -553,6 +557,7 @@ router.get("/presupuestos/:id/pdf", conPresupuestos, async (req, res, next) => {
   try {
     const id = idValido(req, res);
     if (!id) return;
+    await presupuestos().obtener(req.distribuidoraId, id, undefined, await alcancePresupuestos(req));
     const { buffer, numero } = await documentosPdfService.presupuesto(req.distribuidoraId, id);
     return enviarPdf(res, buffer, `presupuesto-${numero}.pdf`);
   } catch (error) {
@@ -847,6 +852,36 @@ router.patch("/usuarios/:id", soloAdmin, async (req, res, next) => {
       `${usuario.full_name}: ${usuario.cambios.join(", ")}`,
     );
     return sendSuccess(res, usuario, "Usuario actualizado");
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Permisos finos (migración 017): los míos, y los de cada usuario para Administración
+router.get("/mis-permisos", async (req, res, next) => {
+  try {
+    return sendSuccess(res, await require("../services/permisos.service").deReq(req));
+  } catch (error) {
+    next(error);
+  }
+});
+router.get("/usuarios/:id/permisos", soloAdmin, async (req, res, next) => {
+  try {
+    const id = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ success: false, message: "Usuario inválido" });
+    return sendSuccess(res, await require("../services/permisos.service").deUsuarioParaEditar(req.distribuidoraId, id));
+  } catch (error) {
+    next(error);
+  }
+});
+router.put("/usuarios/:id/permisos", soloAdmin, async (req, res, next) => {
+  try {
+    const id = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ success: false, message: "Usuario inválido" });
+    const r = await require("../services/permisos.service").guardar(req.distribuidoraId, id, req.body);
+    const distintos = r.permisos.filter((p) => p.valor !== p.de_fabrica).map((p) => `${p.titulo}: ${p.tipo === "si_no" ? (p.valor ? "sí" : "no") : `${p.valor}%`}`);
+    auditar(req, "PERMISOS_USUARIO", "usuario", id, `${r.usuario.nombre}: ${distintos.length ? distintos.join("; ") : "permisos de fábrica"}`);
+    return sendSuccess(res, r, "Permisos guardados");
   } catch (error) {
     next(error);
   }

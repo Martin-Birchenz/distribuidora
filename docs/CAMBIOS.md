@@ -521,3 +521,14 @@ Requiere la migración **016** (`016_presupuestos.sql`, no destructiva, se puede
 | "Pasar a pedido": mientras está vigente respeta los precios cotizados (el renglón dice "Precio del presupuesto PR-…"); vencido, por defecto usa los de hoy (se puede elegir). Valida stock y crédito como cualquier pedido. No se puede pasar dos veces. | `services/presupuestos.service.js`, `services/pedido.service.js` |
 | En Tomar pedido: "El cliente lo quiere pensar: guardar como presupuesto". | `PreventaPage.jsx` |
 | Aviso del día: presupuestos que vencen en 2 días o vencieron sin respuesta. | `services/avisos.service.js` |
+
+## Etapa 29: permisos finos por usuario (rama `mejora/etapa-29-permisos`, sobre la 28)
+
+Migración opcional **017** (`017_permisos_usuario.sql`, no destructiva, se puede repetir) para guardar excepciones por usuario. Sin ella, cada usuario tiene los permisos de fábrica de su rol.
+
+| Cambio | Archivo(s) |
+|---|---|
+| En Equipo, botón "Permisos" por usuario: ver costos, elegir la lista al vender, descuento máximo en presupuestos, ver presupuestos de otros, aprobar pedidos retenidos por crédito y anular pedidos. Se guarda solo lo distinto a lo que trae el rol; "Volver a los de su rol" lo deja como de fábrica. Administración tiene siempre todo. Queda en auditoría. | `services/permisos.service.js`, `UsuariosPage.jsx`, `routes/internal.routes.js` |
+| Los permisos se controlan en el servidor, no solo en pantalla: el costo no sale del servidor para quien no lo puede ver (catálogo y escáner); aprobar y anular pedidos; lista de precios; tope de descuento; presupuestos propios. | `controllers/catalogo.controller.js`, `controllers/pedido.controller.js`, `services/pedido.service.js`, `services/presupuestos.service.js` |
+| De fábrica se mantiene lo que ya había (depósito anula pedidos, solo Administración aprueba y elige lista). Cambios: preventistas y repartidores ya no reciben el costo de los artículos, el preventista descuenta hasta 10% en presupuestos y ve solo los suyos. | `services/permisos.service.js` |
+| Las pantallas se adaptan: botón Aprobar y Anular en Pedidos, selector de lista en Tomar pedido y tope en el descuento del presupuesto. | `hooks/usePermisos.js`, `PedidosDepositoPage.jsx`, `PreventaPage.jsx`, `PresupuestosPage.jsx` |

@@ -30,6 +30,7 @@ import { buscarPorCodigo, leerMultiplicador, tieneCodigo } from "../../utils/bar
 import EscanerCamara from "../../components/EscanerCamara";
 import BandejaPedidos from "../../components/BandejaPedidos";
 import { useAuth } from "../../context/AuthContext";
+import { usePermisos } from "../../hooks/usePermisos";
 import { useToast } from "../../components/ToastProvider";
 import { esAdmin, tieneIA, puedeVerSeccion } from "../../utils/roles";
 
@@ -66,7 +67,8 @@ export default function PreventaPage() {
   const toast = useToast();
   const { bandeja } = useOutletContext() || {};
   const [avisoOffline, setAvisoOffline] = useState(null);
-  const puedeCambiarLista = esAdmin(user?.role);
+  const permisos = usePermisos();
+  const puedeCambiarLista = esAdmin(user?.role) || permisos.elegir_lista;
   const iaHabilitada = tieneIA(user);
   const [clientes, setClientes] = useState([]);
   const [productos, setProductos] = useState([]);
@@ -570,7 +572,7 @@ export default function PreventaPage() {
                   title={
                     puedeCambiarLista
                       ? undefined
-                      : "Se aplica la lista asignada al comercio. Solo Administración puede cambiarla."
+                      : "Se aplica la lista asignada al comercio. Para cambiarla hace falta el permiso de Administración."
                   }
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm disabled:bg-slate-100 disabled:text-slate-600"
                 >

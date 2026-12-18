@@ -10,6 +10,7 @@ import { abrirPdf, enviarPorWhatsApp } from "../../utils/documentos";
 import { esFaltaMigracion } from "../../utils/estilos";
 import { useAuth } from "../../context/AuthContext";
 import { esAdmin } from "../../utils/roles";
+import { usePermisos } from "../../hooks/usePermisos";
 
 const ESTADOS = {
   ABIERTO: { l: "Abierto", c: "bg-indigo-50 text-indigo-800 border-indigo-200" },
@@ -421,7 +422,9 @@ function PasarAPedido({ p, onCerrar, onListo }) {
 function EditorPresupuesto({ inicial, onCerrar, onGuardado }) {
   const toast = useToast();
   const { user } = useAuth();
-  const admin = esAdmin(user?.role);
+  const permisos = usePermisos();
+  const admin = esAdmin(user?.role) || permisos.elegir_lista;
+  const descuentoMax = esAdmin(user?.role) ? 50 : Number(permisos.descuento_max || 0);
   const [clientes, setClientes] = useState([]);
   const [modo, setModo] = useState(inicial.id && !inicial.cliente_comercio_id ? "otro" : "comercio");
   const [f, setF] = useState(() => ({
@@ -605,16 +608,17 @@ function EditorPresupuesto({ inicial, onCerrar, onGuardado }) {
                     onChange={(e) => cambiar(i.producto_id, "cantidad", e.target.value)}
                   />
                   <label className="relative">
-                    <span className="sr-only">Descuento de {i.nombre}</span>
+                    <span className="sr-only">Descuento de {i.nombre} (hasta {descuentoMax}%)</span>
                     <input
                       type="number"
                       min="0"
-                      max="50"
+                      max={descuentoMax}
+                      disabled={descuentoMax === 0}
                       step="0.5"
                       className="h-9 w-full pl-2 pr-5 border border-slate-300 text-right cifra"
                       value={i.descuento_pct}
-                      onChange={(e) => cambiar(i.producto_id, "descuento_pct", e.target.value)}
-                      title="Descuento %"
+                      onChange={(e) => cambiar(i.producto_id, "descuento_pct", Math.min(descuentoMax, Math.max(0, Number(e.target.value) || 0)))}
+                      title={descuentoMax ? `Descuento % (tu máximo: ${descuentoMax}%)` : "Sin permiso para descuentos"}
                     />
                     <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs text-slate-500">%</span>
                   </label>
