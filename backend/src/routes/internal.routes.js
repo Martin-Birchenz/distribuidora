@@ -13,6 +13,7 @@ const { aiLimiter } = require("../middlewares/rateLimit.middleware");
 const { auditar } = require("../services/audit.service");
 const { validate } = require("../middlewares/validate.middleware");
 const { sendSuccess } = require("../middlewares/response.middleware");
+const { bloqueaSiVencida } = require("../middlewares/suscripcion.middleware");
 const {
   createCategoriaSchema,
   createProductoSchema,
@@ -236,6 +237,7 @@ router.get("/pedidos/:id", pedidoController.detalle);
 router.get("/pedidos/:id/remito-pdf", pedidoController.descargarRemitoPdf);
 router.post(
   "/pedidos",
+  bloqueaSiVencida(),
   validate(crearPedidoInternoSchema),
   pedidoController.crearInterno,
 );
@@ -502,7 +504,7 @@ router.post("/presupuestos/calcular", conPresupuestos, async (req, res, next) =>
     next(error);
   }
 });
-router.post("/presupuestos", conPresupuestos, async (req, res, next) => {
+router.post("/presupuestos", conPresupuestos, bloqueaSiVencida(), async (req, res, next) => {
   try {
     const p = await presupuestos().crear(req.distribuidoraId, req.user.userId, await permisosDe(req), req.body);
     auditar(req, "PRESUPUESTO_CREAR", "presupuesto", p.id, `${p.numero_texto} para ${p.cliente} por $${p.total.toLocaleString("es-AR")}`);
@@ -542,7 +544,7 @@ router.patch("/presupuestos/:id/estado", conPresupuestos, async (req, res, next)
     next(error);
   }
 });
-router.post("/presupuestos/:id/pedido", conPresupuestos, async (req, res, next) => {
+router.post("/presupuestos/:id/pedido", conPresupuestos, bloqueaSiVencida(), async (req, res, next) => {
   try {
     const id = idValido(req, res);
     if (!id) return;
@@ -890,6 +892,34 @@ router.post("/papelera/:id/restaurar", soloAdmin, async (req, res, next) => {
     const r = await papelera().restaurar(req.distribuidoraId, req.user.userId, id);
     auditar(req, "RESTAURADO", r.tipo.toLowerCase(), r.id, `${r.tipo_texto}: ${r.nombre}`);
     return sendSuccess(res, r, `${r.tipo_texto} restaurado`);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Mi suscripción (migración 021): lo que la distribuidora paga por el sistema
+const suscripciones = () => require("../services/suscripciones.service");
+router.get("/suscripcion/estado", async (req, res, next) => {
+  try {
+    const e = await suscripciones().estado(req.distribuidoraId);
+    // Los montos y el vencimiento solo los ve Administración
+    return sendSuccess(res, ["ADMIN", "SUPERADMIN"].includes(req.user.role) ? e : { estado: e.estado === "SOLO_LECTURA" ? "SOLO_LECTURA" : "OK" });
+  } catch (error) {
+    next(error);
+  }
+});
+router.get("/suscripcion", soloAdmin, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await suscripciones().miSuscripcion(req.distribuidoraId));
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/suscripcion/informar-pago", soloAdmin, async (req, res, next) => {
+  try {
+    const r = await suscripciones().informarPago(req.distribuidoraId, req.user.userId, req.body);
+    auditar(req, "SUSCRIPCION_PAGO_INFORMADO", "suscripcion", req.distribuidoraId, `Transferencia informada por $${Number(req.body?.monto || 0).toLocaleString("es-AR")}`);
+    return sendSuccess(res, r, "Pago informado: te avisamos cuando se acredite");
   } catch (error) {
     next(error);
   }

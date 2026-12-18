@@ -16,6 +16,7 @@ const { crearPedidoPublicoSchema } = require("../schemas/pedido.schema");
 const router = Router({ mergeParams: true });
 
 router.use(resolvePublicTenant);
+const { bloqueaSiVencida } = require("../middlewares/suscripcion.middleware");
 
 router.get("/bootstrap", authController.getPublicBootstrap);
 router.post(
@@ -28,6 +29,7 @@ router.get("/catalogo", optionalComercio, catalogoController.getCatalogoPublico)
 router.post(
   "/pedidos",
   publicOrderLimiter,
+  bloqueaSiVencida("publico"),
   optionalComercio,
   validate(crearPedidoPublicoSchema),
   pedidoController.crearPublico,

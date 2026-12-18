@@ -1,5 +1,6 @@
 const express = require("express");
 const { requireRole } = require("../middlewares/auth.middleware");
+const { bloqueaSiVencida } = require("../middlewares/suscripcion.middleware");
 const { sendSuccess } = require("../middlewares/response.middleware");
 const { auditar } = require("../services/audit.service");
 const { requiereMigracion } = require("../utils/esquema");
@@ -116,6 +117,7 @@ module.exports = function comprasRoutes(upload) {
   router.get("/compras/:id", depositoOAdmin, ok((req) => compras.obtener(req.distribuidoraId, id(req))));
   router.post(
     "/compras",
+    bloqueaSiVencida(),
     depositoOAdmin,
     ok(async (req) => {
       const c = await compras.crear(req.distribuidoraId, req.user.userId, req.body);

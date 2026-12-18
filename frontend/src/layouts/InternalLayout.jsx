@@ -19,6 +19,7 @@ import {
   Search,
   Bell,
   Trash2,
+  CreditCard,
   FileText,
   Settings,
   ShoppingCart,
@@ -41,6 +42,7 @@ import { useBandejaPedidos } from "../hooks/useBandejaPedidos";
 import { MarcaIcono, MarcaLogo } from "../components/Marca";
 import BuscadorRapido from "../components/BuscadorRapido";
 import { PanelAvisos } from "../components/Avisos";
+import AvisoSuscripcion from "../components/AvisoSuscripcion";
 import { useAvisos } from "../hooks/useAvisos";
 
 /**
@@ -92,6 +94,7 @@ const GRUPOS = [
       { id: "inteligencia", to: "/app/inteligencia", label: "Inteligencia", icono: BrainCircuit },
       { id: "usuarios", to: "/app/usuarios", label: "Equipo", icono: Users },
       { id: "configuracion", to: "/app/configuracion", label: "Configuración", icono: Settings },
+      { id: "suscripcion", to: "/app/suscripcion", label: "Mi suscripción", icono: CreditCard },
       { id: "papelera", to: "/app/papelera", label: "Papelera", icono: Trash2 },
     ],
   },
@@ -345,6 +348,7 @@ export default function InternalLayout() {
   const bandeja = useBandejaPedidos(user, { onEnviados: alEnviar });
   const avisos = useAvisos(Boolean(user?.distribuidoraId || user?.role !== "SUPERADMIN"));
   const [panelAvisos, setPanelAvisos] = useState(false);
+  const esSuperAdminSinTenant = user?.role === "SUPERADMIN" && !user?.distribuidoraId;
 
   const grupos = GRUPOS.map((g) => ({ ...g, items: g.items.filter((m) => puedeVerSeccion(user, m.id)) })).filter(
     (g) => g.items.length > 0,
@@ -517,6 +521,7 @@ export default function InternalLayout() {
 
       <div className="flex-1 min-w-0 flex flex-col min-h-screen lg:min-h-0">
         <main key={location.pathname} className="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-4 lg:p-6">
+          {!esSuperAdminSinTenant && <AvisoSuscripcion esAdmin={["ADMIN", "SUPERADMIN"].includes(user?.role)} />}
           <Outlet context={{ bandeja, avisos }} />
         </main>
 

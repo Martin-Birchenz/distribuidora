@@ -54,4 +54,33 @@ router.patch(
   superAdminController.actualizar,
 );
 
+// Suscripciones (migración 021): cobro del sistema a cada distribuidora
+const suscripciones = require("../services/suscripciones.service");
+const conSuscripcion = (fn, status = 200, mensaje = "Listo") => async (req, res, next) => {
+  try {
+    return sendSuccess(res, await fn(req), mensaje, status);
+  } catch (error) {
+    next(error);
+  }
+};
+const idDist = (req) => {
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id) || id <= 0) {
+    const e = new Error("Distribuidora inválida");
+    e.statusCode = 400;
+    throw e;
+  }
+  return id;
+};
+router.get("/suscripciones", conSuscripcion(() => suscripciones.panel()));
+router.put("/suscripciones/config", conSuscripcion((req) => suscripciones.guardarConfig(req.body), 200, "Datos guardados"));
+router.put("/suscripciones/:id", conSuscripcion((req) => suscripciones.configurar(idDist(req), req.body), 200, "Suscripción actualizada"));
+router.delete("/suscripciones/:id", conSuscripcion((req) => suscripciones.quitarControl(idDist(req)), 200, "Sin control de vencimiento"));
+router.post("/suscripciones/:id/pagos", conSuscripcion((req) => suscripciones.registrarPago(idDist(req), req.user.userId, req.body), 201, "Pago registrado"));
+router.get("/suscripciones/:id/recordatorio", conSuscripcion((req) => suscripciones.recordatorio(idDist(req))));
+router.post(
+  "/suscripciones/avisos/:id/rechazar",
+  conSuscripcion((req) => suscripciones.rechazarAviso(Number.parseInt(req.params.id, 10)), 200, "Aviso rechazado"),
+);
+
 module.exports = router;
