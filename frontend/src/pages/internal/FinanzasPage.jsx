@@ -58,7 +58,7 @@ function Pestanas({ vistas, vista, setVista }) {
 
 export default function CajaPage() {
   const [params, setParams] = useSearchParams();
-  const vista = params.get("p") === "gastos" ? "gastos" : "caja";
+  const vista = ["gastos", "fijos"].includes(params.get("p")) ? params.get("p") : "caja";
   const [falta, setFalta] = useState(null);
   const onError = useCallback((err, toast) => (esFaltaMigracion(err) ? setFalta(err.response.data.message) : toast.fromError(err)), []);
   return (
@@ -72,11 +72,12 @@ export default function CajaPage() {
             vistas={[
               ["caja", "Caja del día"],
               ["gastos", "Gastos"],
+              ["fijos", "Gastos fijos y equilibrio"],
             ]}
             vista={vista}
             setVista={(k) => setParams(k === "caja" ? {} : { p: k }, { replace: true })}
           />
-          {vista === "caja" ? <Caja onError={onError} /> : <Gastos onError={onError} />}
+          {vista === "caja" ? <Caja onError={onError} /> : vista === "gastos" ? <Gastos onError={onError} /> : <GastosFijos />}
         </>
       )}
     </div>
@@ -740,5 +741,349 @@ export function RentabilidadPage() {
         </>
       )}
     </div>
+  );
+}
+
+// ───────────────────────── Gastos fijos y punto de equilibrio ─────────────────────────
+
+const FRECUENCIAS = [
+  [1, "Todos los meses"],
+  [2, "Cada 2 meses"],
+  [3, "Cada 3 meses"],
+  [6, "Cada 6 meses"],
+  [12, "Una vez por año"],
+];
+const ESTADO_FIJO = {
+  VENCIDO: ["Vencido", "border-l-rose-600", "text-rose-700"],
+  POR_VENCER: ["Vence pronto", "border-l-amber-500", "text-amber-800"],
+  AL_DIA: ["Al día", "border-l-slate-300", "text-slate-500"],
+};
+
+function cuando(f) {
+  if (f.faltan < 0) return `venció hace ${-f.faltan} ${f.faltan === -1 ? "día" : "días"}`;
+  if (f.faltan === 0) return "vence hoy";
+  if (f.faltan === 1) return "vence mañana";
+  return `vence en ${f.faltan} días`;
+}
+
+function GastosFijos() {
+  const toast = useToast();
+  const [datos, setDatos] = useState(null);
+  const [eq, setEq] = useState(null);
+  const [falta, setFalta] = useState(null);
+  const [editando, setEditando] = useState(null); // {} nuevo | fijo
+  const [pagando, setPagando] = useState(null);
+  const cargar = useCallback(() => {
+    api
+      .get("/internal/gastos-fijos")
+      .then(({ data }) => setDatos(data.data))
+      .catch((err) => (esFaltaMigracion(err) ? setFalta(err.response.data.message) : toast.fromError(err)));
+    api
+      .get("/internal/equilibrio")
+      .then(({ data }) => setEq(data.data))
+      .catch(() => {});
+  }, [toast]);
+  useEffect(() => {
+    const t = setTimeout(cargar, 0);
+    return () => clearTimeout(t);
+  }, [cargar]);
+
+  const accion = (promesa, texto) =>
+    promesa
+      .then(() => {
+        toast.success(texto);
+        cargar();
+      })
+      .catch((err) => toast.fromError(err));
+
+  return (
+    <div className="space-y-4">
+      {eq && <Equilibrio eq={eq} />}
+      {falta ? (
+        <AvisoMigracion mensaje={falta} />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-['Archivo_Narrow'] uppercase tracking-[0.04em] font-bold text-slate-900">Gastos fijos</h2>
+            {datos && <span className="text-sm text-slate-600">· {pesos(datos.total_mensual)} por mes</span>}
+            <button type="button" className={`${btn.primario} ml-auto`} onClick={() => setEditando({})}>
+              <Plus size={15} /> Nuevo gasto fijo
+            </button>
+          </div>
+          {!datos ? (
+            <p className="text-sm text-slate-500">Cargando…</p>
+          ) : datos.fijos.length === 0 ? (
+            <div className="bg-white border border-slate-300 p-5 text-sm text-slate-600">
+              Cargá el alquiler, los servicios, los impuestos, el contador, los seguros… Te avisamos antes de que venzan, al pagarlos quedan en Gastos y sirven para
+              calcular cuánto tenés que vender por día.
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {datos.fijos.map((f) => {
+                const [et, borde, color] = ESTADO_FIJO[f.estado];
+                return (
+                  <li key={f.id} className={`bg-white border border-slate-300 border-l-4 ${borde} px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2`}>
+                    <div className="flex-1 min-w-[12rem]">
+                      <div className="font-semibold text-slate-900">{f.nombre}</div>
+                      <div className="text-xs text-slate-500">
+                        {f.categoria} · {FRECUENCIAS.find(([n]) => n === f.frecuencia_meses)?.[1].toLowerCase()} · {MEDIOS.find(([k]) => k === f.medio_pago)?.[1].split(" (")[0]}
+                      </div>
+                    </div>
+                    <div className="w-full sm:w-auto sm:text-right">
+                      <div className="cifra font-semibold">{pesos(f.monto)}</div>
+                      <div className={`text-xs font-semibold ${color}`}>
+                        <span className="sr-only">{et}: </span>
+                        {fechaDia(f.proximo_vencimiento)} · {cuando(f)}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button type="button" className={btn.primario} onClick={() => setPagando(f)}>
+                        Pagar
+                      </button>
+                      <button
+                        type="button"
+                        className={btn.chico}
+                        title="Este vencimiento no hay que pagarlo: pasa al siguiente"
+                        onClick={() => accion(api.post(`/internal/gastos-fijos/${f.id}/saltear`), `${f.nombre}: pasa al siguiente vencimiento`)}
+                      >
+                        No corresponde
+                      </button>
+                      <button type="button" className={btn.chico} onClick={() => setEditando(f)}>
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        className={btn.chico}
+                        aria-label={`Dejar de seguir ${f.nombre}`}
+                        title="Dejar de seguirlo (lo pagado queda en Gastos)"
+                        onClick={() => accion(api.delete(`/internal/gastos-fijos/${f.id}`), `${f.nombre} ya no se sigue`)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+      {editando && <EditarFijo inicial={editando} onCerrar={() => setEditando(null)} onListo={() => (setEditando(null), cargar())} />}
+      {pagando && <PagarFijo f={pagando} onCerrar={() => setPagando(null)} onListo={() => (setPagando(null), cargar())} />}
+    </div>
+  );
+}
+
+function Equilibrio({ eq }) {
+  if (eq.ventas_necesarias_dia === null) {
+    return (
+      <div className="bg-white border border-slate-300 border-l-4 border-l-indigo-600 p-4 text-sm text-slate-700">
+        <div className="font-semibold text-slate-900">Punto de equilibrio</div>
+        {eq.gastos_fijos_mes > 0
+          ? "Todavía no hay ventas con costo en los últimos 30 días para saber tu margen. Cuando las haya, acá vas a ver cuánto vender por día."
+          : "Cargá tus gastos fijos para saber cuánto tenés que vender por día para cubrirlos."}
+      </div>
+    );
+  }
+  const avance = Math.min(100, eq.avance_pct || 0);
+  const esperado = eq.ventas_necesarias_mes ? Math.min(100, (eq.esperado_a_hoy / eq.ventas_necesarias_mes) * 100) : 0;
+  const vaBien = eq.vendido_mes >= eq.esperado_a_hoy;
+  return (
+    <section className="bg-white border border-slate-300 p-4 space-y-3" aria-labelledby="titulo-equilibrio">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+        <h2 id="titulo-equilibrio" className="font-['Archivo_Narrow'] uppercase tracking-[0.04em] font-bold text-slate-900">
+          Punto de equilibrio
+        </h2>
+        <p className="text-sm text-slate-600">
+          Para cubrir {pesos(eq.gastos_fijos_mes)} de {eq.origen_gastos === "fijos" ? "gastos fijos" : "gastos (últimos 30 días)"} con tu margen de{" "}
+          {eq.margen_pct_30_dias.toLocaleString("es-AR")}%{eq.sin_iva ? " (sin IVA)" : ""}:
+        </p>
+      </div>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <Kpi titulo="Vender por día (lun. a sáb.)" valor={pesos(eq.ventas_necesarias_dia)} tono="naranja" grande />
+        <Kpi titulo="Vender en el mes" valor={pesos(eq.ventas_necesarias_mes)} nota={`${eq.dias_habiles_mes} días de venta`} />
+        <Kpi
+          titulo="Resultado del mes hasta hoy"
+          valor={pesos(eq.resultado_mes)}
+          tono={eq.resultado_mes >= 0 ? "verde" : "rojo"}
+          nota={`Margen ${pesos(eq.margen_mes)} − gastos ${pesos(eq.gastos_mes)}${eq.mermas_mes ? ` − mermas ${pesos(eq.mermas_mes)}` : ""}`}
+        />
+      </div>
+      <div>
+        <div className="flex justify-between text-xs text-slate-600 mb-1">
+          <span>
+            Vendido este mes: <strong className="cifra text-slate-900">{pesos(eq.vendido_mes)}</strong> ({eq.avance_pct?.toLocaleString("es-AR")}%)
+          </span>
+          <span className={vaBien ? "text-emerald-700 font-semibold" : "text-amber-800 font-semibold"}>
+            {vaBien ? "Vas bien" : `Para ir al día faltan ${pesos(eq.esperado_a_hoy - eq.vendido_mes)}`}
+          </span>
+        </div>
+        <div className="relative h-3 bg-slate-100" role="img" aria-label={`Vendido ${Math.round(avance)}% de lo necesario en el mes`}>
+          <div className={`h-3 ${vaBien ? "bg-emerald-600" : "bg-amber-500"}`} style={{ width: `${avance}%` }} />
+          <div className="absolute top-[-3px] h-[18px] w-0.5 bg-slate-900" style={{ left: `${esperado}%` }} title="Lo que tendrías que llevar vendido a hoy" />
+        </div>
+        <div className="text-[11px] text-slate-500 mt-1">La raya marca lo que tendrías que llevar vendido a hoy ({eq.dias_habiles_transcurridos} de {eq.dias_habiles_mes} días).</div>
+      </div>
+    </section>
+  );
+}
+
+function EditarFijo({ inicial, onCerrar, onListo }) {
+  const toast = useToast();
+  const [cats, setCats] = useState([]);
+  const [f, setF] = useState(() => ({
+    nombre: inicial.nombre || "",
+    categoria: inicial.categoria || "Alquiler",
+    monto: inicial.monto ?? "",
+    frecuencia_meses: inicial.frecuencia_meses || 1,
+    proximo_vencimiento: inicial.proximo_vencimiento || "",
+    medio_pago: inicial.medio_pago || "TRANSFERENCIA",
+    aviso_dias: inicial.aviso_dias ?? 3,
+    notas: inicial.notas || "",
+  }));
+  const [guardando, setGuardando] = useState(false);
+  useEffect(() => {
+    api.get("/internal/gastos/categorias").then(({ data }) => setCats(data.data || []));
+  }, []);
+  const guardar = () => {
+    setGuardando(true);
+    (inicial.id ? api.put(`/internal/gastos-fijos/${inicial.id}`, f) : api.post("/internal/gastos-fijos", f))
+      .then(() => {
+        toast.success(inicial.id ? "Gasto fijo actualizado" : "Gasto fijo cargado");
+        onListo();
+      })
+      .catch((err) => toast.fromError(err))
+      .finally(() => setGuardando(false));
+  };
+  return (
+    <Dialogo
+      titulo={inicial.id ? `Editar ${inicial.nombre}` : "Nuevo gasto fijo"}
+      onCerrar={onCerrar}
+      pie={
+        <>
+          <button type="button" className={btn.chico} onClick={onCerrar}>
+            Cancelar
+          </button>
+          <button type="button" className={btn.primario} onClick={guardar} disabled={guardando}>
+            {guardando ? "Guardando…" : "Guardar"}
+          </button>
+        </>
+      }
+    >
+      <div className="grid sm:grid-cols-2 gap-3 text-sm">
+        <label className="sm:col-span-2">
+          <span className={etiqueta}>Qué es</span>
+          <input className={campo} value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} placeholder="Alquiler del depósito, luz, contador…" maxLength={100} />
+        </label>
+        <label>
+          <span className={etiqueta}>Categoría</span>
+          <select className={campo} value={f.categoria} onChange={(e) => setF({ ...f, categoria: e.target.value })}>
+            {(cats.length ? cats : [f.categoria]).map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className={etiqueta}>Importe habitual</span>
+          <input className={`${campo} cifra`} type="number" min="0" step="0.01" value={f.monto} onChange={(e) => setF({ ...f, monto: e.target.value })} />
+        </label>
+        <label>
+          <span className={etiqueta}>Cada cuánto</span>
+          <select className={campo} value={f.frecuencia_meses} onChange={(e) => setF({ ...f, frecuencia_meses: Number(e.target.value) })}>
+            {FRECUENCIAS.map(([n, l]) => (
+              <option key={n} value={n}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className={etiqueta}>Próximo vencimiento</span>
+          <input className={`${campo} cifra`} type="date" value={f.proximo_vencimiento} onChange={(e) => setF({ ...f, proximo_vencimiento: e.target.value })} />
+        </label>
+        <label>
+          <span className={etiqueta}>Cómo se paga</span>
+          <select className={campo} value={f.medio_pago} onChange={(e) => setF({ ...f, medio_pago: e.target.value })}>
+            {MEDIOS.map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className={etiqueta}>Avisar días antes</span>
+          <input className={`${campo} cifra`} type="number" min="0" max="30" value={f.aviso_dias} onChange={(e) => setF({ ...f, aviso_dias: e.target.value })} />
+        </label>
+        <label className="sm:col-span-2">
+          <span className={etiqueta}>Notas (opcional)</span>
+          <input className={campo} value={f.notas} onChange={(e) => setF({ ...f, notas: e.target.value })} placeholder="N.º de cliente, CBU del propietario…" maxLength={200} />
+        </label>
+      </div>
+    </Dialogo>
+  );
+}
+
+function PagarFijo({ f, onCerrar, onListo }) {
+  const toast = useToast();
+  const [monto, setMonto] = useState(String(f.monto));
+  const [medio, setMedio] = useState(f.medio_pago);
+  const [fecha, setFecha] = useState(hoyAR);
+  const [comprobante, setComprobante] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const pagar = () => {
+    setEnviando(true);
+    api
+      .post(`/internal/gastos-fijos/${f.id}/pagar`, { monto: Number(monto), medio_pago: medio, fecha, comprobante: comprobante || null })
+      .then(({ data }) => {
+        toast.success(`${f.nombre} pagado. Próximo vencimiento: ${fechaDia(data.data.siguiente)}`);
+        onListo();
+      })
+      .catch((err) => toast.fromError(err))
+      .finally(() => setEnviando(false));
+  };
+  return (
+    <Dialogo
+      titulo={`Pagar ${f.nombre}`}
+      onCerrar={onCerrar}
+      pie={
+        <>
+          <button type="button" className={btn.chico} onClick={onCerrar}>
+            Cancelar
+          </button>
+          <button type="button" className={btn.primario} onClick={pagar} disabled={enviando || !(Number(monto) > 0)}>
+            {enviando ? "Registrando…" : `Registrar pago de ${pesos(Number(monto) || 0)}`}
+          </button>
+        </>
+      }
+    >
+      <div className="grid sm:grid-cols-2 gap-3 text-sm">
+        <p className="sm:col-span-2 text-slate-600">
+          Vencimiento del {fechaDia(f.proximo_vencimiento)}. Queda cargado en Gastos ({f.categoria}) y el próximo vencimiento pasa al período siguiente.
+        </p>
+        <label>
+          <span className={etiqueta}>Importe pagado</span>
+          <input className={`${campo} cifra`} type="number" min="0" step="0.01" value={monto} onChange={(e) => setMonto(e.target.value)} />
+        </label>
+        <label>
+          <span className={etiqueta}>Fecha de pago</span>
+          <input className={`${campo} cifra`} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        </label>
+        <label>
+          <span className={etiqueta}>Cómo lo pagaste</span>
+          <select className={campo} value={medio} onChange={(e) => setMedio(e.target.value)}>
+            {MEDIOS.map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className={etiqueta}>Comprobante (opcional)</span>
+          <input className={campo} value={comprobante} onChange={(e) => setComprobante(e.target.value)} maxLength={60} />
+        </label>
+      </div>
+    </Dialogo>
   );
 }
