@@ -124,7 +124,7 @@ const pedidoBotSchema = z.object({
 });
 
 // Cargar el pedido con las reglas del sistema
-router.post("/pedidos", async (req, res, next) => {
+router.post("/pedidos", require("../middlewares/suscripcion.middleware").bloqueaSiVencida("publico"), async (req, res, next) => {
   try {
     const data = pedidoBotSchema.parse(req.body);
     const encontrado = await comercioPorTelefono(req.distribuidoraId, data.telefono);

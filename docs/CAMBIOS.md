@@ -565,3 +565,14 @@ Migración **020** (`020_papelera.sql`, no destructiva, se puede repetir). Sin e
 | Gastos y promociones borrados también van a la papelera y se pueden restaurar (la promoción vuelve pausada para revisarla; un gasto en efectivo de una caja ya cerrada no se restaura para no cambiar un arqueo). | `services/finanzas.service.js`, `services/promociones.service.js`, `services/papelera.service.js` |
 | Nueva pantalla "Papelera" (Gestión), con filtro por tipo. | `PapeleraPage.jsx` |
 | Al dar de alta un artículo con un SKU que ya existe, el mensaje dice de qué artículo es y si está en la papelera. | `services/catalogo.service.js` |
+
+## Etapa 33: mi suscripción y cobro del sistema (rama `mejora/etapa-33-suscripcion`, sobre la 32)
+
+Migración **021** (`021_suscripciones.sql`, no destructiva, se puede repetir). **Nada cambia para ninguna distribuidora hasta que el SuperAdmin le carga un vencimiento**: sin vencimiento no hay control.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Consola SuperAdmin → "Suscripciones": precios de cada plan y módulo y datos para transferir; por distribuidora: vencimiento, período de prueba, precio especial (congelado), descuento y notas. Registrar pago (corre el vencimiento los meses pagados desde el vencimiento actual), acreditar o rechazar los pagos informados, recordatorio armado por WhatsApp. Filtros: al día, vencen esta semana, con deuda, solo lectura, sin control. | `services/suscripciones.service.js`, `routes/superadmin.routes.js`, `pages/superadmin/Suscripciones.jsx` |
+| "Mi suscripción" (solo Administración): estado, cuánto paga por mes y por qué (plan + módulos − descuento), alias/CBU con botón copiar, "Ya transferí: informar el pago", WhatsApp, planes y módulos con precio, e historial de pagos. | `pages/internal/SuscripcionPage.jsx`, `routes/internal.routes.js` |
+| Reglas: aviso 5 días antes (solo Administración lo ve, arriba de cada pantalla y en avisos del día); vencida, 5 días de gracia con el aviso en rojo; desde el día 6, solo lectura: no se cargan pedidos (internos, portal y bot), presupuestos ni compras; se puede entrar, consultar y cobrar. El resto del equipo no ve montos: solo un aviso neutro si quedó en solo lectura. El SuperAdmin nunca queda bloqueado. | `middlewares/suscripcion.middleware.js`, `components/AvisoSuscripcion.jsx`, `services/avisos.service.js` |
+| Pago con Mercado Pago: **no incluido**. Hace falta la cuenta y las credenciales de MB Software; queda preparado el medio "Mercado Pago" para registrarlo a mano. | — |

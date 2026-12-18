@@ -16,6 +16,7 @@ import { MarcaLogo } from "../../components/Marca";
 import { importe } from "../../utils/formato";
 import { Dialogo } from "../../components/ui";
 import { btn } from "../../utils/estilos";
+import Suscripciones from "./Suscripciones";
 
 /** Control de facturación ARCA de una distribuidora (solo SuperAdmin). */
 function ControlArca({ dist, onCerrar }) {
@@ -497,6 +498,7 @@ export default function SuperAdminDashboard() {
             </tbody>
           </table>
         </div>
+        <Suscripciones />
       </main>
       {arca && <ControlArca dist={arca} onCerrar={() => setArca(null)} />}
 

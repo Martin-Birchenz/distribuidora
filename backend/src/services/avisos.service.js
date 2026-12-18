@@ -269,6 +269,27 @@ const CONTROLES = [
     },
   },
   {
+    roles: ["ADMIN"],
+    requiere: ["suscripciones"],
+    async correr(d) {
+      const e = await require("./suscripciones.service").estado(d);
+      if (!["POR_VENCER", "VENCIDO", "SOLO_LECTURA"].includes(e.estado)) return null;
+      const fecha = e.vence_el.split("-").reverse().join("/");
+      return {
+        id: "suscripcion",
+        nivel: e.estado === "POR_VENCER" ? "atencion" : "urgente",
+        titulo:
+          e.estado === "POR_VENCER"
+            ? `El abono del sistema vence ${e.dias === 0 ? "hoy" : e.dias === 1 ? "mañana" : `en ${e.dias} días`}`
+            : e.estado === "VENCIDO"
+              ? `El abono del sistema venció el ${fecha}`
+              : "Sistema en modo solo lectura por el abono vencido",
+        detalle: e.estado === "SOLO_LECTURA" ? "No se pueden cargar pedidos, presupuestos ni compras hasta regularizar." : "Pagalo desde Mi suscripción.",
+        ir: "/app/suscripcion",
+      };
+    },
+  },
+  {
     roles: ADMIN,
     requiere: ["caja_sesiones"],
     async correr(d) {
