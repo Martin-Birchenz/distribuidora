@@ -9,6 +9,12 @@ const fmtEntero = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 /** 209000 → "209.000,00" (formato contable, sin signo $) */
 export const importe = (n) => fmtPesos.format(Number(n || 0));
 
+/** Monto sin "$": 312310.9 → "312.310,90"; 209000 → "209.000" (sin decimales cuando es redondo). */
+export const cifraPesos = (n) => {
+  const v = Math.round(Number(n || 0) * 100) / 100;
+  return Number.isInteger(v) ? fmtEntero.format(v) : fmtPesos.format(v);
+};
+
 /** 209000 → "$ 209.000" (montos redondos para tarjetas y resúmenes) */
 export const pesos = (n) => `$ ${fmtEntero.format(Number(n || 0))}`;
 

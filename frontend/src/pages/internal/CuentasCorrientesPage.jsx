@@ -4,7 +4,7 @@ import { Wallet, DollarSign, CheckCircle2, Pencil, X } from "lucide-react";
 import api from "../../config/api";
 import { abrirPdf, enviarPorWhatsApp } from "../../utils/documentos";
 import { btn } from "../../utils/estilos";
-import { importe, fechaCorta } from "../../utils/formato";
+import { importe, fechaCorta, cifraPesos } from "../../utils/formato";
 
 const TIPO_MOVIMIENTO = {
   DEBITO_PEDIDO: "Pedido",
@@ -253,7 +253,7 @@ function CobrosYSaldos() {
                 {resumen.detalle.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombre_fantasia} (Debe: $
-                    {Number(c.current_balance).toLocaleString("es-AR")})
+                    {cifraPesos(Number(c.current_balance))})
                   </option>
                 ))}
               </select>
@@ -379,7 +379,7 @@ function CobrosYSaldos() {
                         )}
                         {retenido > 0 && (
                           <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
-                            +${retenido.toLocaleString("es-AR")} pend.
+                            +${cifraPesos(retenido)} pend.
                             aprobación
                           </span>
                         )}
@@ -388,7 +388,7 @@ function CobrosYSaldos() {
                         {c.zona_reparto || "Sin zona"} • Tope:{" "}
                         <strong>
                           {tope > 0
-                            ? `$${tope.toLocaleString("es-AR")}`
+                            ? `$${cifraPesos(tope)}`
                             : "Sin tope"}
                         </strong>
                       </p>

@@ -18,7 +18,7 @@ import {
 import api from "../../config/api";
 import { useDepositos, depositoGuardado, guardarDeposito } from "../../utils/depositos";
 import { precioRenglon, proximaEscala, promosDe } from "../../utils/promos";
-import { importe, fechaHora } from "../../utils/formato";
+import { importe, fechaHora, cifraPesos } from "../../utils/formato";
 import {
   guardarCacheLocal,
   leerCacheLocal,
@@ -333,7 +333,7 @@ export default function PreventaPage() {
       });
       setCarrito([]);
       setNotas("");
-      toast.success(`Presupuesto ${data.data.numero_texto} guardado por $ ${Number(data.data.total).toLocaleString("es-AR")}. Lo encontrás en Presupuestos.`);
+      toast.success(`Presupuesto ${data.data.numero_texto} guardado por $ ${cifraPesos(Number(data.data.total))}. Lo encontrás en Presupuestos.`);
     } catch (err) {
       if (esErrorDeConexion(err)) toast.error("Sin conexión: el presupuesto necesita internet para guardarse.");
       else toast.fromError(err, "No se pudo guardar el presupuesto");
@@ -474,10 +474,10 @@ export default function PreventaPage() {
           </p>
           {miMes && miMes.pedidos > 0 && (
             <p className="text-xs text-slate-700 mt-1">
-              Este mes: <strong className="cifra">${miMes.venta.toLocaleString("es-AR")}</strong> en {miMes.pedidos} pedido{miMes.pedidos === 1 ? "" : "s"}
+              Este mes: <strong className="cifra">${cifraPesos(miMes.venta)}</strong> en {miMes.pedidos} pedido{miMes.pedidos === 1 ? "" : "s"}
               {miMes.config?.activo && miMes.comision > 0 && (
                 <>
-                  {" "}· tu comisión va <strong className="cifra text-emerald-700">${miMes.comision.toLocaleString("es-AR")}</strong>
+                  {" "}· tu comisión va <strong className="cifra text-emerald-700">${cifraPesos(miMes.comision)}</strong>
                 </>
               )}
             </p>
@@ -522,7 +522,7 @@ export default function PreventaPage() {
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             <span>
               Pedido {resultadoPedido.numeroPedido} registrado por $
-              {Number(resultadoPedido.total || 0).toLocaleString("es-AR")}
+              {cifraPesos(Number(resultadoPedido.total || 0))}
               {resultadoPedido.requiereAprobacionCredito
                 ? " — pendiente de aprobación de crédito."
                 : "."}
@@ -609,18 +609,14 @@ export default function PreventaPage() {
                   <Store className="w-4 h-4 text-slate-600" />
                   <span className="font-bold text-slate-800">
                     Saldo actual: $
-                    {Number(
-                      clienteSeleccionado.current_balance || 0,
-                    ).toLocaleString("es-AR")}
+                    {cifraPesos(clienteSeleccionado.current_balance)}
                   </span>
                   <span className="text-slate-400">•</span>
                   <span className="text-slate-700">
                     Tope crédito:{" "}
                     <strong>
                       $
-                      {Number(
-                        clienteSeleccionado.credit_limit || 0,
-                      ).toLocaleString("es-AR")}
+                      {cifraPesos(clienteSeleccionado.credit_limit)}
                     </strong>
                   </span>
                 </div>
@@ -801,14 +797,14 @@ export default function PreventaPage() {
                         </div>
                         <div className="text-slate-500">
                           {r.promo ? (
-                            <s className="text-slate-400">${r.precio_lista.toLocaleString("es-AR")}</s>
+                            <s className="text-slate-400">${cifraPesos(r.precio_lista)}</s>
                           ) : null}{" "}
-                          ${r.precio_unitario.toLocaleString("es-AR")} x {item.cantidad} ={" "}
-                          <strong className="text-slate-800">${r.subtotal.toLocaleString("es-AR")}</strong>
+                          ${cifraPesos(r.precio_unitario)} x {item.cantidad} ={" "}
+                          <strong className="text-slate-800">${cifraPesos(r.subtotal)}</strong>
                         </div>
                         {r.promo && (
                           <div className="text-emerald-700 font-semibold">
-                            {r.promo.texto} · ahorra ${r.ahorro.toLocaleString("es-AR")}
+                            {r.promo.texto} · ahorra ${cifraPesos(r.ahorro)}
                           </div>
                         )}
                         {r.proxima && item.cantidad + r.proxima.faltan <= item.stock_max && (
@@ -825,6 +821,7 @@ export default function PreventaPage() {
                         <button
                           type="button"
                           onClick={() => agregarAlCarrito(item.prodRef, -1)}
+                          aria-label={`Restar uno de ${item.nombre}`}
                           className="w-6 h-6 rounded-lg border border-slate-300 bg-white flex items-center justify-center cursor-pointer"
                         >
                           <Minus className="w-3 h-3" />
@@ -835,6 +832,7 @@ export default function PreventaPage() {
                         <button
                           type="button"
                           onClick={() => agregarAlCarrito(item.prodRef, 1)}
+                          aria-label={`Sumar uno de ${item.nombre}`}
                           className="w-6 h-6 rounded-lg border border-slate-300 bg-white flex items-center justify-center cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
@@ -848,6 +846,7 @@ export default function PreventaPage() {
                               ),
                             )
                           }
+                          aria-label={`Quitar ${item.nombre} del pedido`}
                           className="p-1 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -902,7 +901,7 @@ export default function PreventaPage() {
             {ahorroPedido > 0 && (
               <div className="flex items-center justify-between pt-2 border-t text-xs text-emerald-700 font-semibold">
                 <span>{bonificacion > 0 ? `Promos y bonificación del comercio (${bonificacion}%)` : "Ahorro por promociones"}</span>
-                <span className="cifra">− ${ahorroPedido.toLocaleString("es-AR")}</span>
+                <span className="cifra">− ${cifraPesos(ahorroPedido)}</span>
               </div>
             )}
             <div className="flex items-center justify-between pt-2 border-t">
@@ -910,7 +909,7 @@ export default function PreventaPage() {
                 Total Estimado
               </span>
               <span className="text-xl font-extrabold text-slate-900">
-                ${totalPedido.toLocaleString("es-AR")}
+                ${cifraPesos(totalPedido)}
               </span>
             </div>
 

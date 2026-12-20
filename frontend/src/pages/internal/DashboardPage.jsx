@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { cifraPesos } from "../../utils/formato";
 import { Link, useOutletContext } from "react-router-dom";
 import { ListaAvisos } from "../../components/Avisos";
 import api from "../../config/api.js";
@@ -37,7 +38,7 @@ export default function DashboardPage() {
     );
 
   const { kpis, top_deudores, stock_critico, ultimos_logs } = data;
-  const fmt = (n) => `$${Number(n || 0).toLocaleString("es-AR")}`;
+  const fmt = (n) => `$${cifraPesos(Number(n || 0))}`;
 
   return (
     <div className="space-y-6">
