@@ -21,6 +21,7 @@ import {
   ESTADOS_PEDIDO,
   CONDICION_PAGO,
   ORIGEN_PEDIDO,
+  cifraPesos,
 } from "../../utils/formato";
 import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
@@ -189,10 +190,10 @@ export default function PedidosDepositoPage() {
         },
       );
       toast.success(
-        `Devolución registrada. Crédito: $${Number(data.data.monto_acreditado).toLocaleString("es-AR")}` +
+        `Devolución registrada. Crédito: $${cifraPesos(Number(data.data.monto_acreditado))}` +
           (data.data.saldo_cuenta_corriente !== null &&
           data.data.saldo_cuenta_corriente !== undefined
-            ? `. Nuevo saldo del comercio: $${Number(data.data.saldo_cuenta_corriente).toLocaleString("es-AR")}`
+            ? `. Nuevo saldo del comercio: $${cifraPesos(Number(data.data.saldo_cuenta_corriente))}`
             : ""),
       );
       setPedidoDev(null);
@@ -667,7 +668,7 @@ export default function PedidosDepositoPage() {
                     </p>
                     <p className="text-slate-500">
                       Entregado: {it.cantidad} • $
-                      {Number(it.precio_unitario).toLocaleString("es-AR")} c/u
+                      {cifraPesos(Number(it.precio_unitario))} c/u
                     </p>
                   </div>
                   <input

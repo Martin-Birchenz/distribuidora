@@ -5,7 +5,7 @@ import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
 import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
-import { pesos, fechaDia, fechaHora } from "../../utils/formato";
+import { pesos, fechaDia, fechaHora, cifraPesos } from "../../utils/formato";
 
 const campo = "w-full h-10 px-3 border border-slate-300 rounded bg-white text-sm";
 const etiqueta = "block text-xs font-semibold text-slate-600 mb-1";
@@ -348,7 +348,7 @@ function CerrarCaja({ esperado, onCerrar, onListo }) {
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
             {BILLETES.map((b) => (
               <label key={b} className="flex items-center gap-2">
-                <span className="w-20 cifra text-right text-slate-600">$ {b.toLocaleString("es-AR")}</span>
+                <span className="w-20 cifra text-right text-slate-600">$ {cifraPesos(b)}</span>
                 <span className="text-slate-400">×</span>
                 <input
                   className="w-20 h-8 px-2 text-right cifra border border-slate-300 rounded"

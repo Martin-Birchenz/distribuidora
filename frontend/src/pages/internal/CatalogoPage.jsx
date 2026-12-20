@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { cifraPesos } from "../../utils/formato";
 import Miniatura from "../../components/Miniatura";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -514,13 +515,13 @@ export default function CatalogoPage() {
                      </div>
                     </td>
                     <td className="py-3 px-4 font-bold text-slate-900">
-                      ${Number(p.precio_mayorista).toLocaleString("es-AR")}
+                      ${cifraPesos(Number(p.precio_mayorista))}
                     </td>
                     <td className="py-3 px-4 text-slate-600">
-                      ${Number(p.precio_minorista).toLocaleString("es-AR")}
+                      ${cifraPesos(Number(p.precio_minorista))}
                     </td>
                     <td className="py-3 px-4 text-slate-600">
-                      ${Number(p.precio_especial).toLocaleString("es-AR")}
+                      ${cifraPesos(Number(p.precio_especial))}
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
@@ -661,16 +662,16 @@ export default function CatalogoPage() {
                             </span>
                           </div>
                           <div className="text-slate-500">
-                            Costo: ${s.costo_actual.toLocaleString("es-AR")} →{" "}
+                            Costo: ${cifraPesos(s.costo_actual)} →{" "}
                             <strong className="text-slate-800">
-                              ${s.nuevo_costo.toLocaleString("es-AR")}
+                              ${cifraPesos(s.nuevo_costo)}
                             </strong>{" "}
                             | Mayorista: $
-                            {s.precio_mayorista_actual.toLocaleString("es-AR")}{" "}
+                            {cifraPesos(s.precio_mayorista_actual)}{" "}
                             →{" "}
                             <strong className="text-emerald-700">
                               $
-                              {s.nuevo_precio_mayorista.toLocaleString("es-AR")}
+                              {cifraPesos(s.nuevo_precio_mayorista)}
                             </strong>{" "}
                             ({s.variacion_pct >= 0 ? "+" : ""}
                             {s.variacion_pct}%)
@@ -830,7 +831,7 @@ export default function CatalogoPage() {
                 <p className="text-[11px] text-slate-500 pb-2">
                   {Number(nuevoProd.costo_usd) > 0
                     ? dolarHoy
-                      ? `Costo en pesos con el dólar a $ ${dolarHoy.toLocaleString("es-AR")}. Se actualiza al cargar una cotización nueva en Precios y promos → Dólar.`
+                      ? `Costo en pesos con el dólar a $ ${cifraPesos(dolarHoy)}. Se actualiza al cargar una cotización nueva en Precios y promos → Dólar.`
                       : "Cargá la cotización en Precios y promos → Dólar para calcular el costo en pesos."
                     : "Si lo comprás en dólares, cargalo acá y el costo en pesos sigue al dólar."}
                 </p>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { cifraPesos } from "../../utils/formato";
 import { useOutletContext, useParams, Link } from "react-router-dom";
 import {
   Search,
@@ -268,7 +269,7 @@ export default function PublicB2BCatalog() {
     if (carrito.length === 0) return;
     if (faltaParaMinimo > 0) {
       toast.error(
-        `El pedido mínimo es de $${pedidoMinimo.toLocaleString("es-AR")}. Te faltan $${faltaParaMinimo.toLocaleString("es-AR")}.`,
+        `El pedido mínimo es de $${cifraPesos(pedidoMinimo)}. Te faltan $${cifraPesos(faltaParaMinimo)}.`,
       );
       return;
     }
@@ -389,7 +390,7 @@ export default function PublicB2BCatalog() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-extrabold shadow-sm hover:opacity-95 cursor-pointer transition"
             >
               <ShoppingCart className="w-4 h-4" />
-              <span>${totalCarrito.toLocaleString("es-AR")}</span>
+              <span>${cifraPesos(totalCarrito)}</span>
               {totalBultos > 0 && (
                 <span className="bg-white/20 px-1.5 py-0.5 rounded-md text-[11px]">
                   {totalBultos}
@@ -451,7 +452,7 @@ export default function PublicB2BCatalog() {
                 </p>
                 <p className="text-xs text-emerald-800">
                   Total: $
-                  {Number(pedidoConfirmado.total).toLocaleString("es-AR")} • Ya
+                  {cifraPesos(Number(pedidoConfirmado.total))} • Ya
                   ingresó a preparación en depósito.
                 </p>
               </div>
@@ -476,7 +477,7 @@ export default function PublicB2BCatalog() {
                 <div key={p.id} className="shrink-0 w-64 border border-slate-200 rounded-xl p-3 text-xs">
                   <div className="flex justify-between font-bold text-slate-900">
                     <span>{p.numero_pedido}</span>
-                    <span>${Number(p.total).toLocaleString("es-AR")}</span>
+                    <span>${cifraPesos(Number(p.total))}</span>
                   </div>
                   <p className="text-slate-500 mt-0.5">
                     {new Date(p.fecha).toLocaleDateString("es-AR")} · {p.items.length} artículo{p.items.length === 1 ? "" : "s"}
@@ -575,7 +576,7 @@ export default function PublicB2BCatalog() {
                           Precio {listaActiva}
                         </p>
                         <p className="text-lg font-extrabold text-slate-900">
-                          ${precio.toLocaleString("es-AR")}
+                          ${cifraPesos(precio)}
                         </p>
                       </div>
                       <span
@@ -758,11 +759,11 @@ export default function PublicB2BCatalog() {
                             {item.nombre}
                           </p>
                           <p className="text-slate-500">
-                            {item.cantidad} x ${r.precio_unitario.toLocaleString("es-AR")}
+                            {item.cantidad} x ${cifraPesos(r.precio_unitario)}
                           </p>
                           {r.promo && (
                             <p className="text-emerald-700 font-semibold">
-                              {r.promo.texto} · ahorrás ${r.ahorro.toLocaleString("es-AR")}
+                              {r.promo.texto} · ahorrás ${cifraPesos(r.ahorro)}
                             </p>
                           )}
                           {r.proxima && item.cantidad + r.proxima.faltan <= item.stock_max && (
@@ -777,7 +778,7 @@ export default function PublicB2BCatalog() {
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="font-extrabold text-slate-900">
-                            ${r.subtotal.toLocaleString("es-AR")}
+                            ${cifraPesos(r.subtotal)}
                           </span>
                           <button
                             onClick={() =>
@@ -880,7 +881,7 @@ export default function PublicB2BCatalog() {
                 {ahorroCarrito > 0 && (
                   <div className="flex items-center justify-between text-xs font-semibold text-emerald-700">
                     <span>Ahorro por promociones</span>
-                    <span>− ${ahorroCarrito.toLocaleString("es-AR")}</span>
+                    <span>− ${cifraPesos(ahorroCarrito)}</span>
                   </div>
                 )}
                 <div className="flex items-center justify-between">
@@ -888,13 +889,13 @@ export default function PublicB2BCatalog() {
                     Total Estimado:
                   </span>
                   <span className="text-2xl font-extrabold text-slate-900">
-                    ${totalCarrito.toLocaleString("es-AR")}
+                    ${cifraPesos(totalCarrito)}
                   </span>
                 </div>
                 {faltaParaMinimo > 0 && (
                   <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
-                    Pedido mínimo ${pedidoMinimo.toLocaleString("es-AR")}: agregá $
-                    {faltaParaMinimo.toLocaleString("es-AR")} más para confirmar.
+                    Pedido mínimo ${cifraPesos(pedidoMinimo)}: agregá $
+                    {cifraPesos(faltaParaMinimo)} más para confirmar.
                   </p>
                 )}
                 <button

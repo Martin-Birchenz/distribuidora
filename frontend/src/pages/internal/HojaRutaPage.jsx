@@ -5,10 +5,10 @@ import api from "../../config/api.js";
 import CargaCheques from "../../components/CargaCheques";
 import DevolucionEnvases from "../../components/DevolucionEnvases";
 import { chequeVacio, chequesCompletos, chequesIncompletos, totalCheques } from "../../utils/cheques";
-import { CONDICION_PAGO } from "../../utils/formato";
+import { CONDICION_PAGO, cifraPesos } from "../../utils/formato";
 import { useToast } from "../../components/ToastProvider";
 
-const fmt = (n) => `$${Number(n || 0).toLocaleString("es-AR")}`;
+const fmt = (n) => `$${cifraPesos(Number(n || 0))}`;
 
 export default function HojaRutaPage() {
   const toast = useToast();
@@ -266,7 +266,7 @@ export default function HojaRutaPage() {
               </span>
               <span className="text-xs font-semibold text-amber-300">
                 {z.cantidad_paradas} parada{z.cantidad_paradas === 1 ? "" : "s"} • $
-                {z.total_reparto_zona.toLocaleString("es-AR")}
+                {cifraPesos(z.total_reparto_zona)}
               </span>
             </div>
 
@@ -349,7 +349,7 @@ export default function HojaRutaPage() {
                     <p className="text-[11px] text-slate-500">
                       Pedido:{" "}
                       <strong>
-                        ${Number(p.total).toLocaleString("es-AR")}
+                        ${cifraPesos(Number(p.total))}
                       </strong>{" "}
                       ({CONDICION_PAGO[p.condicion_pago] || p.condicion_pago})
                       {p.cliente_comercio_id && (
