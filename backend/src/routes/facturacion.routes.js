@@ -35,10 +35,24 @@ module.exports = function facturacionRoutes() {
     "/facturacion/config",
     admin,
     ok(async (req) => {
-      const c = await facturacion.guardarConfig(req.distribuidoraId, req.body);
+      const c = await facturacion.guardarConfig(req.distribuidoraId, req.body, req.user.role);
       auditar(req, "ARCA_DATOS", "distribuidora", req.distribuidoraId, `Datos fiscales: CUIT ${c.cuit || "-"}, PV ${c.punto_venta || "-"}`);
       return { ...c, faltantes: facturacion.faltantes(c) };
     }, "Datos fiscales guardados"),
+  );
+  router.post(
+    "/facturacion/activar",
+    admin,
+    ok(async (req) => {
+      if (req.body?.confirmo !== true) {
+        const e = new Error("Confirmá que las facturas van a ser reales.");
+        e.statusCode = 400;
+        throw e;
+      }
+      const r = await facturacion.activar(req.distribuidoraId, req.user.role);
+      if (r.activada) auditar(req, "ARCA_ACTIVADA", "distribuidora", req.distribuidoraId, "Activó la facturación electrónica real (ARCA)");
+      return r;
+    }),
   );
   router.post("/facturacion/diagnostico", admin, ok((req) => facturacion.diagnostico(req.distribuidoraId)));
   router.get("/facturacion", admin, ok((req) => facturacion.listar(req.distribuidoraId, req.query)));

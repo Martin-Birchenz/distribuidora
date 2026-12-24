@@ -29,7 +29,16 @@ router.get("/distribuidoras/:id/arca", requiereMigracion(["arca_config", "factur
 router.patch("/distribuidoras/:id/arca", requiereMigracion(["arca_config", "facturas_arca"], "005"), async (req, res, next) => {
   try {
     const c = await facturacion.definirAmbiente(Number(req.params.id), { ambiente: req.body?.ambiente, habilitada: Boolean(req.body?.habilitada) });
+    require("../services/audit.service").auditar({ distribuidoraId: Number(req.params.id), user: req.user }, "ARCA_AMBIENTE", "distribuidora", Number(req.params.id), `Facturación ${c.habilitada ? "habilitada" : "deshabilitada"} en ${c.ambiente === "PROD" ? "producción" : "pruebas"} desde la consola`);
     return sendSuccess(res, c, `Facturación ${c.habilitada ? "habilitada" : "deshabilitada"} en ${c.ambiente === "PROD" ? "producción" : "homologación"}`);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/auditoria", async (req, res, next) => {
+  try {
+    return sendSuccess(res, await require("../services/auditoria.service").listar({ ...req.query, distribuidoraId: req.query.distribuidora_id || null }));
   } catch (error) {
     next(error);
   }

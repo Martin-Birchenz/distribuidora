@@ -88,6 +88,8 @@ router.use(require("./compras.routes")(upload));
 router.use(require("./facturacion.routes")());
 // Varios depósitos y traspasos (migración 011)
 router.use(require("./depositos.routes")());
+// Mercado Pago de la distribuidora (migración 024)
+router.use(require("./mercadopago.routes").internas());
 // Comisiones de vendedores (migración 010)
 router.use(require("./comisiones.routes")());
 // Caja diaria, gastos y rentabilidad (migración 009)
@@ -345,6 +347,21 @@ router.get("/inteligencia/reposicion", requireRole("SUPERADMIN", "ADMIN", "DEPOS
 router.get("/inteligencia/alertas", requireRole("SUPERADMIN", "ADMIN"), conIA, async (req, res, next) => {
   try {
     return sendSuccess(res, await inteligenciaService.alertas(req.distribuidoraId));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/inteligencia/asistente", requireRole("SUPERADMIN", "ADMIN"), ...requireIA, async (req, res, next) => {
+  try {
+    const r = await require("../services/asistente.service").responder({
+      mensaje: req.body?.mensaje,
+      historial: req.body?.historial,
+      distribuidoraId: req.distribuidoraId,
+      nombre: req.tenant.nombreFantasia,
+    });
+    auditar(req, "IA_ASISTENTE", "distribuidora", req.distribuidoraId, "Consulta al asistente");
+    return sendSuccess(res, r);
   } catch (error) {
     next(error);
   }
@@ -878,6 +895,13 @@ for (const [ruta, tipo] of [
     }
   });
 }
+router.get("/auditoria", soloAdmin, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await require("../services/auditoria.service").listar({ ...req.query, distribuidoraId: req.distribuidoraId }));
+  } catch (error) {
+    next(error);
+  }
+});
 router.get("/papelera", soloAdmin, async (req, res, next) => {
   try {
     return sendSuccess(res, await papelera().listar(req.distribuidoraId));

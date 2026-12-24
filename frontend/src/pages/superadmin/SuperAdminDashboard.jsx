@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Plus,
   ExternalLink,
@@ -154,8 +154,8 @@ function ControlArca({ dist, onCerrar }) {
             <dt className="text-slate-500">Dice que delegó</dt>
             <dd>{c.delegacion_confirmada ? "Sí" : "No"}</dd>
           </dl>
-          {c.faltantes.filter((f) => f !== "Habilitación de MB Software").length > 0 && (
-            <p className="text-amber-800">Falta: {c.faltantes.filter((f) => f !== "Habilitación de MB Software").join(", ")}</p>
+          {c.faltantes.filter((f) => f !== "Probar y activar").length > 0 && (
+            <p className="text-amber-800">Falta: {c.faltantes.filter((f) => f !== "Probar y activar").join(", ")}</p>
           )}
           <div className="flex flex-wrap gap-2 pt-1">
             <button type="button" className={c.habilitada && c.ambiente === "HOMO" ? btn.primario : btn.suave} onClick={() => cambiar("HOMO", true)}>
@@ -359,6 +359,9 @@ export default function SuperAdminDashboard() {
         </div>
         <div className="flex items-center gap-3 text-xs text-[#C7CCD3] min-w-0">
           <span className="hidden sm:inline truncate">Operador: {user?.fullName}</span>
+          <Link to="/superadmin/auditoria" className="px-2 py-1 rounded hover:bg-[#22262B] hover:text-white">
+            Auditoría
+          </Link>
           <button
             onClick={() => {
               logout();

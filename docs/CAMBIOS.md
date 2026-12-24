@@ -596,3 +596,34 @@ Migración opcional **023** (`023_demo.sql`, no destructiva, se puede repetir). 
 | No se carga si la cuenta ya tiene artículos, comercios o pedidos, ni dos veces. Los usuarios inventados (preventistas, depósito) quedan inactivos y sin forma de entrar. Los dos primeros comercios tienen el portal con PIN 1234. | `services/demo.service.js` |
 | "Borrar todos los datos": solo en cuentas cargadas con la demo, escribiendo el nombre exacto. Deja la cuenta vacía para arrancar en serio; los usuarios del cliente y su configuración quedan. | `services/demo.service.js` |
 | Foto chiquita del artículo (si tiene) en Catálogo, Tomar pedido y el buscador. | `components/Miniatura.jsx`, `CatalogoPage.jsx`, `PreventaPage.jsx`, `BuscarArticulo.jsx` |
+
+## Etapa 36: facturación que se activa sola y auditoría (rama `mejora/etapa-36-autogestion`)
+
+Sin migración. Usa las variables `ARCA_PROD_*` y `ARCA_CUIT_REPRESENTANTE` que ya existían.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Facturación → Configurar ARCA → "Probar y activar": la distribuidora prueba la conexión real con ARCA (consulta, no emite) y, si anda, queda facturando sin esperar a MB Software. Si falla, dice qué paso revisar. El SuperAdmin sigue pudiendo cambiarlo a mano. | `services/arca/facturacion.service.js`, `routes/facturacion.routes.js`, `FacturacionPage.jsx` |
+| Nadie puede cargar el CUIT de otra distribuidora ni el de MB Software, y cambiar el CUIT vuelve la facturación a pruebas hasta activarla de nuevo. | `services/arca/facturacion.service.js` |
+| Pantalla "Auditoría" (Gestión, solo Administración) con búsqueda y fechas; en la consola SuperAdmin, la de todas las distribuidoras. | `services/auditoria.service.js`, `AuditoriaPage.jsx` |
+| Los cambios de ambiente de ARCA hechos desde la consola quedan en la auditoría. | `routes/superadmin.routes.js` |
+
+## Etapa 37: asistente (misma rama que la 36)
+
+Sin migración. Usa `GEMINI_API_KEY`, que ya existía. Va con el módulo de IA y comparte su límite de consultas por hora.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Botón "Preguntale al asistente" en todas las pantallas (solo Administración): responde sobre ventas, ganancia, deudas, pedidos, stock, reposición y proveedores, y explica cómo usar el sistema. Solo consulta. | `services/asistente.service.js`, `AsistenteChat.jsx` |
+| Lo que sabe del menú está en un archivo aparte: actualizarlo cuando cambie el menú. | `services/asistente-manual.js` |
+
+## Etapa 38: cobrar con el Mercado Pago de la distribuidora (misma rama que la 36)
+
+Migración **024** (`024_mercadopago.sql`, no destructiva, se puede repetir). Variables `MP_CLIENT_ID` y `MP_CLIENT_SECRET`; en la aplicación de Mercado Pago, "Redirect URLs": `<backend>/api/v1/public/mercadopago/conexion`. Sin las variables la opción no se muestra.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Configuración → Mercado Pago: la distribuidora conecta su cuenta y la plata le entra directo. Los accesos se guardan cifrados. | `services/mercadopago.service.js`, `MercadoPago.jsx` |
+| Cuentas y cobros → elegir un comercio → link de pago por el saldo o una parte, para mandar por WhatsApp (vale 7 días). | `routes/mercadopago.routes.js`, `CuentasCorrientesPage.jsx` |
+| Cuando el comercio paga, el cobro se anota solo, una única vez, por aviso de Mercado Pago o al abrir la cuenta. | `services/mercadopago.service.js` |
+| No incluido: devoluciones y comisiones de Mercado Pago (se cargan a mano). Si la distribuidora se desconecta, los links ya enviados se pueden pagar pero no se anotan solos. | — |

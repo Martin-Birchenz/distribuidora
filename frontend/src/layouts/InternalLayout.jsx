@@ -8,6 +8,7 @@ import {
   ClipboardList,
   ExternalLink,
   Factory,
+  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -36,12 +37,13 @@ import {
   Landmark,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { puedeVer, puedeVerSeccion } from "../utils/roles";
+import { esAdmin, puedeVer, puedeVerSeccion, tieneIA } from "../utils/roles";
 import { useToast } from "../components/ToastProvider";
 import { useBandejaPedidos } from "../hooks/useBandejaPedidos";
 import { MarcaIcono, MarcaLogo } from "../components/Marca";
 import BuscadorRapido from "../components/BuscadorRapido";
 import { PanelAvisos } from "../components/Avisos";
+import AsistenteChat from "../components/AsistenteChat";
 import AvisoSuscripcion from "../components/AvisoSuscripcion";
 import { useAvisos } from "../hooks/useAvisos";
 
@@ -95,6 +97,7 @@ const GRUPOS = [
       { id: "usuarios", to: "/app/usuarios", label: "Equipo", icono: Users },
       { id: "configuracion", to: "/app/configuracion", label: "Configuración", icono: Settings },
       { id: "suscripcion", to: "/app/suscripcion", label: "Mi suscripción", icono: CreditCard },
+      { id: "auditoria", to: "/app/auditoria", label: "Auditoría", icono: History },
       { id: "papelera", to: "/app/papelera", label: "Papelera", icono: Trash2 },
     ],
   },
@@ -543,6 +546,7 @@ export default function InternalLayout() {
         </footer>
       </div>
 
+      {!esSuperAdminSinTenant && esAdmin(user?.role) && tieneIA(user) && <AsistenteChat />}
       {panelAvisos && <PanelAvisos avisos={avisos.avisos} onCerrar={() => setPanelAvisos(false)} onRecargar={avisos.recargar} />}
       {buscador && <BuscadorRapido onCerrar={() => setBuscador(false)} secciones={secciones} acciones={acciones} />}
     </div>

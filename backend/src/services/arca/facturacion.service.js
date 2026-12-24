@@ -62,6 +62,22 @@ function desglosar(items) {
   return { ivas, neto, iva: r2(total - neto), total };
 }
 
+const PROBAR_Y_ACTIVAR = "Probar y activar";
+
+/** Traduce el primer paso que falló a algo que la distribuidora pueda resolver. */
+function explicar(pasos) {
+  const i = pasos.findIndex((p) => !p.ok);
+  const detalle = String(pasos[i].detalle || "");
+  if (i < 3) return "No pudimos conectar con ARCA. No es un problema de tus datos: probá de nuevo en unos minutos y, si sigue, escribinos.";
+  if (/\b600\b|relaciones|ValidacionDeToken|no autorizad/i.test(detalle)) {
+    return "ARCA dice que todavía no delegaste el servicio. Revisá el paso 3 (Nueva relación → Facturación Electrónica). Si lo hiciste recién, puede tardar unos minutos.";
+  }
+  if (/\b11002\b|punto de venta|PtoVta/i.test(detalle)) {
+    return "ARCA no reconoce ese punto de venta. Revisá el paso 2: el número tiene que ser el mismo y el sistema, de tipo Web Services.";
+  }
+  return `ARCA respondió: ${detalle}`;
+}
+
 const configSchema = z.object({
   cuit: z.string().trim().refine(cuitValido, "CUIT inválido (revisá los 11 números)").optional(),
   razon_social: z.string().trim().min(2).max(180).optional(),
@@ -127,14 +143,60 @@ class FacturacionService {
     if (!c.punto_venta) f.push("Punto de venta (tipo Web Services)");
     if (!c.domicilio_fiscal) f.push("Domicilio fiscal");
     if (!c.delegacion_confirmada) f.push("Delegar el servicio en ARCA a MB Software");
-    if (!c.habilitada) f.push("Habilitación de MB Software");
+    if (!c.habilitada) f.push(PROBAR_Y_ACTIVAR);
     return f;
   }
 
-  async guardarConfig(distribuidoraId, body) {
+  /**
+   * Se factura con un único certificado: cualquier CUIT que haya delegado el servicio funcionaría.
+   * Por eso nadie puede poner el de otra distribuidora ni el de MB Software.
+   */
+  async validarCuitPropio(distribuidoraId, cuit) {
+    const c = soloDigitos(cuit);
+    if (c === soloDigitos(process.env.ARCA_CUIT_REPRESENTANTE)) throw httpError(409, "Ese es el CUIT de MB Software. Poné el de tu distribuidora.");
+    const [otras] = await pool.query(
+      `SELECT d.id FROM distribuidoras d LEFT JOIN arca_config a ON a.distribuidora_id = d.id
+       WHERE d.id <> ? AND ? IN (REPLACE(REPLACE(COALESCE(a.cuit, ''), '-', ''), ' ', ''), REPLACE(REPLACE(COALESCE(d.cuit, ''), '-', ''), ' ', '')) LIMIT 1`,
+      [distribuidoraId, c],
+    );
+    if (otras.length) throw httpError(409, "Ese CUIT ya lo usa otra distribuidora en Gestor Mayorista. Si es tuyo, escribinos y lo resolvemos.");
+  }
+
+  /** Prueba la conexión real (solo consulta, no emite) y, si anda, pasa la distribuidora a producción. */
+  async activar(distribuidoraId, rol) {
+    const c = await this.config(distribuidoraId);
+    const faltan = this.faltantes(c).filter((f) => f !== PROBAR_Y_ACTIVAR);
+    if (faltan.length) throw httpError(400, `Primero completá y guardá: ${faltan.join(", ")}.`);
+    if (rol !== "SUPERADMIN") await this.validarCuitPropio(distribuidoraId, c.cuit);
+    const pasos = await ws.diagnosticar({
+      ambiente: "PROD", cuit: soloDigitos(c.cuit), ptoVta: c.punto_venta, cbteTipo: c.condicion_iva === "RESPONSABLE_INSCRIPTO" ? 6 : 11,
+    });
+    if (!pasos.every((p) => p.ok)) {
+      console.warn(`[arca] distribuidora ${distribuidoraId} no se pudo activar:`, pasos.find((p) => !p.ok)?.detalle);
+      return { activada: false, mensaje: explicar(pasos) };
+    }
+    // Con el CUIT en el WHERE: si lo cambiaron mientras se probaba, no se activa uno sin probar.
+    const [r] = await pool.query(
+      `UPDATE arca_config SET ambiente = 'PROD', habilitada = 1 WHERE distribuidora_id = ? AND cuit = ? AND punto_venta = ?`,
+      [distribuidoraId, c.cuit, c.punto_venta],
+    );
+    // affectedRows 0 también si ya estaba activa con los mismos datos
+    const ahora = r.affectedRows ? null : await this.config(distribuidoraId);
+    if (ahora && !(ahora.habilitada && ahora.ambiente === "PROD" && ahora.cuit === c.cuit)) {
+      throw httpError(409, "Los datos cambiaron mientras probábamos. Guardalos y probá de nuevo.");
+    }
+    return { activada: true, mensaje: "¡Listo! Ya podés emitir facturas reales." };
+  }
+
+  async guardarConfig(distribuidoraId, body, rol) {
     const data = configSchema.parse(body);
     const actual = await this.config(distribuidoraId);
     const v = { ...actual, ...data };
+    if (rol !== "SUPERADMIN" && soloDigitos(v.cuit) !== soloDigitos(actual.cuit)) {
+      await this.validarCuitPropio(distribuidoraId, v.cuit);
+      // Un CUIT nuevo no hereda la activación del anterior.
+      await pool.query(`UPDATE arca_config SET ambiente = 'HOMO', habilitada = 0 WHERE distribuidora_id = ?`, [distribuidoraId]);
+    }
     await pool.query(
       `INSERT INTO arca_config (distribuidora_id, cuit, razon_social, domicilio_fiscal, condicion_iva, ingresos_brutos, inicio_actividades, punto_venta, delegacion_confirmada)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -156,7 +218,7 @@ class FacturacionService {
     return this.config(distribuidoraId);
   }
 
-  /** Solo el SuperAdmin: ambiente (pruebas / producción) y habilitación. */
+  /** Ajuste a mano del SuperAdmin. La distribuidora lo hace sola con activar(). */
   async definirAmbiente(distribuidoraId, { ambiente, habilitada }) {
     const amb = ambiente === "PROD" ? "PROD" : "HOMO";
     await pool.query(

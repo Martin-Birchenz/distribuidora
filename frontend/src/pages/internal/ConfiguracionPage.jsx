@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Settings, Store, Palette, Landmark, Copy, ExternalLink, ShoppingCart } from "lucide-react";
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
+import { ConectarMercadoPago } from "../../components/MercadoPago";
 import { PlanContratado } from "../../components/PrimerosPasos";
 
 const CAMPOS = [
@@ -246,6 +247,8 @@ export default function ConfiguracionPage() {
           </div>
         </aside>
       </div>
+
+      <ConectarMercadoPago />
 
       {hayCambios && (
         <div className="fixed bottom-4 left-4 right-4 lg:left-auto lg:w-[28rem] z-40 bg-slate-900 text-white rounded-2xl shadow-xl p-3 flex items-center justify-between gap-3">
