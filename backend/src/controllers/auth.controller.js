@@ -11,6 +11,24 @@ class AuthController {
     }
   }
 
+  async olvide(req, res, next) {
+    try {
+      authService.pedirRestablecer(req.body.email);
+      return sendSuccess(res, null, "Si ese correo tiene una cuenta, en unos minutos te llega un enlace para cambiar la contraseña.");
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async restablecer(req, res, next) {
+    try {
+      await authService.restablecer(req.body);
+      return sendSuccess(res, null, "Contraseña cambiada. Ya podés ingresar.");
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async getInternalBootstrap(req, res, next) {
     try {
       const config = await authService.getBootstrap(req.distribuidoraId);

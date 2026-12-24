@@ -113,8 +113,15 @@ export default function LoginPage() {
             >
               {loading ? "Ingresando..." : "Ingresar"}
             </button>
+            <p className="text-center">
+              <Link to="/olvide" className="text-xs font-semibold text-indigo-700 hover:underline">
+                Olvidé mi contraseña
+              </Link>
+            </p>
             <p className="text-[11px] text-slate-500 text-center">
               Administración, preventa, depósito y reparto
+              <br />
+              <Link to="/terminos" className="underline">Términos</Link> · <Link to="/privacidad" className="underline">Privacidad</Link>
             </p>
           </form>
         </div>

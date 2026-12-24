@@ -27,6 +27,8 @@ const TIPOS = {
   13: { letra: "C", nombre: "Nota de crédito", cod: "13" },
 };
 const NC_DE = { 1: 3, 6: 8, 11: 13 };
+// Lo acreditado de la factura `f`. Con notas parciales sigue vigente hasta llegar al total.
+const ACREDITADO = `(SELECT COALESCE(SUM(n.total), 0) FROM facturas_arca n WHERE n.asociada_id = f.id)`;
 
 function httpError(status, message, extra) {
   const e = new Error(message);
@@ -124,7 +126,7 @@ class FacturacionService {
          AND NOT EXISTS (
            SELECT 1 FROM facturas_arca f
            WHERE f.distribuidora_id = p.distribuidora_id AND f.pedido_id = p.id AND f.ambiente = ? AND f.cbte_tipo IN (1, 6, 11)
-             AND NOT EXISTS (SELECT 1 FROM facturas_arca n WHERE n.asociada_id = f.id))
+             AND f.total > ${ACREDITADO})
        ORDER BY p.created_at DESC LIMIT 300`,
       [distribuidoraId, c.ambiente],
     );
@@ -268,7 +270,7 @@ class FacturacionService {
     const [[ya]] = await pool.query(
       `SELECT f.id, f.cbte_tipo, f.punto_venta, f.numero FROM facturas_arca f
        WHERE f.distribuidora_id = ? AND f.pedido_id = ? AND f.ambiente = ? AND f.cbte_tipo IN (1, 6, 11)
-         AND NOT EXISTS (SELECT 1 FROM facturas_arca n WHERE n.asociada_id = f.id)
+         AND f.total > ${ACREDITADO}
        LIMIT 1`,
       [distribuidoraId, pedidoId, c.ambiente],
     );
@@ -400,14 +402,45 @@ class FacturacionService {
     });
   }
 
-  /** Nota de crédito total que anula una factura (por ejemplo, pedido anulado o devuelto). */
-  async notaCredito(distribuidoraId, userId, facturaId) {
-    const f = await this.obtener(distribuidoraId, facturaId);
-    if (!NC_DE[f.cbte_tipo]) throw httpError(400, "Solo se puede hacer nota de crédito de una factura");
-    const [[yaNc]] = await pool.query(`SELECT id FROM facturas_arca WHERE asociada_id = ? AND distribuidora_id = ?`, [facturaId, distribuidoraId]);
-    if (yaNc) throw httpError(409, "Esa factura ya tiene una nota de crédito");
+  /** Renglones de una factura con lo que todavía se puede acreditar (descuenta las notas de crédito anteriores). */
+  async acreditable(distribuidoraId, facturaId) {
+    const factura = await this.obtener(distribuidoraId, facturaId);
+    if (!NC_DE[factura.cbte_tipo]) throw httpError(400, "Solo se puede hacer nota de crédito de una factura");
+    const [notas] = await pool.query(`SELECT items, total FROM facturas_arca WHERE asociada_id = ? AND distribuidora_id = ?`, [facturaId, distribuidoraId]);
+    const acreditado = r2(notas.reduce((a, n) => a + Number(n.total), 0));
+    const renglones = (factura.items || []).map((it, renglon) => ({ ...it, renglon, cantidad: Number(it.cantidad), subtotal: Number(it.subtotal) }));
+    if (acreditado >= factura.total) return { factura, acreditado, renglones: renglones.map((r) => ({ ...r, cantidad: 0, subtotal: 0 })) };
+    for (const n of notas) {
+      for (const it of (typeof n.items === "string" ? JSON.parse(n.items) : n.items) || []) {
+        const r = renglones[it.renglon];
+        if (!r) continue;
+        r.cantidad -= Number(it.cantidad);
+        r.subtotal = r2(r.subtotal - Number(it.subtotal));
+      }
+    }
+    return { factura, acreditado, renglones };
+  }
+
+  /**
+   * Nota de crédito. Sin `pedidos` acredita todo lo que queda de la factura (la anula);
+   * con [{ renglon, cantidad }] acredita solo eso. No toca stock ni cuenta corriente: eso lo hace la devolución del pedido.
+   */
+  async notaCredito(distribuidoraId, userId, facturaId, pedidos) {
+    // Se calcula con la numeración bloqueada: dos notas a la vez no pueden acreditar lo mismo
     return this._emitir(distribuidoraId, userId, async (cfg) => {
+      const { factura: f, acreditado, renglones } = await this.acreditable(distribuidoraId, facturaId);
+      if (acreditado >= f.total) throw httpError(409, "Esa factura ya tiene una nota de crédito por el total");
       if (cfg.ambiente !== f.ambiente) throw httpError(409, "La factura es de otro ambiente (pruebas / producción)");
+      const items = (pedidos || renglones.filter((r) => r.cantidad > 0)).map(({ renglon, cantidad }) => {
+        const r = renglones[renglon];
+        if (!r) throw httpError(400, "Ese renglón no está en la factura");
+        if (cantidad > r.cantidad) throw httpError(400, `De "${r.descripcion}" quedan ${r.cantidad} para acreditar`);
+        // Si se acredita todo lo que queda va el resto exacto, sin diferencias por redondeo
+        return { ...r, cantidad, subtotal: cantidad === r.cantidad ? r.subtotal : r2((r.subtotal / r.cantidad) * cantidad) };
+      });
+      const suma = r2(items.reduce((a, i) => a + i.subtotal, 0));
+      if (suma <= 0) throw httpError(400, "Lo elegido no tiene importe para acreditar");
+      const montos = f.cbte_tipo === 11 ? { ivas: [], neto: suma, iva: 0, total: suma } : desglosar(items.filter((i) => i.subtotal > 0));
       return {
         pedidoId: f.pedido_id,
         asociadaId: f.id,
@@ -420,11 +453,8 @@ class FacturacionService {
           doc_nro: f.receptor_doc_nro,
           condicion_iva: Object.keys(COND).find((k) => COND[k] === f.receptor_cond_iva) || "CONSUMIDOR_FINAL",
         },
-        ivas: f.iva_detalle || [],
-        neto: f.neto,
-        iva: f.iva,
-        total: f.total,
-        items: f.items || [],
+        ...montos,
+        items,
         asociado: { tipo: f.cbte_tipo, ptoVta: f.punto_venta, nro: f.numero, cuit: cfg.cuit, fecha: f.fecha },
       };
     });
@@ -462,7 +492,7 @@ class FacturacionService {
     const [rows] = await pool.query(
       `SELECT f.id, f.ambiente, f.cbte_tipo, f.punto_venta, f.numero, f.fecha, f.receptor_nombre, f.receptor_doc_nro,
               f.neto, f.iva, f.total, f.cae, f.cae_vencimiento, f.pedido_id, f.asociada_id, p.numero_pedido,
-              EXISTS (SELECT 1 FROM facturas_arca n WHERE n.asociada_id = f.id) AS anulada
+              ${ACREDITADO} AS acreditado
        FROM facturas_arca f LEFT JOIN pedidos p ON p.id = f.pedido_id
        ${where} ORDER BY f.fecha DESC, f.id DESC LIMIT 500`,
       params,
@@ -472,7 +502,8 @@ class FacturacionService {
       neto: Number(r.neto),
       iva: Number(r.iva),
       total: Number(r.total),
-      anulada: Boolean(Number(r.anulada)),
+      acreditado: Number(r.acreditado || 0),
+      anulada: Number(r.acreditado || 0) >= Number(r.total),
       tipo: TIPOS[r.cbte_tipo],
       numero_completo: numeroFmt(r.punto_venta, r.numero),
     }));

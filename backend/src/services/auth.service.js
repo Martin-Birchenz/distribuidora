@@ -1,6 +1,8 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
+const correo = require("./correo.service");
+const { registrarAuditoria } = require("./audit.service");
 
 // Hash señuelo: iguala el tiempo de respuesta cuando el usuario no existe
 const DUMMY_HASH = bcrypt.hashSync("usuario-inexistente", 10);
@@ -11,7 +13,56 @@ function httpError(statusCode, message) {
   return err;
 }
 
+// La firma incluye la contraseña actual: al cambiarla, el enlace deja de servir (un solo uso, sin guardar nada)
+const claveRestablecer = (hash) => `${process.env.JWT_SECRET}:restablecer:${hash}`;
+
 class AuthService {
+  /** No espera el envío ni dice si el correo existe: la respuesta es siempre la misma. */
+  pedirRestablecer(email) {
+    const frontend = String(process.env.FRONTEND_URL || "").split(",")[0].trim().replace(/\/$/, "");
+    if (!correo.disponible() || !frontend) {
+      throw httpError(503, "Todavía no podemos mandar correos. Pedile a Administración que te cambie la contraseña desde Equipo.");
+    }
+    this._enviarEnlace(email, frontend).catch((e) => console.error("[restablecer]", e.message));
+  }
+
+  async _enviarEnlace(email, frontend) {
+    const [[u]] = await pool.query(
+      `SELECT id, full_name, email, password_hash FROM users WHERE email = ? AND is_active = 1 AND deleted_at IS NULL LIMIT 1`,
+      [email],
+    );
+    if (!u) return;
+    const token = jwt.sign({ userId: u.id, type: "RESTABLECER" }, claveRestablecer(u.password_hash), { expiresIn: "30m" });
+    await correo.enviar({
+      para: u.email,
+      asunto: "Cambiar tu contraseña de GestorMayorista",
+      // El token va después del # para que no quede en los registros de ningún servidor
+      texto: `Hola ${u.full_name}:\n\nPara elegir una contraseña nueva, entrá acá (vale 30 minutos y una sola vez):\n${frontend}/restablecer#${token}\n\nSi no lo pediste, no hagas nada: tu contraseña sigue igual.`,
+    });
+  }
+
+  async restablecer({ token, password }) {
+    const invalido = httpError(400, "El enlace venció o ya se usó. Pedí uno nuevo.");
+    const userId = jwt.decode(token)?.userId;
+    if (!Number.isInteger(userId)) throw invalido;
+    const [[u]] = await pool.query(
+      `SELECT id, distribuidora_id, password_hash FROM users WHERE id = ? AND is_active = 1 AND deleted_at IS NULL LIMIT 1`,
+      [userId],
+    );
+    if (!u) throw invalido;
+    try {
+      jwt.verify(token, claveRestablecer(u.password_hash), { algorithms: ["HS256"] });
+    } catch {
+      throw invalido;
+    }
+    // Con la contraseña anterior en el WHERE: dos usos a la vez del mismo enlace no pasan los dos
+    const [r] = await pool.query(`UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?`, [await bcrypt.hash(password, 10), u.id, u.password_hash]);
+    if (!r.affectedRows) throw invalido;
+    if (u.distribuidora_id) {
+      registrarAuditoria({ distribuidoraId: u.distribuidora_id, usuarioId: u.id, accion: "CONTRASENA_RESTABLECIDA", entidad: "usuario", entidadId: u.id, detalle: "Cambió su contraseña con el enlace del correo" });
+    }
+  }
+
   async loginInterno({ email, password }) {
     const [rows] = await pool.query(
       `SELECT u.id, u.distribuidora_id, u.full_name, u.email, u.password_hash, u.role, u.is_active,

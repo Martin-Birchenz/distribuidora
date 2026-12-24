@@ -56,6 +56,19 @@ const loginLimiter = rateLimit({
     "Demasiados intentos de inicio de sesión. Esperá 15 minutos y volvé a probar.",
 });
 
+const olvideLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => `olvide:${req.ip}:${normalizar(req.body?.email)}`,
+  message: "Ya pediste varios enlaces. Revisá tu correo o probá de nuevo en una hora.",
+});
+
+const restablecerLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => `restablecer:${req.ip}`,
+});
+
 const pinLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 5,
@@ -84,6 +97,8 @@ const aiLimiter = rateLimit({
 module.exports = {
   rateLimit,
   loginLimiter,
+  olvideLimiter,
+  restablecerLimiter,
   pinLimiter,
   publicOrderLimiter,
   aiLimiter,

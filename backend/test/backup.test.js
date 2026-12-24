@@ -21,6 +21,7 @@ test("el respaldo trae estructura y datos de todas las tablas, en lotes", async 
   const conn = {
     async query(sql) {
       if (/^SET SESSION sql_mode = ''/.test(sql)) { comillas = "`"; return [{}]; }
+      if (/^START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY$/.test(sql)) return [{}];
       if (/^SHOW FULL TABLES/.test(sql)) return [[{ Tables_in_x: "talleres", Table_type: "BASE TABLE" }, { Tables_in_x: "clientes", Table_type: "BASE TABLE" }]];
       let m;
       if ((m = /^SHOW CREATE TABLE `(\w+)`/.exec(sql))) return [[{ Table: m[1], "Create Table": `CREATE TABLE ${comillas}${m[1]}${comillas} (id INT)` }]];

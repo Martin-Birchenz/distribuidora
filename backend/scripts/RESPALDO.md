@@ -24,6 +24,16 @@ Crea un archivo como `backups/gestormayorista-2026-12-15_1130.sql.gz` con **toda
 
 La computadora tiene que estar prendida a esa hora. Si no, la tarea corre cuando vuelva a encenderse (activá "ejecutar lo antes posible si se pasó una programación").
 
+## Hacerlo solo cada semana (Mac)
+
+En la Mac de Martín ya está programado: todos los lunes a las 10, en `~/Respaldos/GestorMayorista`, con las últimas 12 copias. Si la Mac está dormida, corre al despertarla; si está apagada, se saltea esa semana.
+
+- Hacer uno ahora: `launchctl kickstart gui/$(id -u)/com.mbsoftware.gestormayorista.respaldo`
+- Ver cómo salió: `cat ~/Respaldos/GestorMayorista/respaldo.log`
+- Apagarlo: `launchctl bootout gui/$(id -u)/com.mbsoftware.gestormayorista.respaldo` y borrar `~/Library/LaunchAgents/com.mbsoftware.gestormayorista.respaldo.plist`
+
+Si se mueve la carpeta del proyecto hay que corregir la ruta en ese archivo.
+
 ## Además: los respaldos de Aiven
 
 Aiven hace copias propias (depende del plan). En la consola de Aiven → tu servicio MySQL → *Backups* podés ver cuántas hay y de qué fecha. Conviene tener **las dos cosas**: la de Aiven y esta, que queda en tu poder.

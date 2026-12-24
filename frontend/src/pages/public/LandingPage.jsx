@@ -25,9 +25,8 @@ import {
   X,
 } from "lucide-react";
 import { MarcaLogo } from "../../components/Marca";
+import { EMAIL, WHATSAPP_NUMBER } from "../../utils/contacto";
 
-const WHATSAPP_NUMBER = "5491176850348";
-const EMAIL = "birchenzmartin@gmail.com";
 const wa = (texto) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(texto)}`;
 const MENSAJE_DEMO = "Hola Martín, vi GestorMayorista y me gustaría coordinar una demostración para mi distribuidora.";
 
@@ -582,6 +581,12 @@ export default function LandingPage() {
             <a href="https://instagram.com/birchenz_martin_" target="_blank" rel="noopener noreferrer" className="hover:text-white">
               Instagram
             </a>
+            <Link to="/terminos" className="hover:text-white">
+              Términos
+            </Link>
+            <Link to="/privacidad" className="hover:text-white">
+              Privacidad
+            </Link>
             <Link to="/login" className="hover:text-white">
               Ingresar al sistema
             </Link>

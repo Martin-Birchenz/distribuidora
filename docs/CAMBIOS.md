@@ -660,3 +660,14 @@ Sin migraciones ni variables nuevas.
 Sin migraciones ni variables nuevas.
 
 - Las pantallas y el asistente muestran un ícono girando mientras cargan (`Cargando` en `components/ui.jsx`). Usar esa pieza en pantallas nuevas.
+
+## Etapa 43: listo para vender (rama `mejora/etapa-43-listo-para-vender`)
+
+Sin migraciones. Variables nuevas, opcionales: `RESEND_API_KEY` y `CORREO_DESDE` (correo saliente) y `ALERTAS_EMAIL`. Sin ellas, "Olvidé mi contraseña" indica pedirla a Administración y no se mandan alertas.
+
+- **Olvidé mi contraseña** (`/olvide`, `/restablecer`): enlace por correo, vale 30 minutos y una sola vez. No revela si el correo existe. Las sesiones ya abiertas siguen hasta que vencen.
+- **Alertas**: los errores internos del servidor se avisan por correo, una vez por hora cada uno y hasta 10 por hora (`services/alertas.service.js`). No detecta que el servidor esté caído.
+- **Nota de crédito parcial**: en Facturación → Comprobantes se elige cuánto se devuelve de cada artículo. La factura sigue vigente hasta que se acredita todo. No toca stock ni cuenta corriente: eso lo hace la devolución del pedido.
+- **Términos y privacidad** (`/terminos`, `/privacidad`): borrador basado en lo que hace el sistema; falta la revisión de un abogado. Al sumar un servicio externo hay que actualizar la lista en `LegalPage.jsx`.
+- **Respaldo**: el script toma una sola foto consistente de la base. Cómo programarlo en Mac: `backend/scripts/RESPALDO.md`.
+- **No incluido**: percepciones de IIBB. Dependen de la provincia, la alícuota y si la distribuidora es agente de percepción, y cambian el total del pedido.

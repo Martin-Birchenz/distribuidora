@@ -1,10 +1,19 @@
 const express = require("express");
+const { z } = require("zod");
 const { requireRole } = require("../middlewares/auth.middleware");
 const { sendSuccess } = require("../middlewares/response.middleware");
 const { auditar } = require("../services/audit.service");
 const { requiereMigracion } = require("../utils/esquema");
 const facturacion = require("../services/arca/facturacion.service");
 const facturaPdf = require("../services/arca/facturaPdf.service");
+
+const notaCreditoSchema = z.object({
+  items: z
+    .array(z.object({ renglon: z.number().int().nonnegative(), cantidad: z.number().int().positive() }))
+    .min(1, "Elegí qué se devuelve")
+    .refine((l) => new Set(l.map((i) => i.renglon)).size === l.length, "Hay un renglón repetido")
+    .optional(),
+});
 
 /**
  * Facturación electrónica ARCA. Se monta dentro de /internal.
@@ -102,11 +111,12 @@ module.exports = function facturacionRoutes() {
       return { resultados, emitidas: resultados.filter((r) => r.ok).length };
     }),
   );
+  router.get("/facturacion/:id/acreditable", admin, ok((req) => facturacion.acreditable(req.distribuidoraId, id(req))));
   router.post(
     "/facturacion/:id/nota-credito",
     admin,
     ok(async (req) => {
-      const nc = await facturacion.notaCredito(req.distribuidoraId, req.user.userId, id(req));
+      const nc = await facturacion.notaCredito(req.distribuidoraId, req.user.userId, id(req), notaCreditoSchema.parse(req.body || {}).items);
       auditar(req, "NOTA_CREDITO_EMITIDA", "factura", nc.id, `${nc.tipo.nombre} ${nc.tipo.letra} ${nc.numero_completo} por $${nc.total}`);
       return nc;
     }, "Nota de crédito autorizada por ARCA"),
