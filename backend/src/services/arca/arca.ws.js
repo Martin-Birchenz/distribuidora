@@ -190,6 +190,19 @@ async function solicitarCAE({ ambiente, cuit, ptoVta, cbteTipo, docTipo, docNro,
   return { aprobado, cae: aprobado ? String(d.CAE) : null, caeVto: d.CAEFchVto || null, observaciones: obs, errores: errs };
 }
 
+// Trae un comprobante ya autorizado, tal como lo tiene ARCA. null si ese número no existe.
+async function consultarComprobante({ ambiente, cuit, ptoVta, cbteTipo, cbteNro, credPropia }) {
+  const auth = await sesion(ambiente, cuit, credPropia);
+  const r = await llamarFE(ambiente, "FECompConsultar", `${auth}<FeCompConsReq><CbteTipo>${Number(cbteTipo)}</CbteTipo><CbteNro>${Number(cbteNro)}</CbteNro><PtoVta>${Number(ptoVta)}</PtoVta></FeCompConsReq>`);
+  if (lista(r?.Errors?.Err).some((e) => Number(e.Code) === 602)) return null; // 602: no existen datos
+  const e = errores(r);
+  if (e.length) throw httpError(`ARCA: ${e.join(" | ")}`, 422);
+  const c = r?.ResultGet;
+  // Sin una respuesta clara no se puede suponer que no existe
+  if (!c?.CodAutorizacion) throw httpError("ARCA no devolvió el comprobante consultado.", 502);
+  return { cae: String(c.CodAutorizacion), caeVto: String(c.FchVto || ""), fecha: String(c.CbteFch || ""), docNro: String(c.DocNro || "0"), total: Number(c.ImpTotal) };
+}
+
 // Diagnóstico paso a paso, sin emitir nada.
 async function diagnosticar({ ambiente, cuit, ptoVta, cbteTipo, credPropia }) {
   const pasos = [];
@@ -206,4 +219,4 @@ async function diagnosticar({ ambiente, cuit, ptoVta, cbteTipo, credPropia }) {
   return pasos;
 }
 
-module.exports = { URLS, ALICUOTA_ID, credenciales, firmarTRA, armarTRA, obtenerTicket, ultimoAutorizado, solicitarCAE, diagnosticar, usarTransporte, limpiarTickets, ambienteNorm };
+module.exports = { URLS, ALICUOTA_ID, credenciales, firmarTRA, armarTRA, obtenerTicket, ultimoAutorizado, solicitarCAE, consultarComprobante, diagnosticar, usarTransporte, limpiarTickets, ambienteNorm };

@@ -31,6 +31,8 @@ after(() => {
 // ARCA simulado
 let llamadas;
 let respuestaCAE;
+let intento; // fila de arca_intentos
+let enArca; // comprobante 42 según ARCA, null si no existe
 function arcaSimulado() {
   llamadas = [];
   respuestaCAE = { resultado: "A", cae: "75123456789012", vto: "20261225", errores: "" };
@@ -45,8 +47,16 @@ function arcaSimulado() {
     if (body.includes("FECompUltimoAutorizado")) {
       return { status: 200, texto: `<soap:Envelope><soap:Body><FECompUltimoAutorizadoResponse><FECompUltimoAutorizadoResult><CbteNro>41</CbteNro></FECompUltimoAutorizadoResult></FECompUltimoAutorizadoResponse></soap:Body></soap:Envelope>` };
     }
+    if (body.includes("FECompConsultar")) {
+      const c = enArca;
+      const res = c
+        ? `<ResultGet><DocNro>${c.doc}</DocNro><CbteFch>${c.fecha}</CbteFch><ImpTotal>${c.total}</ImpTotal><CodAutorizacion>75999999999999</CodAutorizacion><FchVto>20261225</FchVto></ResultGet>`
+        : "<Errors><Err><Code>602</Code><Msg>No existen datos</Msg></Err></Errors>";
+      return { status: 200, texto: `<soap:Envelope><soap:Body><FECompConsultarResponse><FECompConsultarResult>${res}</FECompConsultarResult></FECompConsultarResponse></soap:Body></soap:Envelope>` };
+    }
     if (body.includes("FECAESolicitar")) {
       const r = respuestaCAE;
+      if (r.corte) throw new Error("socket hang up");
       return {
         status: 200,
         texto: `<soap:Envelope><soap:Body><FECAESolicitarResponse><FECAESolicitarResult>${r.errores}<FeDetResp><FECAEDetResponse><Resultado>${r.resultado}</Resultado><CAE>${r.resultado === "A" ? r.cae : ""}</CAE><CAEFchVto>${r.vto}</CAEFchVto></FECAEDetResponse></FeDetResp></FECAESolicitarResult></FECAESolicitarResponse></soap:Body></soap:Envelope>`,
@@ -70,7 +80,12 @@ function escenario({ config = CONFIG } = {}) {
   arcaSimulado();
   facturas = [];
   comercio = { cuit: "20-28765432-5", razon_social: "Pérez Hnos. S.H.", nombre_fantasia: "Autoservicio La Esquina", direccion: "Av. San Martín 845", condicion_iva: "RESPONSABLE_INSCRIPTO" };
-  h.db.on(/information_schema\.TABLES/, [{ n: 2 }]);
+  intento = null;
+  enArca = null;
+  h.db.on(/information_schema\.TABLES/, (params) => [{ n: params[0].length }]);
+  h.db.on(/^SELECT emision FROM arca_intentos/, () => (intento ? [{ emision: intento }] : []));
+  h.db.on(/^REPLACE INTO arca_intentos/, (params) => { intento = params[1]; return {}; });
+  h.db.on(/^DELETE FROM arca_intentos/, () => { intento = null; return {}; });
   h.db.on(/FROM arca_config WHERE distribuidora_id = \?/, () => (config ? [config] : []));
   h.db.on(/FROM pedidos p LEFT JOIN clientes_comercios c ON c\.id = p\.cliente_comercio_id WHERE p\.id = \?/, () => [
     { id: 12, numero_pedido: "P-000012", estado: "ENTREGADO", total: "33270.00", cliente_comercio_id: 1, ...comercio },
@@ -161,6 +176,7 @@ test("si ARCA rechaza, no se guarda nada y se explica el motivo", async () => {
   assert.equal(res.status, 422);
   assert.match(res.body.message, /ARCA rechazó el comprobante: 10016/);
   assert.equal(facturas.length, 0);
+  assert.equal(intento, null, "un rechazo claro no deja nada pendiente");
 });
 
 test("sin habilitar por MB Software no se puede emitir", async () => {
@@ -180,6 +196,58 @@ test("no se factura dos veces el mismo pedido; la nota de crédito anula la fact
   assert.equal(nc.cbte_tipo, 3);
   assert.match(xmlCAE(), /<CbtesAsoc><CbteAsoc><Tipo>1<\/Tipo><PtoVta>3<\/PtoVta><Nro>42<\/Nro><Cuit>30714567892<\/Cuit>/);
   await assert.rejects(() => facturacion.notaCredito(1, 4, 500), /ya tiene una nota de crédito/);
+});
+
+test("si se corta la respuesta de ARCA, el reintento recupera la factura y no emite otra", async () => {
+  const emitidas = () => llamadas.filter((l) => l.body.includes("FECAESolicitar")).length;
+  const hoy = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10).replace(/-/g, "");
+  respuestaCAE = { corte: true };
+  await assert.rejects(() => facturacion.facturarPedido(1, 4, 12), /así no sale dos veces/);
+  assert.ok(intento);
+  assert.equal(facturas.length, 0);
+
+  // ARCA sí la había autorizado
+  enArca = { doc: "20287654325", fecha: hoy, total: "33270.00" };
+  const f = await facturacion.facturarPedido(1, 4, 12);
+  assert.equal(f.numero_completo, "00003-00000042");
+  assert.equal(f.cae, "75999999999999");
+  assert.equal(f.cae_vencimiento, "2026-12-25");
+  assert.equal(emitidas(), 1, "no se pidió otro CAE");
+  assert.equal(intento, null);
+
+  // Lo mismo si lo siguiente que se factura es otra cosa: la anterior se guarda igual y se sigue
+  escenario();
+  respuestaCAE = { corte: true };
+  await assert.rejects(() => facturacion.facturarPedido(1, 4, 12));
+  const pendiente = JSON.parse(intento);
+  pendiente.datos.pedidoId = 99;
+  intento = JSON.stringify(pendiente);
+  arcaSimulado();
+  enArca = { doc: "20287654325", fecha: hoy, total: "33270.00" };
+  h.db.handlers.unshift({ match: /FROM facturas_arca f WHERE f\.distribuidora_id = \? AND f\.pedido_id = \?/, result: (p) => facturas.filter((x) => x.pedido_id === p[1]) });
+  await facturacion.facturarPedido(1, 4, 12);
+  assert.deepEqual(facturas.map((x) => x.pedido_id), [99, 12]);
+});
+
+test("si ARCA no llegó a autorizarla, o ese número es de otro comprobante, se emite normalmente", async () => {
+  for (const arca of [null, { doc: "0", fecha: "20260101", total: "50.00" }]) {
+    escenario();
+    respuestaCAE = { corte: true };
+    await assert.rejects(() => facturacion.facturarPedido(1, 4, 12));
+    arcaSimulado();
+    enArca = arca;
+    assert.equal((await facturacion.facturarPedido(1, 4, 12)).cae, "75123456789012");
+    assert.equal(facturas.length, 1);
+    assert.equal(intento, null);
+  }
+});
+
+test("un intento de prueba que quedó cortado no frena las facturas reales", async () => {
+  respuestaCAE = { corte: true };
+  await assert.rejects(() => facturacion.facturarPedido(1, 4, 12));
+  assert.equal(await facturacion._recuperar(1, "PROD"), null);
+  assert.equal(intento, null);
+  assert.equal(llamadas.filter((l) => l.body.includes("FECompConsultar")).length, 0);
 });
 
 test("nota de crédito parcial: acredita lo elegido, no se pasa de lo facturado y la última cierra exacto", async () => {

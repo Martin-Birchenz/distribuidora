@@ -671,3 +671,10 @@ Sin migraciones. Variables nuevas, opcionales: `RESEND_API_KEY` y `CORREO_DESDE`
 - **Términos y privacidad** (`/terminos`, `/privacidad`): borrador basado en lo que hace el sistema; falta la revisión de un abogado. Al sumar un servicio externo hay que actualizar la lista en `LegalPage.jsx`.
 - **Respaldo**: el script toma una sola foto consistente de la base. Cómo programarlo en Mac: `backend/scripts/RESPALDO.md`.
 - **No incluido**: percepciones de IIBB. Dependen de la provincia, la alícuota y si la distribuidora es agente de percepción, y cambian el total del pedido.
+
+## Facturas duplicadas si se corta ARCA (rama `fix/factura-duplicada-arca`)
+
+**Aplicar antes la migración `025_arca_intentos.sql`** (crea una tabla). Sin ella, emitir avisa que falta y no llama a ARCA.
+
+- Antes de pedir el CAE se guarda el intento. Si la respuesta no llega, la próxima emisión le pregunta a ARCA por ese número: si estaba autorizado lo guarda, y si no, emite normalmente. Vale para facturas y notas de crédito.
+- Probado contra MySQL real con ARCA simulado. Falta verlo con ARCA real.
