@@ -37,9 +37,9 @@ function calcularPasos(row) {
     {
       id: "comercios",
       titulo: "Cargá tus comercios",
-      detalle: "Desde Preventa, con el botón Nuevo comercio. Podés poner el saldo que ya te deben.",
+      detalle: "Subí todos juntos desde un Excel, con lo que ya te deben, o cargalos de a uno.",
       hecho: Number(row.comercios) > 0,
-      ruta: "/app/preventa",
+      ruta: "/app/comercios",
     },
     {
       id: "equipo",
@@ -62,7 +62,7 @@ function calcularPasos(row) {
       titulo: "Habilitá el portal para un comercio",
       detalle: "Activale el acceso web con un PIN para que te pida solo, desde el celular.",
       hecho: Number(row.comercios_web) > 0,
-      ruta: "/app/preventa",
+      ruta: "/app/comercios",
     });
   }
   const hechos = pasos.filter((p) => p.hecho).length;

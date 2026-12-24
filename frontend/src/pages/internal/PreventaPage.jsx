@@ -28,25 +28,13 @@ import {
 } from "../../utils/offlineStore";
 import { esErrorDeConexion } from "../../utils/sincronizacion";
 import { buscarPorCodigo, leerMultiplicador, tieneCodigo } from "../../utils/barras";
+import FormularioComercio from "../../components/FormularioComercio";
 import EscanerCamara from "../../components/EscanerCamara";
 import BandejaPedidos from "../../components/BandejaPedidos";
 import { useAuth } from "../../context/AuthContext";
 import { usePermisos } from "../../hooks/usePermisos";
 import { useToast } from "../../components/ToastProvider";
 import { esAdmin, tieneIA, puedeVerSeccion } from "../../utils/roles";
-
-const INITIAL_NUEVO_CLIENTE = {
-  nombre_fantasia: "",
-  cuit: "",
-  direccion: "",
-  zona_reparto: "",
-  telefono: "",
-  lista_precio_default: "MAYORISTA",
-  credit_limit: 0,
-  saldo_inicial: 0,
-  web_access_enabled: false,
-  web_pin: "",
-};
 
 const precioSegunLista = (prod, lista) => {
   if (lista === "MINORISTA") return Number(prod.precio_minorista);
@@ -95,8 +83,6 @@ export default function PreventaPage() {
 
   // Modal alta rápida comercio
   const [showNuevoCliente, setShowNuevoCliente] = useState(false);
-  const [nuevoCliente, setNuevoCliente] = useState(INITIAL_NUEVO_CLIENTE);
-  const [guardandoCliente, setGuardandoCliente] = useState(false);
 
   // Modal edición rápida de límite de crédito
   const [showEditarTope, setShowEditarTope] = useState(false);
@@ -414,28 +400,11 @@ export default function PreventaPage() {
     }
   };
 
-  const handleCrearClienteRapido = async (e) => {
-    e.preventDefault();
-    setGuardandoCliente(true);
-    try {
-      const { data } = await api.post("/internal/clientes", {
-        ...nuevoCliente,
-        credit_limit: Number(nuevoCliente.credit_limit || 0),
-        saldo_inicial: Number(nuevoCliente.saldo_inicial || 0),
-      });
-      const creado = data.data;
-      await cargarDatos();
-      if (creado?.id) {
-        setClienteId(String(creado.id));
-        setListaPrecio(creado.lista_precio_default || "MAYORISTA");
-      }
-      setShowNuevoCliente(false);
-      setNuevoCliente(INITIAL_NUEVO_CLIENTE);
-    } catch (err) {
-      toast.fromError(err, "No se pudo crear el cliente.");
-    } finally {
-      setGuardandoCliente(false);
-    }
+  const comercioCreado = async (id, datos) => {
+    setShowNuevoCliente(false);
+    await cargarDatos();
+    setClienteId(String(id));
+    setListaPrecio(datos.lista_precio_default);
   };
 
   const abrirModalTope = () => {
@@ -934,95 +903,8 @@ export default function PreventaPage() {
         </div>
       </div>
 
-      {/* Modal Nuevo Comercio */}
       {showNuevoCliente && (
-        <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleCrearClienteRapido}
-            className="bg-white rounded-3xl max-w-md w-full p-5 space-y-3 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b pb-2">
-              <h3 className="font-bold text-slate-900 text-sm">
-                Alta Rápida de Comercio
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowNuevoCliente(false)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-2.5 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Nombre o Razón Social *
-                </label>
-                <input
-                  required
-                  value={nuevoCliente.nombre_fantasia}
-                  onChange={(e) =>
-                    setNuevoCliente({
-                      ...nuevoCliente,
-                      nombre_fantasia: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Zona
-                  </label>
-                  <input
-                    value={nuevoCliente.zona_reparto}
-                    onChange={(e) =>
-                      setNuevoCliente({
-                        ...nuevoCliente,
-                        zona_reparto: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Tope Crédito ($)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={nuevoCliente.credit_limit}
-                    onChange={(e) =>
-                      setNuevoCliente({
-                        ...nuevoCliente,
-                        credit_limit: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2 border-t">
-              <button
-                type="button"
-                onClick={() => setShowNuevoCliente(false)}
-                className="px-3.5 py-2 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={guardandoCliente}
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
-              >
-                {guardandoCliente ? "Guardando..." : "Guardar"}
-              </button>
-            </div>
-          </form>
-        </div>
+        <FormularioComercio completo={esAdmin(user?.role)} onGuardado={comercioCreado} onCerrar={() => setShowNuevoCliente(false)} />
       )}
 
       {/* Modal Editar Tope */}

@@ -6,7 +6,7 @@ class ClienteService {
     let sql = `
     SELECT c.id, c.codigo_interno, c.nombre_fantasia, c.razon_social, c.cuit, c.telefono,
            c.direccion, c.zona_reparto, c.lista_precio_default, c.credit_limit,
-           c.current_balance, c.web_access_enabled, c.is_active,
+           c.current_balance, c.web_access_enabled, c.is_active, c.web_pin_hash IS NOT NULL AS tiene_pin,
            COALESCE((
              SELECT SUM(p.total)
              FROM pedidos p

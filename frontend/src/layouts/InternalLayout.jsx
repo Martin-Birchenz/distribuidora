@@ -10,6 +10,7 @@ import {
   Factory,
   History,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   Menu,
   Package,
@@ -23,6 +24,7 @@ import {
   CreditCard,
   FileText,
   Settings,
+  Store,
   ShoppingCart,
   Truck,
   Users,
@@ -43,6 +45,8 @@ import { useBandejaPedidos } from "../hooks/useBandejaPedidos";
 import { MarcaIcono, MarcaLogo } from "../components/Marca";
 import BuscadorRapido from "../components/BuscadorRapido";
 import { PanelAvisos } from "../components/Avisos";
+import GuiaPasos from "../components/GuiaPasos";
+import { GUIAS } from "../utils/guias";
 import AsistenteChat from "../components/AsistenteChat";
 import AvisoSuscripcion from "../components/AvisoSuscripcion";
 import { useAvisos } from "../hooks/useAvisos";
@@ -59,6 +63,7 @@ const GRUPOS = [
       { id: "preventa", to: "/app/preventa", label: "Tomar pedido", icono: ShoppingCart },
       { id: "presupuestos", to: "/app/presupuestos", label: "Presupuestos", icono: FileText },
       { id: "pedidos", to: "/app/pedidos", label: "Pedidos", icono: ClipboardList },
+      { id: "comercios", to: "/app/comercios", label: "Comercios", icono: Store },
       { id: "precios", to: "/app/precios", label: "Precios y promos", icono: BadgePercent },
     ],
   },
@@ -139,7 +144,7 @@ function useEnLinea() {
 const esMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "");
 
 /** Contenido de la barra: se usa fija en escritorio y como cajón en el celular. */
-function ContenidoBarra({ grupos, colapsada, puedeVender, pendientes, onNavegar, onBuscar, user, onSalir, onVolverSuperAdmin, avisos, onAvisos }) {
+function ContenidoBarra({ grupos, colapsada, puedeVender, pendientes, onNavegar, onBuscar, user, onSalir, onVolverSuperAdmin, avisos, onAvisos, onGuia }) {
   const claseItem = ({ isActive }) =>
     `group relative flex items-center gap-3 h-9 rounded-[3px] text-[13.5px] transition-colors ${
       colapsada ? "justify-center px-0" : "px-2.5"
@@ -228,6 +233,19 @@ function ContenidoBarra({ grupos, colapsada, puedeVender, pendientes, onNavegar,
             {avisos.total ? `${avisos.total} avisos, ${avisos.pendientes} para resolver` : "sin avisos"}
           </span>
         </button>
+        {onGuia && (
+          <button
+            type="button"
+            onClick={onGuia}
+            title="Paso a paso de esta pantalla"
+            className={`w-full flex items-center gap-2 h-9 rounded-[3px] border border-[#2F353D] text-[#B5BBC3] hover:text-white hover:border-[#4A515B] text-[13px] cursor-pointer ${
+              colapsada ? "justify-center" : "px-2.5"
+            }`}
+          >
+            <ListChecks className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className={colapsada ? "sr-only" : ""}>Paso a paso</span>
+          </button>
+        )}
       </div>
 
       {/* Secciones */}
@@ -351,6 +369,7 @@ export default function InternalLayout() {
   const bandeja = useBandejaPedidos(user, { onEnviados: alEnviar });
   const avisos = useAvisos(Boolean(user?.distribuidoraId || user?.role !== "SUPERADMIN"));
   const [panelAvisos, setPanelAvisos] = useState(false);
+  const [guia, setGuia] = useState(false);
   const esSuperAdminSinTenant = user?.role === "SUPERADMIN" && !user?.distribuidoraId;
 
   const grupos = GRUPOS.map((g) => ({ ...g, items: g.items.filter((m) => puedeVerSeccion(user, m.id)) })).filter(
@@ -440,6 +459,10 @@ export default function InternalLayout() {
       setCajon(false);
       setPanelAvisos(true);
     },
+    onGuia: actual && GUIAS[actual.id] ? () => {
+      setCajon(false);
+      setGuia(true);
+    } : null,
   };
 
   return (
@@ -476,6 +499,11 @@ export default function InternalLayout() {
         <span className="font-['Archivo_Narrow'] uppercase tracking-[0.06em] text-[14px] font-bold truncate flex-1">
           {actual?.label || "Gestor Mayorista"}
         </span>
+        {props.onGuia && (
+          <button type="button" onClick={props.onGuia} className="p-2 rounded hover:bg-[#22262B] cursor-pointer" aria-label="Paso a paso de esta pantalla">
+            <ListChecks className="w-5 h-5" />
+          </button>
+        )}
         <button type="button" onClick={() => setBuscador(true)} className="p-2 rounded hover:bg-[#22262B] cursor-pointer" aria-label="Buscar">
           <Search className="w-5 h-5" />
         </button>
@@ -547,6 +575,7 @@ export default function InternalLayout() {
       </div>
 
       {!esSuperAdminSinTenant && esAdmin(user?.role) && tieneIA(user) && <AsistenteChat />}
+      {guia && props.onGuia && <GuiaPasos seccion={actual} secciones={secciones} onCerrar={() => setGuia(false)} />}
       {panelAvisos && <PanelAvisos avisos={avisos.avisos} onCerrar={() => setPanelAvisos(false)} onRecargar={avisos.recargar} />}
       {buscador && <BuscadorRapido onCerrar={() => setBuscador(false)} secciones={secciones} acciones={acciones} />}
     </div>

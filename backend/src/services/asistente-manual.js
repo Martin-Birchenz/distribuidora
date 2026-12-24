@@ -3,6 +3,8 @@ module.exports = `
 Menú (barra de la izquierda; en el celular, el botón de las tres rayas):
 - Tablero: resumen del día, primeros pasos y avisos.
 - Ventas → Tomar pedido: elegir comercio, sumar artículos y confirmar. También con el botón "Nuevo pedido" (F2). Funciona sin señal: se envía solo al volver internet.
+- Ventas → Comercios (solo Administración): lista de clientes. "Nuevo comercio" para sumar uno, "Editar" para corregir datos, lista de precios, tope de crédito o darle acceso al portal con un PIN, y "Cargar desde Excel" para subir muchos juntos con su saldo.
+- En cada pantalla, "Paso a paso" (en el menú; en el celular, el ícono de lista de arriba) explica qué hacer en orden.
 - Ventas → Presupuestos: armar un presupuesto, mandarlo y pasarlo a pedido.
 - Ventas → Pedidos: ver, aprobar los que pasan el tope de crédito, preparar, anular y registrar devoluciones.
 - Ventas → Precios y promos: aumentos por porcentaje, promociones y costos en dólares.

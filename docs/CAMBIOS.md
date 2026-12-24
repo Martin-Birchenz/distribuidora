@@ -637,3 +637,13 @@ Sin migración. Variable opcional `BCRA_API_URL` (vacía = api.bcra.gob.ar; `off
 | Cuentas y cobros → lápiz del comercio (tope de crédito) → consultar por CUIT sus deudas y cheques rechazados. Solo Administración. El resultado no se guarda; la consulta queda en la auditoría. | `services/bcra.service.js`, `ConsultaBcra.jsx` |
 | Si el comercio no tenía CUIT (o estaba mal), el que se escribe queda guardado: sirve también para facturarle. | `services/bcra.service.js` |
 | Si el BCRA no responde se avisa: nunca se muestra como "sin deudas". | `services/bcra.service.js` |
+
+## Etapa 40: comercios, guías y respaldo (rama `mejora/etapa-40-comercios`)
+
+Sin migraciones ni variables nuevas.
+
+- **Ventas → Comercios** (Administración): lista, alta y edición de todos los datos, tope, lista de precios y acceso al portal con PIN. Preventa usa el mismo formulario (`FormularioComercio.jsx`).
+- **Cargar desde Excel**: `POST /internal/clientes/importar` y plantilla en `GET /internal/clientes/plantilla-excel`. Solo agrega: si ya hay un comercio con el mismo código, o con el mismo nombre y dirección, lo saltea. Con una fila mal no guarda nada. Un CUIT inválido queda vacío y se avisa en qué fila.
+- **Paso a paso** en cada pantalla (`utils/guias.js`): botón en el menú y, en el celular, ícono arriba. Al cambiar una pantalla hay que actualizar su guía.
+- **Respaldo**: `node scripts/backup-db.js` desde `backend` (ver `backend/scripts/RESPALDO.md`). La carpeta `backups/` queda fuera de Git.
+- `.gitignore`: `*.log*.pem` estaba en una sola línea y no excluía ni los `.log` ni los `.pem`; se separaron.
