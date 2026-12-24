@@ -1,4 +1,5 @@
 const { ZodError } = require("zod");
+const { avisarError } = require("../services/alertas.service");
 
 const errorHandler = (err, req, res, next) => {
   const timestamp = new Date().toISOString();
@@ -77,6 +78,8 @@ const errorHandler = (err, req, res, next) => {
 
   if (!err.statusCode || statusCode === 500) {
     console.error(`[Server Error] ${req.method} ${req.originalUrl}:`, err);
+    // La ruta sin valores: la dirección completa puede traer datos o enlaces firmados
+    avisarError(`${req.method} ${req.route?.path || "ruta sin identificar"}`, err);
   }
 
   const body = { success: false, message, timestamp };

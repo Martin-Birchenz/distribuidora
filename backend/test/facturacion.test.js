@@ -86,7 +86,7 @@ function escenario({ config = CONFIG } = {}) {
     return { insertId: f.id };
   });
   h.db.on(/^SELECT \* FROM facturas_arca WHERE id = \? AND distribuidora_id = \?/, (params) => facturas.filter((f) => f.id === params[0]));
-  h.db.on(/SELECT id FROM facturas_arca WHERE asociada_id = \?/, (params) => facturas.filter((f) => f.asociada_id === params[0]));
+  h.db.on(/SELECT items, total FROM facturas_arca WHERE asociada_id = \?/, (params) => facturas.filter((f) => f.asociada_id === params[0]));
   h.db.on(/SELECT numero_pedido, condicion_pago FROM pedidos/, [{ numero_pedido: "P-000012", condicion_pago: "CUENTA_CORRIENTE" }]);
 }
 beforeEach(() => escenario());
@@ -180,6 +180,44 @@ test("no se factura dos veces el mismo pedido; la nota de crédito anula la fact
   assert.equal(nc.cbte_tipo, 3);
   assert.match(xmlCAE(), /<CbtesAsoc><CbteAsoc><Tipo>1<\/Tipo><PtoVta>3<\/PtoVta><Nro>42<\/Nro><Cuit>30714567892<\/Cuit>/);
   await assert.rejects(() => facturacion.notaCredito(1, 4, 500), /ya tiene una nota de crédito/);
+});
+
+test("nota de crédito parcial: acredita lo elegido, no se pasa de lo facturado y la última cierra exacto", async () => {
+  await facturacion.facturarPedido(1, 4, 12);
+  // Un renglón de 3 que no divide justo: 100 / 3
+  Object.assign(facturas[0], { total: 9170, items: JSON.stringify([
+    { sku: "A", descripcion: "Fideos", cantidad: 3, precio_unitario: 33.33, subtotal: 100, alicuota: 21 },
+    { sku: "B", descripcion: "Leche", cantidad: 1, precio_unitario: 9070, subtotal: 9070, alicuota: 10.5 },
+  ]) });
+  const token = h.staffToken("ADMIN");
+  const nc = (items) => h.request("POST", "/internal/facturacion/500/nota-credito", { token, body: items && { items } });
+
+  arcaSimulado();
+  const uno = await nc([{ renglon: 0, cantidad: 2 }]);
+  assert.equal(uno.status, 200, JSON.stringify(uno.body));
+  assert.equal(uno.body.data.total, 66.67);
+  assert.match(xmlCAE(), /<ImpTotal>66.67<\/ImpTotal>.*<ImpNeto>55.10<\/ImpNeto>.*<ImpIVA>11.57<\/ImpIVA>/);
+  assert.match(xmlCAE(), /<CbtesAsoc>.*<Nro>42<\/Nro>/);
+
+  for (const [items, msj] of [
+    [[{ renglon: 0, cantidad: 2 }], /De "Fideos" quedan 1 para acreditar/],
+    [[{ renglon: 9, cantidad: 1 }], /no está en la factura/],
+    [[{ renglon: 1, cantidad: 1 }, { renglon: 1, cantidad: 1 }], /repetido/],
+    [[{ renglon: 1, cantidad: -1 }], /inválidos/],
+    [[], /Elegí qué se devuelve/],
+  ]) {
+    const r = await nc(items);
+    assert.equal(r.status, 400, JSON.stringify(items));
+    assert.match(r.body.message, msj);
+  }
+  const queda = (await h.request("GET", "/internal/facturacion/500/acreditable", { token })).body.data;
+  assert.deepEqual(queda.renglones.map((r) => [r.cantidad, r.subtotal]), [[1, 33.33], [1, 9070]]);
+
+  const resto = await nc();
+  assert.equal(resto.body.data.total, 9103.33);
+  assert.equal(Math.round((66.67 + 9103.33) * 100) / 100, facturas[0].total);
+  assert.equal((await nc()).status, 409);
+  assert.equal((await h.request("POST", "/internal/facturacion/500/nota-credito", { token: h.staffToken("PREVENTISTA") })).status, 403);
 });
 
 test("libro IVA del mes: notas de crédito en negativo y columnas por alícuota", async () => {
