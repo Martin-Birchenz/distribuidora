@@ -6,7 +6,7 @@ Menú (barra de la izquierda; en el celular, el botón de las tres rayas):
 - Ventas → Presupuestos: armar un presupuesto, mandarlo y pasarlo a pedido.
 - Ventas → Pedidos: ver, aprobar los que pasan el tope de crédito, preparar, anular y registrar devoluciones.
 - Ventas → Precios y promos: aumentos por porcentaje, promociones y costos en dólares.
-- Finanzas → Cuentas y cobros: cuánto debe cada comercio, registrar un cobro (efectivo, transferencia o cheque), estado de cuenta en PDF, tope de crédito. En "Deuda por antigüedad" se manda el recordatorio por WhatsApp. Si Mercado Pago está conectado, al elegir un comercio aparece "Cobrar con Mercado Pago" para mandarle un link; el pago se anota solo.
+- Finanzas → Cuentas y cobros: cuánto debe cada comercio, registrar un cobro (efectivo, transferencia o cheque), estado de cuenta en PDF. Con el lápiz de cada comercio se cambia el tope de crédito y se consultan sus deudas y cheques rechazados en el BCRA. En "Deuda por antigüedad" se manda el recordatorio por WhatsApp. Si Mercado Pago está conectado, al elegir un comercio aparece "Cobrar con Mercado Pago" para mandarle un link; el pago se anota solo.
 - Finanzas → Cheques: cartera, depositar, endosar y rechazados.
 - Finanzas → Banco: subir el extracto y conciliar transferencias.
 - Finanzas → Caja y gastos: abrir y cerrar la caja, cargar gastos.
