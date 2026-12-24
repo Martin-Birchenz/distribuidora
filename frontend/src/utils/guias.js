@@ -2,7 +2,7 @@
 export const GUIAS = {
   tablero: {
     para: "Ver cómo viene el día y qué hay para resolver.",
-    pasos: ["Mirá «Primeros pasos»: te dice qué falta para arrancar.", "Revisá las ventas y los pedidos que esperan tu aprobación.", "Abrí «Avisos del día» para ver lo pendiente y tocá cada aviso para resolverlo."],
+    pasos: ["Mirá «Primeros pasos»: te dice qué falta para arrancar.", "Revisá las ventas y los pedidos que esperan tu aprobación.", "Abrí «Avisos del día» para ver lo pendiente y tocá cada aviso para resolverlo.", "Tocá el título de una sección para abrirla o cerrarla: queda como la dejaste."],
     siguiente: ["pedidos", "cuentas-corrientes"],
   },
   preventa: {

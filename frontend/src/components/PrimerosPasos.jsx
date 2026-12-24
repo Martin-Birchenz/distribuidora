@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../config/api";
 import { useAuth } from "../context/AuthContext";
+import { Desplegable } from "./ui";
 
 /** Checklist de alta: se calcula con los datos reales y desaparece al completarse. */
 export function PrimerosPasos() {
@@ -36,14 +37,9 @@ export function PrimerosPasos() {
   };
 
   return (
-    <section className="bg-white border border-slate-300 border-l-4 border-l-indigo-600">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
-        <div>
-          <h2 className="font-['Archivo_Narrow'] uppercase tracking-[0.04em] font-bold text-slate-900">Primeros pasos</h2>
-          <p className="text-xs text-slate-500">
-            {estado.hechos} de {estado.total} listos. Con esto el sistema queda andando.
-          </p>
-        </div>
+    <Desplegable clave="primeros-pasos" titulo="Primeros pasos" resumen={`${estado.hechos} de ${estado.total} listos`} className="border-l-4 border-l-indigo-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4">
+        <p className="text-xs text-slate-500">Con esto el sistema queda andando.</p>
         <div className="flex items-center gap-3">
           <div className="h-1.5 w-32 bg-slate-200" aria-hidden="true">
             <div className="h-1.5 bg-indigo-600" style={{ width: `${estado.porcentaje}%` }} />
@@ -81,7 +77,7 @@ export function PrimerosPasos() {
           </li>
         ))}
       </ol>
-    </section>
+    </Desplegable>
   );
 }
 
@@ -135,25 +131,28 @@ export function VencimientosProveedores() {
   const fmt = (n) => Number(n).toLocaleString("es-AR", { maximumFractionDigits: 0 });
   const filas = [...v.vencidas, ...v.proximas].slice(0, 5);
   return (
-    <section className={`bg-white border border-slate-300 border-l-4 ${v.vencidas.length ? "border-l-amber-600" : "border-l-slate-500"}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
-        <h2 className="font-['Archivo_Narrow'] uppercase tracking-[0.04em] font-bold text-slate-900">Pagos a proveedores</h2>
-        <Link to="/app/proveedores" className="text-xs font-semibold text-indigo-700 hover:underline">
-          Ver proveedores →
-        </Link>
-      </div>
-      <p className="px-4 text-sm text-slate-700">
-        {v.vencidas.length > 0 && (
-          <>
-            Vencido: <strong className="cifra text-amber-800">$ {fmt(v.total_vencido)}</strong>.{" "}
-          </>
-        )}
-        {v.proximas.length > 0 && (
-          <>
-            Vence esta semana: <strong className="cifra">$ {fmt(v.total_proximo)}</strong>.
-          </>
-        )}
-      </p>
+    <Desplegable
+      clave="pagos-proveedores"
+      titulo="Pagos a proveedores"
+      className={`border-l-4 ${v.vencidas.length ? "border-l-amber-600" : "border-l-slate-500"}`}
+      resumen={
+        <>
+          {v.vencidas.length > 0 && (
+            <>
+              Vencido: <strong className="cifra text-amber-800">$ {fmt(v.total_vencido)}</strong>.{" "}
+            </>
+          )}
+          {v.proximas.length > 0 && (
+            <>
+              Vence esta semana: <strong className="cifra">$ {fmt(v.total_proximo)}</strong>.
+            </>
+          )}
+        </>
+      }
+    >
+      <Link to="/app/proveedores" className="inline-block px-4 text-xs font-semibold text-indigo-700 hover:underline">
+        Ver proveedores →
+      </Link>
       <ul className="mt-2 border-t border-slate-200 divide-y divide-slate-200">
         {filas.map((c) => (
           <li key={c.id} className="flex items-center gap-3 px-4 py-1.5 text-sm">
@@ -167,6 +166,6 @@ export function VencimientosProveedores() {
           </li>
         ))}
       </ul>
-    </section>
+    </Desplegable>
   );
 }
