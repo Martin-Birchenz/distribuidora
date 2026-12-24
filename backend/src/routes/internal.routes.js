@@ -219,6 +219,8 @@ router.post(
 
 // Comercios Clientes
 router.get("/clientes", clienteController.listar);
+router.get("/clientes/plantilla-excel", requireRole("SUPERADMIN", "ADMIN"), clienteController.plantillaExcel);
+router.post("/clientes/importar", requireRole("SUPERADMIN", "ADMIN"), upload.single("file"), clienteController.importarExcel);
 router.post(
   "/clientes",
   requireRole("SUPERADMIN", "ADMIN", "PREVENTISTA"),

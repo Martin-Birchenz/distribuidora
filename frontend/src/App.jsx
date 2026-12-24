@@ -52,6 +52,7 @@ const RentabilidadPage = lazy(() =>
 const ConciliacionPage = lazy(
   () => import("./pages/internal/ConciliacionPage"),
 );
+const ComerciosPage = lazy(() => import("./pages/internal/ComerciosPage"));
 const CatalogoPage = lazy(() => import("./pages/internal/CatalogoPage"));
 const CuentasCorrientesPage = lazy(
   () => import("./pages/internal/CuentasCorrientesPage"),
@@ -196,6 +197,14 @@ export default function App() {
                   element={
                     <Seccion id="suscripcion">
                       <SuscripcionPage />
+                    </Seccion>
+                  }
+                />
+                <Route
+                  path="comercios"
+                  element={
+                    <Seccion id="comercios">
+                      <ComerciosPage />
                     </Seccion>
                   }
                 />

@@ -1,5 +1,7 @@
 const clienteService = require("../services/cliente.service");
 const { sendSuccess } = require("../middlewares/response.middleware");
+const importarComercios = require("../services/importarComercios.service");
+const { escribirXlsx } = require("../utils/planilla");
 const { auditar } = require("../services/audit.service");
 
 class ClienteController {
@@ -32,6 +34,23 @@ class ClienteController {
       return sendSuccess(res, data, "Comercio cliente registrado", 201);
     } catch (error) {
       next(error);
+    }
+  }
+
+  plantillaExcel(req, res) {
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", 'attachment; filename="plantilla_comercios.xlsx"');
+    return res.send(escribirXlsx(importarComercios.PLANTILLA, "Comercios"));
+  }
+
+  async importarExcel(req, res, next) {
+    try {
+      if (!req.file) throw Object.assign(new Error("Adjuntá un archivo Excel (.xlsx) o .csv"), { statusCode: 400 });
+      const data = await importarComercios.importar(req.distribuidoraId, req.user.userId, req.file.buffer, req.file.originalname);
+      auditar(req, "IMPORTACION_EXCEL", "cliente_comercio", null, `Excel "${req.file.originalname}": ${data.creados} comercios nuevos`);
+      return sendSuccess(res, data, `${data.creados} comercios cargados`);
+    } catch (error) {
+      return next(error);
     }
   }
 
