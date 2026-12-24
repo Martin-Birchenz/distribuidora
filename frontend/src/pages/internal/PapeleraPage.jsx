@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import api from "../../config/api";
-import { AvisoMigracion, Encabezado } from "../../components/ui";
+import { Cargando, AvisoMigracion, Encabezado } from "../../components/ui";
 import { useToast } from "../../components/ToastProvider";
 import { esFaltaMigracion, btn } from "../../utils/estilos";
 import { fechaHora } from "../../utils/formato";
@@ -69,7 +69,7 @@ export default function PapeleraPage() {
             ))}
           </div>
           {!items ? (
-            <p className="text-sm text-slate-500">Cargando…</p>
+            <Cargando />
           ) : lista.length === 0 ? (
             <div className="bg-white border border-slate-300 p-5 text-sm text-slate-600">La papelera está vacía.</div>
           ) : (

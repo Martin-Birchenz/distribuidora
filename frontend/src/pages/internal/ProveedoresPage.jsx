@@ -4,7 +4,7 @@ import { Plus, Upload, Link2, RefreshCw, Wallet, ShoppingCart, MessageCircle } f
 import api from "../../config/api";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
-import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
+import { Cargando, AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import BuscarArticulo from "../../components/BuscarArticulo";
 import { eliminarConDeshacer } from "../../utils/papelera";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
@@ -326,7 +326,7 @@ function ActualizarCostos({ proveedor, onListo, onCerrar }) {
         )}
       </div>
       {!vista ? (
-        <p className="text-sm text-slate-500">Calculando…</p>
+        <Cargando texto="Calculando…" />
       ) : vista.filas.length === 0 ? (
         <p className="text-sm text-slate-700">Los costos de los artículos vinculados ya están al día con esta lista.</p>
       ) : (
@@ -420,7 +420,7 @@ function VincularArticulos({ proveedor, onListo, onCerrar }) {
       }
     >
       {!datos ? (
-        <p className="text-sm text-slate-500">Buscando coincidencias…</p>
+        <Cargando texto="Buscando coincidencias…" />
       ) : datos.sugerencias.length === 0 ? (
         <p className="text-sm text-slate-700">
           No encontré coincidencias claras. Podés vincular a mano desde la lista: buscá el renglón y tocá “Vincular”.
@@ -874,7 +874,7 @@ export default function ProveedoresPage() {
       </Encabezado>
 
       {cargando ? (
-        <p className="text-sm text-slate-500">Cargando…</p>
+        <Cargando />
       ) : proveedores.length === 0 ? (
         <div className="border border-dashed border-slate-300 bg-white p-8 text-center space-y-2">
           <p className="text-sm text-slate-700">Cargá tus proveedores para registrar compras, subir sus listas de precios y saber cuánto les debés.</p>

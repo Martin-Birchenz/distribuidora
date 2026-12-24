@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import api from "../../config/api.js";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
-import { Encabezado, EstadoPedido } from "../../components/ui";
+import { Cargando, Encabezado, EstadoPedido } from "../../components/ui";
 import { btn } from "../../utils/estilos";
 import { importe, CONDICION_PAGO } from "../../utils/formato";
 import { esAdmin } from "../../utils/roles";
@@ -555,7 +555,7 @@ export default function CamionesPage() {
       </div>
 
       {cargando ? (
-        <p className="text-sm text-slate-500">Cargando…</p>
+        <Cargando />
       ) : datos.camiones.length === 0 ? (
         <div className="border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
           No hay camiones con pedidos abiertos. Asigná camión a los pedidos

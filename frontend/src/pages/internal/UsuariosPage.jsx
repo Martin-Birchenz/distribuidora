@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { UserPlus, Users, KeyRound, Pencil, X, ShieldCheck } from "lucide-react";
-import { Dialogo } from "../../components/ui";
+import { Cargando, Dialogo } from "../../components/ui";
 import { esFaltaMigracion } from "../../utils/estilos";
 import api from "../../config/api";
 import { useAuth } from "../../context/AuthContext";
@@ -371,7 +371,7 @@ function DialogoPermisos({ usuario, onCerrar }) {
       }
     >
       {!datos ? (
-        <p className="text-sm text-slate-500">Cargando…</p>
+        <Cargando />
       ) : (
         <div className="space-y-1 text-sm">
           {!datos.habilitado && (

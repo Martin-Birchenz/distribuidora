@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
-import { AvisoMigracion, Dialogo, Encabezado, MenuMas } from "../../components/ui";
+import { Cargando, AvisoMigracion, Dialogo, Encabezado, MenuMas } from "../../components/ui";
 import CargaCheques from "../../components/CargaCheques";
 import { chequeVacio, chequesCompletos, chequesIncompletos, totalCheques } from "../../utils/cheques";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
@@ -240,7 +240,7 @@ export default function ChequesPage() {
             {cargando && lista.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-8 text-center text-slate-500">
-                  Cargando…
+                  <Cargando />
                 </td>
               </tr>
             ) : lista.length === 0 ? (

@@ -18,6 +18,7 @@ import {
 import api from "../../config/api";
 import { precioRenglon, proximaEscala, promosDe } from "../../utils/promos";
 import { useToast } from "../../components/ToastProvider";
+import { Cargando } from "../../components/ui";
 
 const SESION_HORAS = 23; // el token del comercio dura 24 h en el backend
 
@@ -497,7 +498,7 @@ export default function PublicB2BCatalog() {
         )}
         {loading ? (
           <div className="text-center py-16 text-sm text-slate-400">
-            Cargando catálogo disponible...
+            <Cargando texto="Cargando catálogo disponible…" />
           </div>
         ) : productosFiltrados.length === 0 ? (
           <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-2">

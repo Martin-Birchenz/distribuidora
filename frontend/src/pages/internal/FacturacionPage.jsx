@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { CheckCircle2, Circle, Download, FileText } from "lucide-react";
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
-import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
+import { Cargando, AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
 import { importe, fechaCorta, fechaDia } from "../../utils/formato";
 import { abrirPdf } from "../../utils/documentos";
@@ -220,7 +220,7 @@ function Comprobantes() {
             {cargando ? (
               <tr>
                 <td colSpan={7} className="py-8 text-center text-slate-500">
-                  Cargando…
+                  <Cargando />
                 </td>
               </tr>
             ) : filas.length === 0 ? (
@@ -339,7 +339,7 @@ function Pendientes({ onCambio }) {
             {cargando ? (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-slate-500">
-                  Cargando…
+                  <Cargando />
                 </td>
               </tr>
             ) : filas.length === 0 ? (
@@ -429,7 +429,7 @@ function ConfigurarArca({ onCambio }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!c || !f) return <p className="text-sm text-slate-500">Cargando…</p>;
+  if (!c || !f) return <Cargando />;
 
   const guardar = (e) => {
     e.preventDefault();
@@ -603,7 +603,7 @@ export default function FacturacionPage() {
   }, [version]);
 
   if (faltaMigracion) return <AvisoMigracion mensaje={faltaMigracion} />;
-  if (!config) return <p className="text-sm text-slate-500">Cargando…</p>;
+  if (!config) return <Cargando />;
 
   const lista = config.faltantes.length === 0;
   const pestana = params.get("p") || (lista ? "pendientes" : "config");

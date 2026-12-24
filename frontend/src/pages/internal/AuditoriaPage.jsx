@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../config/api";
-import { Encabezado } from "../../components/ui";
+import { Cargando, Encabezado } from "../../components/ui";
 import { useToast } from "../../components/ToastProvider";
 import { btn } from "../../utils/estilos";
 import { fechaHora } from "../../utils/formato";
@@ -64,7 +64,7 @@ export default function AuditoriaPage({ central = false }) {
         </label>
       </div>
       {!items ? (
-        <p className="text-sm text-slate-500">Cargando…</p>
+        <Cargando />
       ) : items.length === 0 ? (
         <div className="bg-white border border-slate-300 p-5 text-sm text-slate-600">No hay movimientos con esos filtros.</div>
       ) : (

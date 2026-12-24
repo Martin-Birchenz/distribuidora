@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MessageCircleQuestion, Send, X } from "lucide-react";
 import api from "../config/api";
 import { btn } from "../utils/estilos";
+import { Cargando } from "./ui";
 
 const SUGERENCIAS = [
   "¿Quién me debe más plata?",
@@ -96,7 +97,7 @@ export default function AsistenteChat() {
             {m.texto}
           </p>
         ))}
-        {enviando && <p className="text-slate-500">Pensando…</p>}
+        {enviando && <Cargando texto="Pensando…" />}
         <div ref={fin} />
       </div>
       <form

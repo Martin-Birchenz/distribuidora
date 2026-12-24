@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { cifraPesos } from "../../utils/formato";
 import { Link, useOutletContext } from "react-router-dom";
-import { Desplegable } from "../../components/ui";
+import { Cargando, Desplegable } from "../../components/ui";
 import { ListaAvisos } from "../../components/Avisos";
 import api from "../../config/api.js";
 import { PrimerosPasos, VencimientosProveedores } from "../../components/PrimerosPasos";
@@ -26,7 +26,7 @@ export default function DashboardPage() {
 
   if (loading)
     return (
-      <p className="text-xs text-slate-500">Cargando tablero ejecutivo...</p>
+      <Cargando texto="Cargando tablero ejecutivo…" />
     );
   if (!data)
     return (

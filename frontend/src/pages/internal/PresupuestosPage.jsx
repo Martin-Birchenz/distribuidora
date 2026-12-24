@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FileText, MessageCircle, Plus, Search, Trash2, ShoppingCart } from "lucide-react";
 import api from "../../config/api";
-import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
+import { Cargando, AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import { useToast } from "../../components/ToastProvider";
 import BuscarArticulo from "../../components/BuscarArticulo";
 import { importe, LISTA_PRECIO } from "../../utils/formato";
@@ -115,7 +115,7 @@ export default function PresupuestosPage() {
       </div>
 
       {!datos ? (
-        <p className="text-sm text-slate-500">Cargando…</p>
+        <Cargando />
       ) : datos.presupuestos.length === 0 ? (
         <div className="bg-white border border-slate-300 p-6 text-sm text-slate-600">
           No hay presupuestos {filtro ? `en "${FILTROS.find(([k]) => k === filtro)?.[1].toLowerCase()}"` : "todavía"}.{" "}

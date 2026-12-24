@@ -7,6 +7,7 @@ import DevolucionEnvases from "../../components/DevolucionEnvases";
 import { chequeVacio, chequesCompletos, chequesIncompletos, totalCheques } from "../../utils/cheques";
 import { CONDICION_PAGO, cifraPesos } from "../../utils/formato";
 import { useToast } from "../../components/ToastProvider";
+import { Cargando } from "../../components/ui";
 
 const fmt = (n) => `$${cifraPesos(Number(n || 0))}`;
 
@@ -249,7 +250,7 @@ export default function HojaRutaPage() {
       </div>
 
       {loading ? (
-        <p className="text-xs text-slate-500">Cargando recorrido...</p>
+        <Cargando texto="Cargando recorrido…" />
       ) : zonas.length === 0 ? (
         <div className="bg-white p-6 rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
           No hay pedidos pendientes de entrega en ruta.

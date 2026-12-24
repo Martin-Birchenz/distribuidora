@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import api from "../../config/api";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
-import { Encabezado } from "../../components/ui";
+import { Cargando, Encabezado } from "../../components/ui";
 import { btn } from "../../utils/estilos";
 import { importe } from "../../utils/formato";
 import { esAdmin } from "../../utils/roles";
@@ -276,7 +276,7 @@ function PestanaReposicion() {
       </form>
 
       {cargando && !r ? (
-        <p className="text-sm text-slate-500">Calculando…</p>
+        <Cargando texto="Calculando…" />
       ) : r && r.sugerencias.length === 0 ? (
         <div className="border border-slate-300 bg-white p-6 text-center text-sm text-slate-700">
           Con estos parámetros no hace falta reponer nada.

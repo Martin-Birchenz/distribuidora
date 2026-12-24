@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Plus, Search, Undo2 } from "lucide-react";
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
-import { AvisoMigracion, Dialogo, Encabezado, MenuMas } from "../../components/ui";
+import { Cargando, AvisoMigracion, Dialogo, Encabezado, MenuMas } from "../../components/ui";
 import BuscarArticulo from "../../components/BuscarArticulo";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
 import { importe, fechaDia, fechaHora } from "../../utils/formato";
@@ -143,7 +143,7 @@ function Promociones() {
             {lista === null ? (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-slate-500">
-                  Cargando…
+                  <Cargando />
                 </td>
               </tr>
             ) : lista.length === 0 ? (
@@ -773,7 +773,7 @@ function Dolar() {
   };
 
   if (falta) return <AvisoMigracion mensaje={falta} />;
-  if (!datos) return <p className="text-sm text-slate-500">Cargando…</p>;
+  if (!datos) return <Cargando />;
   const sube = previa && previa.anterior ? ((previa.cotizacion / previa.anterior - 1) * 100).toFixed(1) : null;
   return (
     <div className="grid lg:grid-cols-[20rem_1fr] gap-4 items-start">

@@ -35,6 +35,7 @@ import { useAuth } from "../../context/AuthContext";
 import { usePermisos } from "../../hooks/usePermisos";
 import { useToast } from "../../components/ToastProvider";
 import { esAdmin, tieneIA, puedeVerSeccion } from "../../utils/roles";
+import { Cargando } from "../../components/ui";
 
 const precioSegunLista = (prod, lista) => {
   if (lista === "MINORISTA") return Number(prod.precio_minorista);
@@ -679,7 +680,7 @@ export default function PreventaPage() {
 
             {loading ? (
               <p className="text-xs text-slate-400 py-6 text-center">
-                Cargando productos...
+                <Cargando texto="Cargando productos…" />
               </p>
             ) : (
               <div className="max-h-96 overflow-y-auto divide-y divide-slate-100">

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Upload, CheckCircle2 } from "lucide-react";
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
-import { AvisoMigracion, Encabezado } from "../../components/ui";
+import { Cargando, AvisoMigracion, Encabezado } from "../../components/ui";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
 import { importe, pesos, fechaDia } from "../../utils/formato";
 
@@ -192,7 +192,7 @@ export default function ConciliacionPage() {
       </div>
 
       {cargando && filas.length === 0 ? (
-        <p className="text-sm text-slate-500 py-6 text-center">Cargando…</p>
+        <Cargando className="py-6 w-full justify-center" />
       ) : vista === "pendientes" ? (
         filas.length === 0 ? (
           <p className="text-sm text-slate-600 py-10 text-center bg-white border border-slate-300">

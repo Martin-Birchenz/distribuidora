@@ -20,7 +20,7 @@ import { useToast } from "../../components/ToastProvider";
 import { tieneIA } from "../../utils/roles";
 import { useAuth } from "../../context/AuthContext";
 import { esAdmin } from "../../utils/roles";
-import { Paginador, Dialogo } from "../../components/ui";
+import { Cargando, Paginador, Dialogo } from "../../components/ui";
 import EscanerCamara from "../../components/EscanerCamara";
 import { codigoInterno } from "../../utils/barras";
 import { abrirPdf } from "../../utils/documentos";
@@ -477,7 +477,7 @@ export default function CatalogoPage() {
               {loading ? (
                 <tr>
                   <td colSpan="5" className="py-8 text-center text-slate-400">
-                    Cargando productos...
+                    <Cargando texto="Cargando productos…" />
                   </td>
                 </tr>
               ) : productos.length === 0 ? (

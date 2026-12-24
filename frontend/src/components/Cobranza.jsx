@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MessageCircle, Pencil } from "lucide-react";
 import api from "../config/api";
 import { useToast } from "./ToastProvider";
-import { Dialogo } from "./ui";
+import { Cargando, Dialogo } from "./ui";
 import { importe } from "../utils/formato";
 import { enviarRecordatorio } from "../utils/documentos";
 import { esFaltaMigracion } from "../utils/estilos";
@@ -70,7 +70,7 @@ export default function CobranzaAntiguedad({ puedeEditarMensaje }) {
     }
   };
 
-  if (!datos) return <p className="text-sm text-slate-500">Cargando…</p>;
+  if (!datos) return <Cargando />;
   const t = datos.totales;
 
   return (
@@ -239,7 +239,7 @@ function EditarMensaje({ ejemplo, onCerrar }) {
       }
     >
       {!p ? (
-        <p className="text-sm text-slate-500">Cargando…</p>
+        <Cargando />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 text-sm">
           <label className="block">
