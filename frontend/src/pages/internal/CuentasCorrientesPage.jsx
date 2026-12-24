@@ -13,6 +13,7 @@ const TIPO_MOVIMIENTO = {
   AJUSTE_MANUAL: "Ajuste",
 };
 import { useToast } from "../../components/ToastProvider";
+import { CobrarConMercadoPago } from "../../components/MercadoPago";
 import CargaCheques from "../../components/CargaCheques";
 import { chequeVacio, chequesCompletos, chequesIncompletos, totalCheques } from "../../utils/cheques";
 import { useAuth } from "../../context/AuthContext";
@@ -318,6 +319,18 @@ function CobrosYSaldos() {
               Imputar Pago en Cuenta Corriente
             </button>
           </form>
+          {Number(comercioSeleccionado?.current_balance) > 0 && (
+            <CobrarConMercadoPago
+              key={`${comercioSeleccionado.id}-${comercioSeleccionado.current_balance}`}
+              comercio={comercioSeleccionado}
+              puedeConectar={puedeEditarTope}
+              onAcreditado={() => {
+                toast.success("Entró el pago de Mercado Pago y ya quedó anotado");
+                cargarResumen();
+                recargarMovimientos(clienteId);
+              }}
+            />
+          )}
         </div>
 
         {/* Saldos Deudores e Historial */}

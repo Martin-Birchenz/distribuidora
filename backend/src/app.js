@@ -80,6 +80,7 @@ app.get("/api/v1/health", (req, res) => {
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/superadmin", superadminRoutes);
 app.use("/api/v1/public/t/:slug", publicRoutes);
+app.use("/api/v1/public/mercadopago", require("./routes/mercadopago.routes").publicas);
 app.use("/api/v1/public/documentos", documentosRoutes);
 // Bot de WhatsApp (servidor a servidor, con BOT_API_KEY)
 app.use("/api/v1/bot/:distribuidoraId", botRoutes);

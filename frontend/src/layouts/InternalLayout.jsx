@@ -37,12 +37,13 @@ import {
   Landmark,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { puedeVer, puedeVerSeccion } from "../utils/roles";
+import { esAdmin, puedeVer, puedeVerSeccion, tieneIA } from "../utils/roles";
 import { useToast } from "../components/ToastProvider";
 import { useBandejaPedidos } from "../hooks/useBandejaPedidos";
 import { MarcaIcono, MarcaLogo } from "../components/Marca";
 import BuscadorRapido from "../components/BuscadorRapido";
 import { PanelAvisos } from "../components/Avisos";
+import AsistenteChat from "../components/AsistenteChat";
 import AvisoSuscripcion from "../components/AvisoSuscripcion";
 import { useAvisos } from "../hooks/useAvisos";
 
@@ -545,6 +546,7 @@ export default function InternalLayout() {
         </footer>
       </div>
 
+      {!esSuperAdminSinTenant && esAdmin(user?.role) && tieneIA(user) && <AsistenteChat />}
       {panelAvisos && <PanelAvisos avisos={avisos.avisos} onCerrar={() => setPanelAvisos(false)} onRecargar={avisos.recargar} />}
       {buscador && <BuscadorRapido onCerrar={() => setBuscador(false)} secciones={secciones} acciones={acciones} />}
     </div>
