@@ -627,3 +627,13 @@ Migración **024** (`024_mercadopago.sql`, no destructiva, se puede repetir). Va
 | Cuentas y cobros → elegir un comercio → link de pago por el saldo o una parte, para mandar por WhatsApp (vale 7 días). | `routes/mercadopago.routes.js`, `CuentasCorrientesPage.jsx` |
 | Cuando el comercio paga, el cobro se anota solo, una única vez, por aviso de Mercado Pago o al abrir la cuenta. | `services/mercadopago.service.js` |
 | No incluido: devoluciones y comisiones de Mercado Pago (se cargan a mano). Si la distribuidora se desconecta, los links ya enviados se pueden pagar pero no se anotan solos. | — |
+
+## Etapa 39: situación del comercio en el BCRA (rama `mejora/etapa-39-bcra`)
+
+Sin migración. Variable opcional `BCRA_API_URL` (vacía = api.bcra.gob.ar; `off` = apagada). **Pendiente:** el aviso legal del BCRA pide autorización previa para usos comerciales de sus contenidos (https://www.bcra.gob.ar/aviso-legal/).
+
+| Cambio | Archivo(s) |
+|---|---|
+| Cuentas y cobros → lápiz del comercio (tope de crédito) → consultar por CUIT sus deudas y cheques rechazados. Solo Administración. El resultado no se guarda; la consulta queda en la auditoría. | `services/bcra.service.js`, `ConsultaBcra.jsx` |
+| Si el comercio no tenía CUIT (o estaba mal), el que se escribe queda guardado: sirve también para facturarle. | `services/bcra.service.js` |
+| Si el BCRA no responde se avisa: nunca se muestra como "sin deudas". | `services/bcra.service.js` |

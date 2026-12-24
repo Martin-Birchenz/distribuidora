@@ -126,7 +126,7 @@ class CuentaCorrienteService {
 
   async resumenSaldosDeudores(distribuidoraId) {
     const [rows] = await pool.query(
-      `SELECT c.id, c.nombre_fantasia, c.zona_reparto, c.telefono, c.credit_limit, c.current_balance,
+      `SELECT c.id, c.nombre_fantasia, c.cuit, c.zona_reparto, c.telefono, c.credit_limit, c.current_balance,
             COALESCE((
               SELECT SUM(p.total)
               FROM pedidos p

@@ -630,6 +630,18 @@ router.post("/reparto/ordenar", requireRole("SUPERADMIN", "ADMIN", "DEPOSITO", "
     next(error);
   }
 });
+// POST porque puede guardar el CUIT que se escribió para consultar
+router.post("/clientes/:id/bcra", requireRole("SUPERADMIN", "ADMIN"), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ success: false, message: "Comercio inválido" });
+    const r = await require("../services/bcra.service").consultar(req.distribuidoraId, id, req.body?.cuit);
+    auditar(req, "BCRA_CONSULTA", "cliente_comercio", id, `Consultó a ${r.comercio} (CUIT ${r.cuit}) en el BCRA`);
+    return sendSuccess(res, r);
+  } catch (error) {
+    next(error);
+  }
+});
 router.put("/clientes/:id/ubicacion", async (req, res, next) => {
   try {
     const r = await repartoService.guardarUbicacion(req.distribuidoraId, Number(req.params.id), req.body);

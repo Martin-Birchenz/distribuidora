@@ -14,6 +14,7 @@ const TIPO_MOVIMIENTO = {
 };
 import { useToast } from "../../components/ToastProvider";
 import { CobrarConMercadoPago } from "../../components/MercadoPago";
+import ConsultaBcra from "../../components/ConsultaBcra";
 import CargaCheques from "../../components/CargaCheques";
 import { chequeVacio, chequesCompletos, chequesIncompletos, totalCheques } from "../../utils/cheques";
 import { useAuth } from "../../context/AuthContext";
@@ -508,7 +509,7 @@ function CobrosYSaldos() {
       {/* Modal Editar Límite de Crédito */}
       {editandoCliente && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b pb-2">
               <h3 className="font-bold text-slate-900 text-sm">
                 Tope de Crédito — {editandoCliente.nombre_fantasia}
@@ -559,6 +560,7 @@ function CobrosYSaldos() {
                 </button>
               )}
             </form>
+            <ConsultaBcra comercio={editandoCliente} />
           </div>
         </div>
       )}
