@@ -242,6 +242,14 @@ test("si ARCA no llegó a autorizarla, o ese número es de otro comprobante, se 
   }
 });
 
+test("un intento de prueba que quedó cortado no frena las facturas reales", async () => {
+  respuestaCAE = { corte: true };
+  await assert.rejects(() => facturacion.facturarPedido(1, 4, 12));
+  assert.equal(await facturacion._recuperar(1, "PROD"), null);
+  assert.equal(intento, null);
+  assert.equal(llamadas.filter((l) => l.body.includes("FECompConsultar")).length, 0);
+});
+
 test("nota de crédito parcial: acredita lo elegido, no se pasa de lo facturado y la última cierra exacto", async () => {
   await facturacion.facturarPedido(1, 4, 12);
   // Un renglón de 3 que no divide justo: 100 / 3

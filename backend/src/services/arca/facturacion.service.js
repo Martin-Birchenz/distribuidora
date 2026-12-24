@@ -355,10 +355,15 @@ class FacturacionService {
   }
 
   /** Si la emisión anterior quedó sin respuesta, le pregunta a ARCA qué pasó. Devuelve el comprobante recuperado o null. */
-  async _recuperar(distribuidoraId) {
+  async _recuperar(distribuidoraId, ambiente) {
     const [[fila]] = await pool.query(`SELECT emision FROM arca_intentos WHERE distribuidora_id = ?`, [distribuidoraId]);
     if (!fila) return null;
     const e = typeof fila.emision === "string" ? JSON.parse(fila.emision) : fila.emision;
+    // Uno de prueba no tiene que frenar las facturas reales
+    if (e.ambiente === "HOMO" && ambiente === "PROD") {
+      await this._cerrarIntento(pool, distribuidoraId);
+      return null;
+    }
     const c = await ws.consultarComprobante({ ambiente: e.ambiente, cuit: e.cuit, ptoVta: e.ptoVta, cbteTipo: e.datos.cbteTipo, cbteNro: e.numero });
     // El número pudo haberlo usado otro sistema del cliente: solo vale si es el mismo comprobante
     const esElMismo =
@@ -395,7 +400,7 @@ class FacturacionService {
       await conn.beginTransaction();
       const [[cfg]] = await conn.query(`SELECT * FROM arca_config WHERE distribuidora_id = ? FOR UPDATE`, [distribuidoraId]);
       if (!cfg || !cfg.habilitada) throw httpError(409, "La facturación electrónica todavía no está habilitada para esta distribuidora");
-      const previa = await this._recuperar(distribuidoraId);
+      const previa = await this._recuperar(distribuidoraId, cfg.ambiente);
       if (previa && (origen.asociadaId ? previa.asociada_id === origen.asociadaId : !previa.asociada_id && previa.pedido_id === origen.pedidoId)) {
         await conn.commit();
         return previa;
