@@ -1,6 +1,6 @@
 /* Piezas visuales compartidas del tema D+F */
 import { ESTADOS_PEDIDO } from "../utils/formato";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 /** Encabezado de pantalla: título condensado, bajada y acciones a la derecha. */
 export function Encabezado({ titulo, bajada, children }) {
@@ -50,6 +50,38 @@ export function MenuMas({ children, etiqueta = "Más acciones" }) {
       >
         {children}
       </div>
+    </details>
+  );
+}
+
+/** Sección que se abre y se cierra. Recuerda en este navegador cómo la dejó el usuario. `resumen` se ve también cerrada. */
+export function Desplegable({ clave, titulo, resumen, abierto = true, className = "", children }) {
+  const guardado = `gm:desplegable:${clave}`;
+  const [inicial] = useState(() => {
+    try {
+      const v = localStorage.getItem(guardado);
+      return v === null ? abierto : v === "1";
+    } catch {
+      return abierto;
+    }
+  });
+  const recordar = (e) => {
+    try {
+      localStorage.setItem(guardado, e.currentTarget.open ? "1" : "0");
+    } catch {
+      /* sin almacenamiento: vale solo por ahora */
+    }
+  };
+  return (
+    <details open={inicial} onToggle={recordar} className={`group/seccion bg-white border border-slate-300 ${className}`}>
+      <summary className="list-none [&::-webkit-details-marker]:hidden flex items-center gap-3 px-4 py-3 cursor-pointer select-none hover:bg-slate-50">
+        <h2 className="font-['Archivo_Narrow'] uppercase tracking-[0.04em] font-bold text-slate-900">{titulo}</h2>
+        {resumen && <span className="ml-auto text-right text-xs text-slate-600">{resumen}</span>}
+        <span aria-hidden="true" className={`${resumen ? "" : "ml-auto"} text-slate-500 transition-transform group-open/seccion:rotate-180`}>
+          ▾
+        </span>
+      </summary>
+      {children}
     </details>
   );
 }

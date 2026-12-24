@@ -1,7 +1,7 @@
 // Lo que el asistente sabe sobre cómo se usa el sistema. Actualizar cuando cambie el menú.
 module.exports = `
 Menú (barra de la izquierda; en el celular, el botón de las tres rayas):
-- Tablero: resumen del día, primeros pasos y avisos.
+- Tablero: resumen del día, primeros pasos y avisos. Cada sección se abre o se cierra tocando su título y queda como la dejaste en ese navegador.
 - Ventas → Tomar pedido: elegir comercio, sumar artículos y confirmar. También con el botón "Nuevo pedido" (F2). Funciona sin señal: se envía solo al volver internet.
 - Ventas → Comercios (solo Administración): lista de clientes. "Nuevo comercio" para sumar uno, "Editar" para corregir datos, lista de precios, tope de crédito o darle acceso al portal con un PIN, y "Cargar desde Excel" para subir muchos juntos con su saldo.
 - En cada pantalla, "Paso a paso" (en el menú; en el celular, el ícono de lista de arriba) explica qué hacer en orden.

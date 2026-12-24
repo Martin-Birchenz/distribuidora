@@ -94,7 +94,7 @@ export default function ConsultaBcra({ comercio }) {
         </ul>
       </div>
       <p className="text-slate-500">
-        Fuente: Banco Central de la República Argentina, Central de Deudores. Es informativo: la decisión de dar crédito es tuya.
+        Fuente: Banco Central de la República Argentina, Central de Deudores. Se actualiza por mes y puede tener demora. Es informativo: la decisión de dar crédito es tuya.
       </p>
     </section>
   );

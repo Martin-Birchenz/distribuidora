@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { cifraPesos } from "../../utils/formato";
 import { Link, useOutletContext } from "react-router-dom";
+import { Desplegable } from "../../components/ui";
 import { ListaAvisos } from "../../components/Avisos";
 import api from "../../config/api.js";
 import { PrimerosPasos, VencimientosProveedores } from "../../components/PrimerosPasos";
@@ -52,176 +53,168 @@ export default function DashboardPage() {
       </div>
 
       {avisos?.cargado && (
-        <section aria-labelledby="titulo-atender">
-          <h2 id="titulo-atender" className="font-['Archivo_Narrow'] uppercase tracking-[0.04em] font-bold text-slate-900 mb-2">
-            Lo que hay para atender
-          </h2>
-          <ListaAvisos avisos={avisos.avisos} />
-        </section>
+        <Desplegable clave="atender" titulo="Lo que hay para atender" resumen={avisos.avisos.length ? `${avisos.avisos.length} para ver` : "Todo al día"}>
+          <div className="px-4 pb-4">
+            <ListaAvisos avisos={avisos.avisos} />
+          </div>
+        </Desplegable>
       )}
       <PrimerosPasos />
       <VencimientosProveedores />
 
       {/* KPIs Principales */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-slate-400">
-            Vendido Hoy
-          </p>
-          <p className="text-xl font-semibold text-slate-900 mt-1 cifra">
-            {fmt(kpis.ventas_hoy)}
-          </p>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {kpis.pedidos_hoy} pedidos ingresados
-          </p>
-        </div>
+      <Desplegable clave="numeros" titulo="Números del día" resumen={<>Hoy: <strong className="cifra">{fmt(kpis.ventas_hoy)}</strong></>}>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 px-4 pb-4">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+            <p className="text-[11px] font-bold uppercase text-slate-400">
+              Vendido Hoy
+            </p>
+            <p className="text-xl font-semibold text-slate-900 mt-1 cifra">
+              {fmt(kpis.ventas_hoy)}
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {kpis.pedidos_hoy} pedidos ingresados
+            </p>
+          </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-slate-400">
-            Acumulado del Mes
-          </p>
-          <p className="text-xl font-semibold text-slate-900 mt-1 cifra">
-            {fmt(kpis.ventas_mes)}
-          </p>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Sin cancelados ni retenidos por crédito
-          </p>
-        </div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+            <p className="text-[11px] font-bold uppercase text-slate-400">
+              Acumulado del Mes
+            </p>
+            <p className="text-xl font-semibold text-slate-900 mt-1 cifra">
+              {fmt(kpis.ventas_mes)}
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Sin cancelados ni retenidos por crédito
+            </p>
+          </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-slate-400">
-            Dinero en la Calle
-          </p>
-          <p className="text-xl font-semibold text-slate-900 mt-1 cifra">
-            {fmt(kpis.total_en_calle)}
-          </p>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {kpis.comercios_excedidos} comercios excedidos de tope
-          </p>
-        </div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+            <p className="text-[11px] font-bold uppercase text-slate-400">
+              Dinero en la Calle
+            </p>
+            <p className="text-xl font-semibold text-slate-900 mt-1 cifra">
+              {fmt(kpis.total_en_calle)}
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {kpis.comercios_excedidos} comercios excedidos de tope
+            </p>
+          </div>
 
-        <Link
-          to="/app/pedidos"
-          className="bg-amber-50 p-4 rounded-2xl border border-amber-200 hover:bg-amber-100 transition block"
-        >
-          <p className="text-[11px] font-bold uppercase text-amber-800">
-            Por Aprobar Crédito
-          </p>
-          <p className="text-xl font-semibold text-amber-900 mt-1 cifra">
-            {kpis.pendientes_aprobacion}
-          </p>
-          <p className="text-xs text-amber-800 mt-0.5">
-            Ver pedidos retenidos →
-          </p>
-        </Link>
-      </div>
+          <Link
+            to="/app/pedidos"
+            className="bg-amber-50 p-4 rounded-2xl border border-amber-200 hover:bg-amber-100 transition block"
+          >
+            <p className="text-[11px] font-bold uppercase text-amber-800">
+              Por Aprobar Crédito
+            </p>
+            <p className="text-xl font-semibold text-amber-900 mt-1 cifra">
+              {kpis.pendientes_aprobacion}
+            </p>
+            <p className="text-xs text-amber-800 mt-0.5">
+              Ver pedidos retenidos →
+            </p>
+          </Link>
+        </div>
+      </Desplegable>
 
       {/* Grilla Deudores + Stock Crítico */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
-          <div className="flex justify-between items-center">
-            <h2 className="text-xs font-extrabold uppercase text-slate-800">
-              Mayores Saldos en Cuenta Corriente
-            </h2>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <Desplegable clave="deudores" titulo="Mayores saldos en cuenta corriente">
+          <div className="px-4 pb-4 space-y-3">
             <Link
               to="/app/cuentas-corrientes"
               className="text-xs font-semibold text-indigo-700"
             >
               Ver todos →
             </Link>
+            {top_deudores.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                Sin saldos pendientes de cobro.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {top_deudores.map((c) => (
+                  <div
+                    key={c.id}
+                    className="py-2 flex justify-between items-center text-xs"
+                  >
+                    <div>
+                      <p className="font-bold text-slate-900">
+                        {c.nombre_fantasia}
+                      </p>
+                      <p className="text-slate-500">
+                        {c.zona_reparto || "Sin zona"}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p
+                        className={`cifra ${
+                          Number(c.credit_limit) > 0 &&
+                          Number(c.saldo_actual) > Number(c.credit_limit)
+                            ? "font-bold text-red-700"
+                            : "font-semibold text-slate-900"
+                        }`}
+                      >
+                        {fmt(c.saldo_actual)}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        Límite: {fmt(c.credit_limit)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-          {top_deudores.length === 0 ? (
-            <p className="text-xs text-slate-400">
-              Sin saldos pendientes de cobro.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {top_deudores.map((c) => (
-                <div
-                  key={c.id}
-                  className="py-2 flex justify-between items-center text-xs"
-                >
-                  <div>
-                    <p className="font-bold text-slate-900">
-                      {c.nombre_fantasia}
-                    </p>
-                    <p className="text-slate-500">
-                      {c.zona_reparto || "Sin zona"}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p
-                      className={`cifra ${
-                        Number(c.credit_limit) > 0 &&
-                        Number(c.saldo_actual) > Number(c.credit_limit)
-                          ? "font-bold text-red-700"
-                          : "font-semibold text-slate-900"
-                      }`}
-                    >
-                      {fmt(c.saldo_actual)}
-                    </p>
-                    <p className="text-[11px] text-slate-400">
-                      Límite: {fmt(c.credit_limit)}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        </Desplegable>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
-          <div className="flex justify-between items-center">
-            <h2 className="text-xs font-extrabold uppercase text-slate-800">
-              Stock en o bajo el mínimo
-            </h2>
+        <Desplegable clave="stock" titulo="Stock en o bajo el mínimo">
+          <div className="px-4 pb-4 space-y-3">
             <Link
               to="/app/catalogo"
               className="text-xs font-semibold text-indigo-700"
             >
               Reponer →
             </Link>
-          </div>
-          {stock_critico.length === 0 ? (
-            <p className="text-xs text-slate-400">
-              Todo el catálogo tiene stock saludable.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {stock_critico.map((p) => (
-                <div
-                  key={p.id}
-                  className="py-2 flex justify-between items-center text-xs"
-                >
-                  <div>
-                    <p className="font-bold text-slate-900">{p.nombre}</p>
-                    <p className="text-slate-500">
-                      {p.sku} • {p.unidad_venta} • mín. {p.stock_minimo}
-                    </p>
-                  </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-full font-extrabold text-[11px] ${
-                      p.stock_actual <= 0
-                        ? "bg-rose-100 text-rose-700"
-                        : "bg-amber-100 text-amber-800"
-                    }`}
+            {stock_critico.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                Todo el catálogo tiene stock saludable.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {stock_critico.map((p) => (
+                  <div
+                    key={p.id}
+                    className="py-2 flex justify-between items-center text-xs"
                   >
-                    {p.stock_actual} disp.
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                    <div>
+                      <p className="font-bold text-slate-900">{p.nombre}</p>
+                      <p className="text-slate-500">
+                        {p.sku} • {p.unidad_venta} • mín. {p.stock_minimo}
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-full font-extrabold text-[11px] ${
+                        p.stock_actual <= 0
+                          ? "bg-rose-100 text-rose-700"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {p.stock_actual} disp.
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </Desplegable>
       </div>
 
       {/* Auditoría */}
       {ultimos_logs.length > 0 && (
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-2">
-          <h2 className="text-xs font-extrabold uppercase text-slate-800">
-            Actividad Reciente Auditada
-          </h2>
-          <div className="divide-y divide-slate-100 text-xs">
+        <Desplegable clave="actividad" titulo="Actividad reciente auditada" abierto={false}>
+          <div className="divide-y divide-slate-100 text-xs px-4 pb-4">
             {ultimos_logs.map((l) => (
               <div key={l.id} className="py-2 flex justify-between gap-4">
                 <span className="text-slate-700">
@@ -236,7 +229,7 @@ export default function DashboardPage() {
               </div>
             ))}
           </div>
-        </div>
+        </Desplegable>
       )}
     </div>
   );

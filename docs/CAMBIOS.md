@@ -630,7 +630,7 @@ Migración **024** (`024_mercadopago.sql`, no destructiva, se puede repetir). Va
 
 ## Etapa 39: situación del comercio en el BCRA (rama `mejora/etapa-39-bcra`)
 
-Sin migración. Variable opcional `BCRA_API_URL` (vacía = api.bcra.gob.ar; `off` = apagada). **Pendiente:** el aviso legal del BCRA pide autorización previa para usos comerciales de sus contenidos (https://www.bcra.gob.ar/aviso-legal/).
+Sin migración. Variable opcional `BCRA_API_URL` (vacía = api.bcra.gob.ar; `off` = apagada). **Uso comercial:** el BCRA (API BCRA-Consultas Técnicas) confirmó por mail en diciembre de 2026 que los datos de sus APIs se pueden usar comercialmente citando la fuente y cumpliendo la normativa general, incluida la de datos personales. No quitar la cita al pie del resultado.
 
 | Cambio | Archivo(s) |
 |---|---|
@@ -647,3 +647,10 @@ Sin migraciones ni variables nuevas.
 - **Paso a paso** en cada pantalla (`utils/guias.js`): botón en el menú y, en el celular, ícono arriba. Al cambiar una pantalla hay que actualizar su guía.
 - **Respaldo**: `node scripts/backup-db.js` desde `backend` (ver `backend/scripts/RESPALDO.md`). La carpeta `backups/` queda fuera de Git.
 - `.gitignore`: `*.log*.pem` estaba en una sola línea y no excluía ni los `.log` ni los `.pem`; se separaron.
+
+## Etapa 41: tablero con desplegables (rama `mejora/etapa-41-tablero`)
+
+Sin migraciones ni variables nuevas.
+
+- **Tablero**: cada sección se abre y se cierra tocando su título (`Desplegable` en `components/ui.jsx`). Queda como la dejó el usuario en ese navegador. "Actividad reciente auditada" arranca cerrada.
+- **BCRA**: el pie del resultado aclara que los datos se actualizan por mes y pueden tener demora.
