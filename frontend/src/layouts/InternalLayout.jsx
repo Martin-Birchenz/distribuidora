@@ -371,6 +371,8 @@ export default function InternalLayout() {
   const [panelAvisos, setPanelAvisos] = useState(false);
   const [guia, setGuia] = useState(false);
   const esSuperAdminSinTenant = user?.role === "SUPERADMIN" && !user?.distribuidoraId;
+  // En modo soporte la distribuidora elegida no está en el usuario: la guarda impersonateDistribuidora
+  const enSoporte = Boolean(localStorage.getItem("superadmin_target_dist_id"));
 
   const grupos = GRUPOS.map((g) => ({ ...g, items: g.items.filter((m) => puedeVerSeccion(user, m.id)) })).filter(
     (g) => g.items.length > 0,
@@ -574,7 +576,7 @@ export default function InternalLayout() {
         </footer>
       </div>
 
-      {!esSuperAdminSinTenant && esAdmin(user?.role) && tieneIA(user) && <AsistenteChat />}
+      {(!esSuperAdminSinTenant || enSoporte) && esAdmin(user?.role) && tieneIA(user) && <AsistenteChat />}
       {guia && props.onGuia && <GuiaPasos seccion={actual} secciones={secciones} onCerrar={() => setGuia(false)} />}
       {panelAvisos && <PanelAvisos avisos={avisos.avisos} onCerrar={() => setPanelAvisos(false)} onRecargar={avisos.recargar} />}
       {buscador && <BuscadorRapido onCerrar={() => setBuscador(false)} secciones={secciones} acciones={acciones} />}
