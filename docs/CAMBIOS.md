@@ -654,3 +654,9 @@ Sin migraciones ni variables nuevas.
 
 - **Tablero**: cada sección se abre y se cierra tocando su título (`Desplegable` en `components/ui.jsx`). Queda como la dejó el usuario en ese navegador. "Actividad reciente auditada" arranca cerrada.
 - **BCRA**: el pie del resultado aclara que los datos se actualizan por mes y pueden tener demora.
+
+## Etapa 42: indicador de carga (rama `mejora/etapa-42-spinner`)
+
+Sin migraciones ni variables nuevas.
+
+- Las pantallas y el asistente muestran un ícono girando mientras cargan (`Cargando` en `components/ui.jsx`). Usar esa pieza en pantallas nuevas.

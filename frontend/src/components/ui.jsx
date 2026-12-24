@@ -1,6 +1,7 @@
 /* Piezas visuales compartidas del tema D+F */
 import { ESTADOS_PEDIDO } from "../utils/formato";
 import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 
 /** Encabezado de pantalla: título condensado, bajada y acciones a la derecha. */
 export function Encabezado({ titulo, bajada, children }) {
@@ -51,6 +52,16 @@ export function MenuMas({ children, etiqueta = "Más acciones" }) {
         {children}
       </div>
     </details>
+  );
+}
+
+/** Aviso de carga con ícono girando. */
+export function Cargando({ texto = "Cargando…", className = "" }) {
+  return (
+    <span role="status" className={`inline-flex items-center gap-2 text-sm text-slate-500 ${className}`}>
+      <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
+      {texto}
+    </span>
   );
 }
 

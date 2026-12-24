@@ -23,6 +23,7 @@ const PedidosDepositoPage = lazy(
   () => import("./pages/internal/PedidosDepositoPage"),
 );
 import HojaRutaPage from "./pages/internal/HojaRutaPage";
+import { Cargando } from "./components/ui";
 const CamionesPage = lazy(() => import("./pages/internal/CamionesPage"));
 const InteligenciaPage = lazy(
   () => import("./pages/internal/InteligenciaPage"),
@@ -108,7 +109,7 @@ export default function App() {
           {/* Las pantallas menos usadas se cargan al abrirlas; preventa y reparto vienen siempre (funcionan sin señal) */}
           <Suspense
             fallback={
-              <div className="p-6 text-sm text-slate-500">Cargando…</div>
+              <Cargando className="p-6" />
             }
           >
             <Routes>

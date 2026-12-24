@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
-import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
+import { Cargando, AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
 import { pesos, fechaDia, fechaHora } from "../../utils/formato";
 
@@ -131,7 +131,7 @@ export default function ComisionesPage() {
             {!datos ? (
               <tr>
                 <td colSpan={7} className="py-8 text-center text-slate-500">
-                  Cargando…
+                  <Cargando />
                 </td>
               </tr>
             ) : datos.vendedores.length === 0 ? (

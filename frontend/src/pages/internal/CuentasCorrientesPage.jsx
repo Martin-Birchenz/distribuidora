@@ -12,6 +12,7 @@ const TIPO_MOVIMIENTO = {
   NOTA_CREDITO_DEVOLUCION: "Nota de crédito",
   AJUSTE_MANUAL: "Ajuste",
 };
+import { Cargando } from "../../components/ui";
 import { useToast } from "../../components/ToastProvider";
 import { CobrarConMercadoPago } from "../../components/MercadoPago";
 import ConsultaBcra from "../../components/ConsultaBcra";
@@ -57,6 +58,7 @@ function CobrosYSaldos() {
   const { user } = useAuth();
   const puedeEditarTope = esAdmin(user?.role);
   const [resumen, setResumen] = useState({ total_a_cobrar: 0, detalle: [] });
+  const [cargando, setCargando] = useState(true);
   const [params] = useSearchParams();
   const [clienteId, setClienteId] = useState(() => params.get("cliente") || "");
   const [metodoPago, setMetodoPago] = useState("EFECTIVO");
@@ -65,7 +67,7 @@ function CobrosYSaldos() {
   const [cheques, setCheques] = useState(() => [chequeVacio()]);
   const conCheques = metodoPago === "CHEQUE" && chequesCompletos(cheques).length > 0;
   const [recibo, setRecibo] = useState(null);
-  const [movimientos, setMovimientos] = useState([]);
+  const [movimientos, setMovimientos] = useState(() => (clienteId ? null : [])); // null = cargando
 
   // Estado modal editar tope
   const [editandoCliente, setEditandoCliente] = useState(null);
@@ -76,7 +78,8 @@ function CobrosYSaldos() {
     api
       .get("/internal/cuentas-corrientes/resumen")
       .then(({ data }) => setResumen(data.data))
-      .catch((err) => toast.fromError(err, "No se pudo cargar el resumen de cuentas"));
+      .catch((err) => toast.fromError(err, "No se pudo cargar el resumen de cuentas"))
+      .finally(() => setCargando(false));
 
   useEffect(() => {
     cargarResumen();
@@ -86,6 +89,7 @@ function CobrosYSaldos() {
   const seleccionarComercio = async (id) => {
     setClienteId(id);
     setRecibo(null);
+    if (id) setMovimientos(null);
     return recargarMovimientos(id);
   };
 
@@ -99,6 +103,7 @@ function CobrosYSaldos() {
       const { data } = await api.get(`/internal/cuentas-corrientes/${id}`);
       setMovimientos(data.data.movimientos || []);
     } catch (err) {
+      setMovimientos((m) => m ?? []);
       toast.fromError(err, "No se pudieron cargar los movimientos");
     }
   };
@@ -188,7 +193,7 @@ function CobrosYSaldos() {
             Total en Calle a Cobrar
           </p>
           <p className="text-3xl font-semibold text-slate-900 mt-1 cifra">
-            {importe(resumen.total_a_cobrar)}
+            {cargando ? "…" : importe(resumen.total_a_cobrar)}
           </p>
           <p className="text-xs text-slate-500 mt-0.5">
             {resumen.comercios_con_saldo ?? 0} comercio{resumen.comercios_con_saldo === 1 ? "" : "s"} con saldo deudor
@@ -367,7 +372,9 @@ function CobrosYSaldos() {
             </div>
           )}
 
-          {!clienteId ? (
+          {(clienteId ? !movimientos : cargando) ? (
+            <Cargando className="py-6 w-full justify-center" />
+          ) : !clienteId ? (
             <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
               {resumen.detalle.map((c) => {
                 const deuda = Number(c.current_balance || 0);

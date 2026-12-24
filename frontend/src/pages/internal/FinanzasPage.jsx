@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Plus, Trash2 } from "lucide-react";
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
-import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
+import { Cargando, AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
 import { pesos, fechaDia, fechaHora, cifraPesos } from "../../utils/formato";
 
@@ -119,7 +119,7 @@ function Caja({ onError }) {
       .then(() => cargar())
       .catch((err) => toast.fromError(err));
 
-  if (!datos) return <p className="text-sm text-slate-500 py-6">Cargando…</p>;
+  if (!datos) return <Cargando className="py-6" />;
   const c = datos.abierta;
 
   return (
@@ -700,7 +700,7 @@ export function RentabilidadPage() {
       </div>
 
       {!datos ? (
-        <p className="text-sm text-slate-500">Calculando…</p>
+        <Cargando texto="Calculando…" />
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-6 gap-2">
@@ -811,7 +811,7 @@ function GastosFijos() {
             </button>
           </div>
           {!datos ? (
-            <p className="text-sm text-slate-500">Cargando…</p>
+            <Cargando />
           ) : datos.fijos.length === 0 ? (
             <div className="bg-white border border-slate-300 p-5 text-sm text-slate-600">
               Cargá el alquiler, los servicios, los impuestos, el contador, los seguros… Te avisamos antes de que venzan, al pagarlos quedan en Gastos y sirven para

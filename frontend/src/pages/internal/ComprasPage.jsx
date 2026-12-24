@@ -5,7 +5,7 @@ import api from "../../config/api";
 import { useDepositos } from "../../utils/depositos";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
-import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
+import { Cargando, AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import BuscarArticulo from "../../components/BuscarArticulo";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
 import { importe, fechaDia } from "../../utils/formato";
@@ -312,7 +312,7 @@ export default function ComprasPage() {
             {cargando ? (
               <tr>
                 <td colSpan={7} className="py-8 text-center text-slate-500">
-                  Cargando…
+                  <Cargando />
                 </td>
               </tr>
             ) : compras.length === 0 ? (

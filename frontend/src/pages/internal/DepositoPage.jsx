@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Plus, Search, X } from "lucide-react";
 import api from "../../config/api";
 import { useToast } from "../../components/ToastProvider";
-import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
+import { Cargando, AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import BuscarArticulo from "../../components/BuscarArticulo";
 import DevolucionEnvases from "../../components/DevolucionEnvases";
 import EscanerCamara from "../../components/EscanerCamara";
@@ -142,7 +142,7 @@ function Vencimientos({ onError }) {
             {!datos ? (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-slate-500">
-                  Cargando…
+                  <Cargando />
                 </td>
               </tr>
             ) : datos.lotes.length === 0 ? (
@@ -433,7 +433,7 @@ function Ajustes({ onError }) {
             {(datos?.ajustes || []).length === 0 ? (
               <tr>
                 <td colSpan={6} className="py-10 text-center text-slate-600">
-                  {datos ? "No hubo ajustes en el período." : "Cargando…"}
+                  {datos ? "No hubo ajustes en el período." : <Cargando />}
                 </td>
               </tr>
             ) : (
@@ -913,7 +913,7 @@ function Depositos({ onError }) {
     return () => clearTimeout(t);
   }, [cargar, q]);
 
-  if (!datos) return <p className="text-sm text-slate-500 py-6">Cargando…</p>;
+  if (!datos) return <Cargando className="py-6" />;
   const activos = datos.depositos.filter((d) => d.activo);
   const listo = () => {
     olvidarDepositos();

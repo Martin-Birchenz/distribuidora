@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, MessageCircle } from "lucide-react";
 import api from "../../config/api";
-import { AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
+import { Cargando, AvisoMigracion, Dialogo, Encabezado } from "../../components/ui";
 import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
 import { btn, esFaltaMigracion } from "../../utils/estilos";
@@ -55,7 +55,7 @@ export default function SuscripcionPage() {
         <AvisoMigracion mensaje={falta} />
       </div>
     );
-  if (!d) return <p className="text-sm text-slate-500">Cargando…</p>;
+  if (!d) return <Cargando />;
   const [etiq, borde, texto] = ESTADO[d.estado];
   const negocio = user?.distribuidoraNombre || "mi distribuidora";
   const mensajeWa = `Hola, soy de ${negocio}. Les escribo por el abono de GestorMayorista${d.vence_el ? ` que vence el ${fechaDMA(d.vence_el)}` : ""}.`;

@@ -4,7 +4,7 @@ import { Pencil, Plus, Upload } from "lucide-react";
 import api from "../../config/api";
 import FormularioComercio from "../../components/FormularioComercio";
 import { useToast } from "../../components/ToastProvider";
-import { Dialogo, Encabezado } from "../../components/ui";
+import { Cargando, Dialogo, Encabezado } from "../../components/ui";
 import { btn } from "../../utils/estilos";
 import { LISTA_PRECIO, importe } from "../../utils/formato";
 
@@ -126,7 +126,7 @@ export default function ComerciosPage() {
         )}
       </div>
       {!items ? (
-        <p className="text-sm text-slate-500">Cargando…</p>
+        <Cargando />
       ) : lista.length === 0 ? (
         <p className="bg-white border border-slate-300 p-5 text-sm text-slate-600">
           {items.length ? "No hay comercios con esa búsqueda." : "Todavía no cargaste comercios. Subí tu Excel o creá el primero."}

@@ -15,7 +15,7 @@ import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
 import { MarcaLogo } from "../../components/Marca";
 import { importe } from "../../utils/formato";
-import { Dialogo } from "../../components/ui";
+import { Cargando, Dialogo } from "../../components/ui";
 import { btn } from "../../utils/estilos";
 import Suscripciones from "./Suscripciones";
 
@@ -68,7 +68,7 @@ function DatosDemo({ dist, onCerrar, onCambio }) {
   return (
     <Dialogo titulo={`Demo · ${dist.nombre_fantasia}`} onCerrar={onCerrar}>
       {!e ? (
-        <p className="text-sm text-slate-500">Cargando…</p>
+        <Cargando />
       ) : e.error ? (
         <p className="text-sm text-amber-800">{e.error}</p>
       ) : e.estado === "CARGANDO" ? (
@@ -141,7 +141,7 @@ function ControlArca({ dist, onCerrar }) {
       {error ? (
         <p className="text-sm text-amber-800">{error}</p>
       ) : !c ? (
-        <p className="text-sm text-slate-500">Cargando…</p>
+        <Cargando />
       ) : (
         <div className="space-y-3 text-sm">
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
