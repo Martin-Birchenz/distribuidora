@@ -367,12 +367,12 @@ export default function InternalLayout() {
     [toast],
   );
   const bandeja = useBandejaPedidos(user, { onEnviados: alEnviar });
-  const avisos = useAvisos(Boolean(user?.distribuidoraId || user?.role !== "SUPERADMIN"));
+  // En modo soporte la distribuidora elegida no está en el usuario: la guarda impersonateDistribuidora
+  const enSoporte = Boolean(localStorage.getItem("superadmin_target_dist_id"));
+  const avisos = useAvisos(Boolean(user?.distribuidoraId || user?.role !== "SUPERADMIN" || enSoporte));
   const [panelAvisos, setPanelAvisos] = useState(false);
   const [guia, setGuia] = useState(false);
   const esSuperAdminSinTenant = user?.role === "SUPERADMIN" && !user?.distribuidoraId;
-  // En modo soporte la distribuidora elegida no está en el usuario: la guarda impersonateDistribuidora
-  const enSoporte = Boolean(localStorage.getItem("superadmin_target_dist_id"));
 
   const grupos = GRUPOS.map((g) => ({ ...g, items: g.items.filter((m) => puedeVerSeccion(user, m.id)) })).filter(
     (g) => g.items.length > 0,
