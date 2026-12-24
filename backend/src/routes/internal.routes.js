@@ -878,6 +878,13 @@ for (const [ruta, tipo] of [
     }
   });
 }
+router.get("/auditoria", soloAdmin, async (req, res, next) => {
+  try {
+    return sendSuccess(res, await require("../services/auditoria.service").listar({ ...req.query, distribuidoraId: req.distribuidoraId }));
+  } catch (error) {
+    next(error);
+  }
+});
 router.get("/papelera", soloAdmin, async (req, res, next) => {
   try {
     return sendSuccess(res, await papelera().listar(req.distribuidoraId));

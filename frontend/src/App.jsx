@@ -39,6 +39,7 @@ const ChequesPage = lazy(() => import("./pages/internal/ChequesPage"));
 const ComisionesPage = lazy(() => import("./pages/internal/ComisionesPage"));
 const PresupuestosPage = lazy(() => import("./pages/internal/PresupuestosPage"));
 const PapeleraPage = lazy(() => import("./pages/internal/PapeleraPage"));
+const AuditoriaPage = lazy(() => import("./pages/internal/AuditoriaPage"));
 const SuscripcionPage = lazy(() => import("./pages/internal/SuscripcionPage"));
 const PreciosPage = lazy(() => import("./pages/internal/PreciosPage"));
 const DepositoPage = lazy(() => import("./pages/internal/DepositoPage"));
@@ -132,6 +133,15 @@ export default function App() {
                 }
               />
 
+              <Route
+                path="/superadmin/auditoria"
+                element={
+                  <RequireSuperAdmin>
+                    <AuditoriaPage central />
+                  </RequireSuperAdmin>
+                }
+              />
+
               {/* Panel Operativo de la Distribuidora */}
               <Route
                 path="/app"
@@ -186,6 +196,14 @@ export default function App() {
                   element={
                     <Seccion id="suscripcion">
                       <SuscripcionPage />
+                    </Seccion>
+                  }
+                />
+                <Route
+                  path="auditoria"
+                  element={
+                    <Seccion id="auditoria">
+                      <AuditoriaPage />
                     </Seccion>
                   }
                 />

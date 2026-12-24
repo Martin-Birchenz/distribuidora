@@ -405,6 +405,9 @@ function ConfigurarArca({ onCambio }) {
   const [f, setF] = useState(null);
   const [diag, setDiag] = useState(null);
   const [probando, setProbando] = useState(false);
+  const [confirmo, setConfirmo] = useState(false);
+  const [sinGuardar, setSinGuardar] = useState(false);
+  const [problema, setProblema] = useState(null);
 
   const cargar = () =>
     api.get("/internal/facturacion/config").then(({ data }) => {
@@ -434,6 +437,7 @@ function ConfigurarArca({ onCambio }) {
       .put("/internal/facturacion/config", { ...f, punto_venta: f.punto_venta ? Number(f.punto_venta) : undefined, inicio_actividades: f.inicio_actividades || null })
       .then(({ data }) => {
         setC(data.data);
+        setSinGuardar(false);
         toast.success("Datos fiscales guardados");
         onCambio();
       })
@@ -447,7 +451,27 @@ function ConfigurarArca({ onCambio }) {
       .catch((err) => toast.fromError(err))
       .finally(() => setProbando(false));
   };
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const set = (k) => (e) => {
+    const valor = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    setSinGuardar(true);
+    setF((x) => ({ ...x, [k]: valor }));
+  };
+  const activa = c.habilitada && c.ambiente === "PROD";
+  const puedeActivar = !activa && c.faltantes.every((x) => x === "Probar y activar");
+  const activar = () => {
+    setProbando(true);
+    setProblema(null);
+    api
+      .post("/internal/facturacion/activar", { confirmo: true })
+      .then(async ({ data }) => {
+        if (!data.data.activada) return setProblema(data.data.mensaje);
+        toast.success(data.data.mensaje);
+        await cargar();
+        onCambio();
+      })
+      .catch((err) => setProblema(err.response?.data?.message || "No se pudo probar la conexión."))
+      .finally(() => setProbando(false));
+  };
   const paso = (hecho, texto) => (
     <li className="flex items-start gap-2">
       {hecho ? <CheckCircle2 className="w-4 h-4 text-indigo-600 mt-0.5 shrink-0" /> : <Circle className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />}
@@ -517,7 +541,7 @@ function ConfigurarArca({ onCambio }) {
                 <strong className="cifra">{c.representante || "el CUIT de MB Software"}</strong>.
               </>,
             )}
-            {paso(c.habilitada, "MB Software revisa y habilita la facturación (primero en pruebas, después en producción).")}
+            {paso(activa, "Tocar “Probar y activar”. Se prueba la conexión con ARCA sin emitir ninguna factura.")}
           </ol>
           <div className="mt-3 flex items-center justify-between gap-2">
             <span className={`text-xs font-semibold ${c.ambiente === "PROD" ? "text-indigo-700" : "text-amber-700"}`}>
@@ -528,6 +552,20 @@ function ConfigurarArca({ onCambio }) {
             </button>
           </div>
         </section>
+        {puedeActivar && (
+          <section className="bg-white border-2 border-amber-600 p-4 text-sm space-y-3">
+            <h2 className="font-semibold">Último paso: probar y activar</h2>
+            <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-1" checked={confirmo} onChange={(e) => setConfirmo(e.target.checked)} />
+              El CUIT es de mi distribuidora y entiendo que, al activar, las facturas que emita van a ser reales.
+            </label>
+            {problema && <p role="alert" className="border-l-4 border-red-600 pl-3 text-red-700 font-medium">{problema}</p>}
+            {sinGuardar && <p className="text-slate-600">Cambiaste datos: guardalos antes de activar.</p>}
+            <button type="button" className={btn.senal} disabled={!confirmo || sinGuardar || probando} onClick={activar}>
+              {probando ? "Probando…" : "Probar y activar"}
+            </button>
+          </section>
+        )}
         {diag && (
           <section className="bg-white border border-slate-300 p-4 text-sm">
             <h2 className="font-semibold mb-2">Resultado de la prueba</h2>

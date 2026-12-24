@@ -1,7 +1,7 @@
 /** Secciones del panel interno habilitadas por rol (espejo de los permisos del backend). */
 export const SECCIONES_POR_ROL = {
-  SUPERADMIN: ["tablero", "preventa", "presupuestos", "pedidos", "hoja-ruta", "camiones", "catalogo", "deposito", "cuentas-corrientes", "precios", "cheques", "banco", "caja", "rentabilidad", "comisiones", "facturacion", "inteligencia", "compras", "proveedores", "usuarios", "configuracion", "papelera", "suscripcion"],
-  ADMIN: ["tablero", "preventa", "presupuestos", "pedidos", "hoja-ruta", "camiones", "catalogo", "deposito", "cuentas-corrientes", "precios", "cheques", "banco", "caja", "rentabilidad", "comisiones", "facturacion", "inteligencia", "compras", "proveedores", "usuarios", "configuracion", "papelera", "suscripcion"],
+  SUPERADMIN: ["tablero", "preventa", "presupuestos", "pedidos", "hoja-ruta", "camiones", "catalogo", "deposito", "cuentas-corrientes", "precios", "cheques", "banco", "caja", "rentabilidad", "comisiones", "facturacion", "inteligencia", "compras", "proveedores", "usuarios", "configuracion", "papelera", "auditoria", "suscripcion"],
+  ADMIN: ["tablero", "preventa", "presupuestos", "pedidos", "hoja-ruta", "camiones", "catalogo", "deposito", "cuentas-corrientes", "precios", "cheques", "banco", "caja", "rentabilidad", "comisiones", "facturacion", "inteligencia", "compras", "proveedores", "usuarios", "configuracion", "papelera", "auditoria", "suscripcion"],
   DEPOSITO: ["pedidos", "camiones", "hoja-ruta", "catalogo", "deposito", "compras", "proveedores", "inteligencia"],
   PREVENTISTA: ["preventa", "presupuestos", "cuentas-corrientes"],
   REPARTIDOR: ["hoja-ruta", "cuentas-corrientes"],

@@ -596,3 +596,14 @@ Migración opcional **023** (`023_demo.sql`, no destructiva, se puede repetir). 
 | No se carga si la cuenta ya tiene artículos, comercios o pedidos, ni dos veces. Los usuarios inventados (preventistas, depósito) quedan inactivos y sin forma de entrar. Los dos primeros comercios tienen el portal con PIN 1234. | `services/demo.service.js` |
 | "Borrar todos los datos": solo en cuentas cargadas con la demo, escribiendo el nombre exacto. Deja la cuenta vacía para arrancar en serio; los usuarios del cliente y su configuración quedan. | `services/demo.service.js` |
 | Foto chiquita del artículo (si tiene) en Catálogo, Tomar pedido y el buscador. | `components/Miniatura.jsx`, `CatalogoPage.jsx`, `PreventaPage.jsx`, `BuscarArticulo.jsx` |
+
+## Etapa 36: facturación que se activa sola y auditoría (rama `mejora/etapa-36-autogestion`)
+
+Sin migración. Usa las variables `ARCA_PROD_*` y `ARCA_CUIT_REPRESENTANTE` que ya existían.
+
+| Cambio | Archivo(s) |
+|---|---|
+| Facturación → Configurar ARCA → "Probar y activar": la distribuidora prueba la conexión real con ARCA (consulta, no emite) y, si anda, queda facturando sin esperar a MB Software. Si falla, dice qué paso revisar. El SuperAdmin sigue pudiendo cambiarlo a mano. | `services/arca/facturacion.service.js`, `routes/facturacion.routes.js`, `FacturacionPage.jsx` |
+| Nadie puede cargar el CUIT de otra distribuidora ni el de MB Software, y cambiar el CUIT vuelve la facturación a pruebas hasta activarla de nuevo. | `services/arca/facturacion.service.js` |
+| Pantalla "Auditoría" (Gestión, solo Administración) con búsqueda y fechas; en la consola SuperAdmin, la de todas las distribuidoras. | `services/auditoria.service.js`, `AuditoriaPage.jsx` |
+| Los cambios de ambiente de ARCA hechos desde la consola quedan en la auditoría. | `routes/superadmin.routes.js` |
