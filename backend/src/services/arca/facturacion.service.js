@@ -1,6 +1,7 @@
 const { z } = require("zod");
 const pool = require("../../config/db");
 const ws = require("./arca.ws");
+const { existenTablas } = require("../../utils/esquema");
 
 /**
  * Facturación electrónica con ARCA (WSFEv1), por delegación: MB Software firma con su
@@ -14,6 +15,8 @@ const ws = require("./arca.ws");
  * - El número lo da ARCA (último autorizado + 1). Las emisiones de una misma distribuidora
  *   se hacen de a una (bloqueo de su fila de configuración) para no saltear ni repetir números.
  * - Nunca se guarda un comprobante sin CAE aprobado.
+ * - Antes de pedir el CAE se guarda el intento: si se corta la respuesta, la próxima emisión
+ *   le pregunta a ARCA por ese número y lo recupera en vez de emitir otro.
  */
 
 const COND = { RESPONSABLE_INSCRIPTO: 1, EXENTO: 4, CONSUMIDOR_FINAL: 5, MONOTRIBUTO: 6 };
@@ -308,75 +311,133 @@ class FacturacionService {
     };
   }
 
+  /** Guarda un comprobante autorizado y cierra su intento. `e`: lo que se le pidió a ARCA. */
+  async _guardar(db, distribuidoraId, e, { cae, caeVto, observaciones = [] }) {
+    const { datos } = e;
+    const vto = String(caeVto || "");
+    const [res] = await db.query(
+      `INSERT INTO facturas_arca (distribuidora_id, ambiente, pedido_id, asociada_id, cbte_tipo, punto_venta, numero, fecha,
+                                  cliente_comercio_id, receptor_nombre, receptor_domicilio, receptor_doc_tipo, receptor_doc_nro,
+                                  receptor_cond_iva, neto, iva, total, iva_detalle, items, cae, cae_vencimiento, observaciones, emitida_por)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        distribuidoraId,
+        e.ambiente,
+        datos.pedidoId || null,
+        datos.asociadaId || null,
+        datos.cbteTipo,
+        e.ptoVta,
+        e.numero,
+        e.fecha,
+        datos.receptor.comercio_id || null,
+        String(datos.receptor.nombre || "").slice(0, 180),
+        datos.receptor.domicilio ? String(datos.receptor.domicilio).slice(0, 255) : null,
+        datos.receptor.doc_tipo,
+        datos.receptor.doc_nro,
+        COND[datos.receptor.condicion_iva] || 5,
+        datos.neto,
+        datos.iva,
+        datos.total,
+        JSON.stringify(datos.ivas),
+        JSON.stringify(datos.items),
+        cae,
+        vto.length === 8 ? `${vto.slice(0, 4)}-${vto.slice(4, 6)}-${vto.slice(6, 8)}` : vto,
+        observaciones.length ? observaciones.join(" | ").slice(0, 500) : null,
+        e.userId || null,
+      ],
+    );
+    await this._cerrarIntento(db, distribuidoraId);
+    return res.insertId;
+  }
+
+  _cerrarIntento(db, distribuidoraId) {
+    return db.query(`DELETE FROM arca_intentos WHERE distribuidora_id = ?`, [distribuidoraId]);
+  }
+
+  /** Si la emisión anterior quedó sin respuesta, le pregunta a ARCA qué pasó. Devuelve el comprobante recuperado o null. */
+  async _recuperar(distribuidoraId) {
+    const [[fila]] = await pool.query(`SELECT emision FROM arca_intentos WHERE distribuidora_id = ?`, [distribuidoraId]);
+    if (!fila) return null;
+    const e = typeof fila.emision === "string" ? JSON.parse(fila.emision) : fila.emision;
+    const c = await ws.consultarComprobante({ ambiente: e.ambiente, cuit: e.cuit, ptoVta: e.ptoVta, cbteTipo: e.datos.cbteTipo, cbteNro: e.numero });
+    // El número pudo haberlo usado otro sistema del cliente: solo vale si es el mismo comprobante
+    const esElMismo =
+      c && c.fecha === e.fecha.replace(/-/g, "") && Math.abs(c.total - e.datos.total) < 0.005 && Number(c.docNro) === Number(e.datos.receptor.doc_nro);
+    if (!esElMismo) {
+      await this._cerrarIntento(pool, distribuidoraId);
+      return null;
+    }
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const id = await this._guardar(conn, distribuidoraId, e, c);
+      await conn.commit();
+      return await this.obtener(distribuidoraId, id);
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
+
   /**
    * Emite y guarda un comprobante, con la numeración bloqueada para esta distribuidora.
+   * `origen`: { pedidoId } o { asociadaId }, lo que se está facturando o acreditando.
    * `armar(c)` devuelve los datos del comprobante a partir de la configuración.
    */
-  async _emitir(distribuidoraId, userId, armar) {
+  async _emitir(distribuidoraId, userId, origen, armar) {
+    if (!(await existenTablas(["arca_intentos"]))) {
+      throw httpError(409, "Para facturar falta aplicar la migración 025 en la base de datos (ver backend/db/migrations).");
+    }
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
       const [[cfg]] = await conn.query(`SELECT * FROM arca_config WHERE distribuidora_id = ? FOR UPDATE`, [distribuidoraId]);
       if (!cfg || !cfg.habilitada) throw httpError(409, "La facturación electrónica todavía no está habilitada para esta distribuidora");
+      const previa = await this._recuperar(distribuidoraId);
+      if (previa && (origen.asociadaId ? previa.asociada_id === origen.asociadaId : !previa.asociada_id && previa.pedido_id === origen.pedidoId)) {
+        await conn.commit();
+        return previa;
+      }
       const datos = await armar(cfg);
       const cuit = soloDigitos(cfg.cuit);
       const ultimo = await ws.ultimoAutorizado({ ambiente: cfg.ambiente, cuit, ptoVta: cfg.punto_venta, cbteTipo: datos.cbteTipo });
-      const numero = ultimo + 1;
-      const fecha = hoyAR();
-      const r = await ws.solicitarCAE({
-        ambiente: cfg.ambiente,
-        cuit,
-        ptoVta: cfg.punto_venta,
-        cbteTipo: datos.cbteTipo,
-        docTipo: datos.receptor.doc_tipo,
-        docNro: datos.receptor.doc_nro,
-        cbteNro: numero,
-        fecha,
-        total: datos.total,
-        neto: datos.neto,
-        iva: datos.iva,
-        ivas: datos.ivas.map((g) => ({ alicuota: g.alicuota, base: g.base, importe: g.importe })),
-        condIvaReceptor: COND[datos.receptor.condicion_iva] || 5,
-        asociado: datos.asociado || null,
-        concepto: 1,
-      });
-      if (!r.aprobado) {
-        throw httpError(422, `ARCA rechazó el comprobante: ${[...r.errores, ...r.observaciones].join(" | ") || "sin detalle"}`);
+      const e = { ambiente: cfg.ambiente, cuit, ptoVta: cfg.punto_venta, numero: ultimo + 1, fecha: hoyAR(), userId, datos };
+      // Por fuera de la transacción: tiene que quedar aunque después se deshaga todo
+      await pool.query(`REPLACE INTO arca_intentos (distribuidora_id, emision) VALUES (?, ?)`, [distribuidoraId, JSON.stringify(e)]);
+      let r;
+      try {
+        r = await ws.solicitarCAE({
+          ambiente: e.ambiente,
+          cuit,
+          ptoVta: e.ptoVta,
+          cbteTipo: datos.cbteTipo,
+          docTipo: datos.receptor.doc_tipo,
+          docNro: datos.receptor.doc_nro,
+          cbteNro: e.numero,
+          fecha: e.fecha,
+          total: datos.total,
+          neto: datos.neto,
+          iva: datos.iva,
+          ivas: datos.ivas.map((g) => ({ alicuota: g.alicuota, base: g.base, importe: g.importe })),
+          condIvaReceptor: COND[datos.receptor.condicion_iva] || 5,
+          asociado: datos.asociado || null,
+          concepto: 1,
+        });
+      } catch (err) {
+        if (err.statusCode >= 500) err.message += " No sabemos si llegó a autorizarlo. Volvé a intentar en unos minutos: antes de emitir lo revisamos, así no sale dos veces.";
+        throw err;
       }
-      const vto = String(r.caeVto || "");
-      const [res] = await conn.query(
-        `INSERT INTO facturas_arca (distribuidora_id, ambiente, pedido_id, asociada_id, cbte_tipo, punto_venta, numero, fecha,
-                                    cliente_comercio_id, receptor_nombre, receptor_domicilio, receptor_doc_tipo, receptor_doc_nro,
-                                    receptor_cond_iva, neto, iva, total, iva_detalle, items, cae, cae_vencimiento, observaciones, emitida_por)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          distribuidoraId,
-          cfg.ambiente,
-          datos.pedidoId || null,
-          datos.asociadaId || null,
-          datos.cbteTipo,
-          cfg.punto_venta,
-          numero,
-          fecha,
-          datos.receptor.comercio_id || null,
-          String(datos.receptor.nombre || "").slice(0, 180),
-          datos.receptor.domicilio ? String(datos.receptor.domicilio).slice(0, 255) : null,
-          datos.receptor.doc_tipo,
-          datos.receptor.doc_nro,
-          COND[datos.receptor.condicion_iva] || 5,
-          datos.neto,
-          datos.iva,
-          datos.total,
-          JSON.stringify(datos.ivas),
-          JSON.stringify(datos.items),
-          r.cae,
-          vto.length === 8 ? `${vto.slice(0, 4)}-${vto.slice(4, 6)}-${vto.slice(6, 8)}` : vto,
-          r.observaciones.length ? r.observaciones.join(" | ").slice(0, 500) : null,
-          userId || null,
-        ],
-      );
+      if (!r.aprobado) {
+        // Sin motivo de rechazo no se sabe qué pasó: el intento queda para revisarlo
+        const motivos = [...r.errores, ...r.observaciones];
+        if (motivos.length) await this._cerrarIntento(pool, distribuidoraId);
+        throw httpError(422, `ARCA rechazó el comprobante: ${motivos.join(" | ") || "sin detalle"}`);
+      }
+      const id = await this._guardar(conn, distribuidoraId, e, r);
       await conn.commit();
-      return this.obtener(distribuidoraId, res.insertId);
+      return this.obtener(distribuidoraId, id);
     } catch (err) {
       await conn.rollback();
       throw err;
@@ -395,7 +456,7 @@ class FacturacionService {
         [receptor_cond_iva, pedidoId, distribuidoraId],
       );
     }
-    return this._emitir(distribuidoraId, userId, async () => {
+    return this._emitir(distribuidoraId, userId, { pedidoId: Number(pedidoId) }, async () => {
       const v = await this.vistaPrevia(distribuidoraId, pedidoId, { receptor_cond_iva });
       if (v.problemas.length) throw httpError(400, v.problemas.join(". "));
       return { pedidoId, cbteTipo: v.tipo.codigo, receptor: v.receptor, ivas: v.ivas, neto: v.neto, iva: v.iva, total: v.total, items: v.items };
@@ -427,7 +488,7 @@ class FacturacionService {
    */
   async notaCredito(distribuidoraId, userId, facturaId, pedidos) {
     // Se calcula con la numeración bloqueada: dos notas a la vez no pueden acreditar lo mismo
-    return this._emitir(distribuidoraId, userId, async (cfg) => {
+    return this._emitir(distribuidoraId, userId, { asociadaId: Number(facturaId) }, async (cfg) => {
       const { factura: f, acreditado, renglones } = await this.acreditable(distribuidoraId, facturaId);
       if (acreditado >= f.total) throw httpError(409, "Esa factura ya tiene una nota de crédito por el total");
       if (cfg.ambiente !== f.ambiente) throw httpError(409, "La factura es de otro ambiente (pruebas / producción)");
