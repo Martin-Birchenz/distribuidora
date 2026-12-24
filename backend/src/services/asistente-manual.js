@@ -14,7 +14,7 @@ Menú (barra de la izquierda; en el celular, el botón de las tres rayas):
 - Finanzas → Caja y gastos: abrir y cerrar la caja, cargar gastos.
 - Finanzas → Rentabilidad: cuánto se ganó por artículo, comercio, vendedor y zona.
 - Finanzas → Comisiones: liquidar comisiones de vendedores.
-- Finanzas → Facturación: facturar pedidos con ARCA, notas de crédito y libro IVA. En "Configurar ARCA" están los pasos y el botón "Probar y activar".
+- Finanzas → Facturación: facturar pedidos con ARCA, notas de crédito (de toda la factura o de algunos artículos, desde "Comprobantes") y libro IVA. La nota de crédito no toca stock ni cuenta corriente: eso se hace con la devolución en Pedidos. En "Configurar ARCA" están los pasos y el botón "Probar y activar".
 - Logística → Camiones: cargar y cerrar un camión. Reparto del día: hoja de ruta de cada repartidor.
 - Depósito → Artículos y stock: alta de artículos, fotos, códigos de barras y actualizar precios con Excel. Control de stock: vencimientos, ajustes, conteos y envases. Compras: cargar una compra. Proveedores: lista de precios y lo que se les debe.
 - Gestión → Inteligencia: qué reponer, alertas y resumen semanal. Equipo: usuarios y permisos. Configuración: logo, colores, alias y CBU, conectar Mercado Pago. Auditoría: quién hizo qué. Papelera: recuperar lo eliminado. Mi suscripción: el abono del sistema.

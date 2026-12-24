@@ -77,7 +77,7 @@ export function FacturarPedido({ pedidoId, onCerrar, onEmitida }) {
       }
     >
       {!v ? (
-        <p className="text-sm text-slate-500">Preparando…</p>
+        <Cargando texto="Preparando…" />
       ) : (
         <div className="space-y-3 text-sm">
           {v.emisor.ambiente !== "PROD" && (
@@ -142,12 +142,115 @@ export function FacturarPedido({ pedidoId, onCerrar, onEmitida }) {
   );
 }
 
+/** Nota de crédito total o de algunos artículos de una factura. */
+function NotaCredito({ facturaId, onCerrar, onEmitida }) {
+  const toast = useToast();
+  const [d, setD] = useState(null);
+  const [cant, setCant] = useState({});
+  const [emitiendo, setEmitiendo] = useState(false);
+
+  useEffect(() => {
+    api
+      .get(`/internal/facturacion/${facturaId}/acreditable`)
+      .then(({ data }) => setD(data.data))
+      .catch((err) => {
+        toast.fromError(err, "No se pudo abrir la factura");
+        onCerrar();
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [facturaId]);
+
+  const quedan = (d?.renglones || []).filter((r) => r.cantidad > 0);
+  const elegidos = quedan.filter((r) => Number(cant[r.renglon]) > 0).map((r) => ({ ...r, elegida: Number(cant[r.renglon]) }));
+  const valido = elegidos.length > 0 && elegidos.every((r) => Number.isInteger(r.elegida) && r.elegida <= r.cantidad);
+  const total = elegidos.reduce((a, r) => a + Math.round((r.subtotal / r.cantidad) * r.elegida * 100) / 100, 0);
+
+  const emitir = () => {
+    setEmitiendo(true);
+    api
+      .post(`/internal/facturacion/${facturaId}/nota-credito`, { items: elegidos.map((r) => ({ renglon: r.renglon, cantidad: r.elegida })) })
+      .then(({ data }) => {
+        toast.success(`Nota de crédito ${data.data.tipo.letra} ${data.data.numero_completo} autorizada`, undefined, { label: "Ver PDF", onClick: () => verPdf(data.data.id, toast) });
+        onEmitida();
+        onCerrar();
+      })
+      .catch((err) => toast.fromError(err, "ARCA no autorizó la nota de crédito"))
+      .finally(() => setEmitiendo(false));
+  };
+
+  return (
+    <Dialogo
+      titulo={d ? `Nota de crédito de ${d.factura.tipo.letra} ${d.factura.numero_completo}` : "Nota de crédito"}
+      onCerrar={onCerrar}
+      ancho="max-w-xl"
+      pie={
+        <>
+          <button type="button" className={btn.suave} onClick={onCerrar}>
+            Cancelar
+          </button>
+          <button type="button" className={btn.primario} onClick={emitir} disabled={!valido || emitiendo}>
+            {emitiendo ? "Pidiendo CAE a ARCA…" : valido ? `Emitir por $ ${importe(total)}` : "Emitir"}
+          </button>
+        </>
+      }
+    >
+      {!d ? (
+        <Cargando />
+      ) : (
+        <div className="space-y-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-slate-700">Poné cuánto se devuelve de cada artículo.</p>
+            <button type="button" className={btn.chico} onClick={() => setCant(Object.fromEntries(quedan.map((r) => [r.renglon, String(r.cantidad)])))}>
+              {d.acreditado > 0 ? "Todo lo que queda" : "Toda la factura"}
+            </button>
+          </div>
+          <ul className="divide-y divide-slate-200 border-y border-slate-200">
+            {quedan.map((r) => (
+              <li key={r.renglon}>
+                <label className="flex items-center gap-3 py-2">
+                  <span className="flex-1 min-w-0">
+                    {r.descripcion}
+                    <span className="block text-xs text-slate-500">
+                      Quedan {r.cantidad} · $ {importe(r.subtotal)}
+                    </span>
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={r.cantidad}
+                    step={1}
+                    inputMode="numeric"
+                    placeholder="0"
+                    aria-label={`Cantidad a acreditar de ${r.descripcion}`}
+                    value={cant[r.renglon] ?? ""}
+                    onChange={(e) => setCant((c) => ({ ...c, [r.renglon]: e.target.value }))}
+                    className={`${campo} !w-20 text-right cifra`}
+                  />
+                </label>
+              </li>
+            ))}
+          </ul>
+          {elegidos.length > 0 && !valido && (
+            <p role="alert" className="text-red-700">
+              Revisá las cantidades: tienen que ser enteras y no pasarse de lo que queda.
+            </p>
+          )}
+          <p className="text-xs text-slate-600">
+            Esto emite solo el comprobante en ARCA. El stock y la cuenta corriente se corrigen con la devolución, en Pedidos.
+          </p>
+        </div>
+      )}
+    </Dialogo>
+  );
+}
+
 function Comprobantes() {
   const toast = useToast();
   const [mes, setMes] = useState(mesActual);
   const [q, setQ] = useState("");
   const [filas, setFilas] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [acreditar, setAcreditar] = useState(null);
 
   const cargar = () =>
     api
@@ -161,17 +264,6 @@ function Comprobantes() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mes, q]);
-
-  const notaCredito = (f) => {
-    if (!window.confirm(`¿Emitir una nota de crédito que anula la ${f.tipo.nombre} ${f.tipo.letra} ${f.numero_completo} por $ ${importe(f.total)}?`)) return;
-    api
-      .post(`/internal/facturacion/${f.id}/nota-credito`)
-      .then(({ data }) => {
-        toast.success(`Nota de crédito ${data.data.tipo.letra} ${data.data.numero_completo} autorizada`, undefined, { label: "Ver PDF", onClick: () => verPdf(data.data.id, toast) });
-        cargar();
-      })
-      .catch((err) => toast.fromError(err, "ARCA no autorizó la nota de crédito"));
-  };
 
   const descargarLibro = () =>
     api
@@ -187,7 +279,7 @@ function Comprobantes() {
       .catch((err) => toast.fromError(err, "No se pudo generar el libro IVA"));
 
   const facturas = filas.filter((f) => [1, 6, 11].includes(f.cbte_tipo) && !f.anulada);
-  const total = facturas.reduce((a, f) => a + f.total, 0);
+  const total = facturas.reduce((a, f) => a + f.total - f.acreditado, 0);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
@@ -240,6 +332,7 @@ function Comprobantes() {
                     <span className="cifra text-xs">{f.numero_completo}</span>
                     {f.ambiente !== "PROD" && <span className="ml-1 text-[10px] text-amber-700 font-semibold">PRUEBA</span>}
                     {f.anulada && <span className="ml-1 text-[10px] font-semibold">ANULADA</span>}
+                    {!f.anulada && f.acreditado > 0 && <span className="block text-[11px] text-amber-700">Acreditado: $ {importe(f.acreditado)}</span>}
                   </td>
                   <td className="py-2 px-3 truncate max-w-0">{f.receptor_nombre}</td>
                   <td className="py-2 px-3 cifra text-xs">{f.numero_pedido || "—"}</td>
@@ -253,7 +346,7 @@ function Comprobantes() {
                       <FileText className="w-3.5 h-3.5" aria-hidden="true" /> PDF
                     </button>{" "}
                     {f.tipo.nombre === "Factura" && !f.anulada && (
-                      <button type="button" className={btn.chico} onClick={() => notaCredito(f)}>
+                      <button type="button" className={btn.chico} onClick={() => setAcreditar(f.id)}>
                         Nota de crédito
                       </button>
                     )}
@@ -264,6 +357,7 @@ function Comprobantes() {
           </tbody>
         </table>
       </div>
+      {acreditar && <NotaCredito facturaId={acreditar} onCerrar={() => setAcreditar(null)} onEmitida={cargar} />}
     </div>
   );
 }

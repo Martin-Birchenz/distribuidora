@@ -14,6 +14,8 @@ import PortalTiendaPage from "./pages/portal/PortalTiendaPage";
 
 // Páginas Internas & SuperAdmin
 import Login from "./pages/auth/LoginPage";
+const ContrasenaPage = lazy(() => import("./pages/auth/ContrasenaPage"));
+const LegalPage = lazy(() => import("./pages/public/LegalPage"));
 const SuperAdminDashboard = lazy(
   () => import("./pages/superadmin/SuperAdminDashboard"),
 );
@@ -124,6 +126,10 @@ export default function App() {
 
               {/* Login Unificado */}
               <Route path="/login" element={<Login />} />
+              <Route path="/olvide" element={<ContrasenaPage />} />
+              <Route path="/restablecer" element={<ContrasenaPage conEnlace />} />
+              <Route path="/terminos" element={<LegalPage tipo="terminos" />} />
+              <Route path="/privacidad" element={<LegalPage tipo="privacidad" />} />
 
               {/* Consola Comercial SuperAdmin */}
               <Route

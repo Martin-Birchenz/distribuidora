@@ -65,7 +65,7 @@ export const GUIAS = {
   },
   facturacion: {
     para: "Hacer facturas electrónicas de ARCA.",
-    pasos: ["La primera vez, seguí los pasos de «Configurar ARCA» y tocá «Probar y activar».", "En «Para facturar» elegí los pedidos y emití.", "Mandá el PDF por WhatsApp.", "Si una salió mal, hacé la nota de crédito desde «Comprobantes».", "A fin de mes, bajá el libro IVA para tu contador."],
+    pasos: ["La primera vez, seguí los pasos de «Configurar ARCA» y tocá «Probar y activar».", "En «Para facturar» elegí los pedidos y emití.", "Mandá el PDF por WhatsApp.", "Si una salió mal o te devolvieron algo, hacé la nota de crédito desde «Comprobantes»: de toda la factura o de algunos artículos.", "A fin de mes, bajá el libro IVA para tu contador."],
     siguiente: ["comercios"],
   },
   camiones: {
