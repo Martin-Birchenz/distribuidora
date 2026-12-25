@@ -582,7 +582,7 @@ export default function LandingPage() {
             <a href="https://mbsoftware.com.ar" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-white">
               mbsoftware.com.ar <ExternalLink size={12} />
             </a>
-            <a href="https://instagram.com/birchenz_martin_" target="_blank" rel="noopener noreferrer" className="hover:text-white">
+            <a href="https://www.instagram.com/mb_software_/" target="_blank" rel="noopener noreferrer" className="hover:text-white">
               Instagram
             </a>
             <Link to="/terminos" className="hover:text-white">
