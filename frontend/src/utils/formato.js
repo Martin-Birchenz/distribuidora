@@ -16,7 +16,7 @@ export const cifraPesos = (n) => {
 };
 
 /** 209000 → "$ 209.000" (montos redondos para tarjetas y resúmenes) */
-export const pesos = (n) => `$ ${fmtEntero.format(Number(n || 0))}`;
+export const pesos = (n) => `$\u00a0${fmtEntero.format(Number(n || 0))}`;
 
 /** ISO → "13/12/26" */
 export const fechaCorta = (iso) =>
