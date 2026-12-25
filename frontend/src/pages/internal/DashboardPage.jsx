@@ -26,7 +26,7 @@ export default function DashboardPage() {
 
   if (loading)
     return (
-      <Cargando texto="Cargando tablero ejecutivo…" />
+      <Cargando texto="Cargando el tablero…" />
     );
   if (!data)
     return (
@@ -45,7 +45,7 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-lg font-extrabold text-slate-900">
-          Tablero Ejecutivo
+          Tablero
         </h1>
         <p className="text-xs text-slate-500">
           Resumen financiero, cartera en calle y alertas de depósito

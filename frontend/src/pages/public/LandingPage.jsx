@@ -102,27 +102,27 @@ const MODULOS = [
   {
     grupo: "Ventas",
     icono: ShoppingCart,
-    items: ["Preventa en el celular, funciona sin señal", "Pedido rápido con F2 y buscador Ctrl K", "Promociones, escalas y bonificación por comercio", "Aumentos masivos con vista previa y deshacer", "Pedidos de WhatsApp con IA"],
+    items: ["Preventa en el celular, funciona sin señal", "Pedido rápido con F2 y buscador Ctrl K", "Promociones, escalas y bonificación por comercio", "Aumentos masivos con vista previa y deshacer", "Presupuestos que se pasan a pedido", "Pedidos de WhatsApp con IA"],
   },
   {
     grupo: "Finanzas",
     icono: Landmark,
-    items: ["Cuentas corrientes con límite de crédito", "Recibos y estados de cuenta en PDF por WhatsApp", "Cheques y eCheqs: depositar, endosar, rechazos", "Conciliación del extracto bancario", "Facturación electrónica ARCA y libro IVA"],
+    items: ["Cuentas corrientes con límite de crédito", "Recibos y estados de cuenta en PDF por WhatsApp", "Cheques y eCheqs: depositar, endosar, rechazos", "Conciliación del extracto bancario", "Cobros con tu Mercado Pago", "Deudas y cheques rechazados del comercio según el BCRA", "Facturación electrónica ARCA y libro IVA"],
   },
   {
     grupo: "Logística",
     icono: Truck,
-    items: ["Camiones y hoja de carga consolidada", "Hoja de ruta por zona", "Cobros y cheques en la calle", "Envases retornables por comercio", "Rendición del reparto"],
+    items: ["Camiones y hoja de carga consolidada", "Hoja de ruta por zona, con el recorrido ordenado", "Cobros y cheques en la calle", "Envases retornables por comercio", "Rendición del reparto"],
   },
   {
     grupo: "Depósito y compras",
     icono: Package,
-    items: ["Stock con mínimo y alertas", "Vencimientos por lote", "Conteo de inventario y mermas", "Código de barras", "Compras, proveedores y cuenta con cada uno"],
+    items: ["Stock con mínimo y alertas", "Varios depósitos y traspasos", "Vencimientos por lote", "Conteo de inventario y mermas", "Código de barras", "Compras, proveedores y cuenta con cada uno"],
   },
   {
     grupo: "Gestión",
     icono: TrendingUp,
-    items: ["Caja diaria con arqueo por billete", "Gastos por categoría", "Rentabilidad por artículo, vendedor, zona y cliente", "Sugerencias de compra con IA", "Usuarios por rol y registro de cambios"],
+    items: ["Caja diaria con arqueo por billete", "Gastos fijos y cuánto vender para cubrirlos", "Costos en dólares con la cotización del día", "Comisiones de vendedores", "Rentabilidad por artículo, vendedor, zona y cliente", "Sugerencias de compra con IA", "Usuarios por rol y registro de cambios"],
   },
   {
     grupo: "Tu tienda online",
@@ -151,6 +151,10 @@ const FAQS = [
   {
     q: "¿Qué necesito para facturar con ARCA?",
     a: "Tu CUIT con clave fiscal, un punto de venta para facturación electrónica por web services y delegar el servicio de facturación a MB Software. El sistema te guía paso a paso y lo probamos primero en el entorno de pruebas de ARCA.",
+  },
+  {
+    q: "¿Es difícil de aprender?",
+    a: "Cada pantalla tiene un “Paso a paso” que explica qué hacer y en qué orden. Con el módulo de IA, además, le preguntás a un asistente dentro del sistema. Al empezar, una lista te guía con lo que falta cargar.",
   },
   {
     q: "¿Cómo funciona el bot de WhatsApp?",
@@ -432,7 +436,7 @@ export default function LandingPage() {
             </a>
           </div>
           <div className="border-2 border-indigo-600 p-6 flex flex-col relative">
-            <span className="absolute -top-3 left-6 bg-indigo-600 text-white text-[11px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5">El más elegido</span>
+            <span className="absolute -top-3 left-6 bg-indigo-600 text-white text-[11px] font-semibold uppercase tracking-[0.12em] px-2 py-0.5">Recomendado</span>
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-indigo-700">Plan Full</p>
             <h3 className="mt-1 text-xl font-semibold text-slate-900">Operación + tienda online</h3>
             <p className="mt-2 text-sm text-slate-600">Todo el Plan Core, más tu portal mayorista para que los comercios pidan solos.</p>

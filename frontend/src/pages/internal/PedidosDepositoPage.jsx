@@ -528,7 +528,7 @@ export default function PedidosDepositoPage() {
                         </td>
                         <td className={celda}>
                           <div className={`font-semibold ${apagado ? "line-through" : ""}`}>{p.cliente_nombre}</div>
-                          <div className="text-[11px] text-slate-500 truncate max-w-64">
+                          <div className="text-[11px] text-slate-500 truncate max-w-48 2xl:max-w-64">
                             {p.camion_asignado ? `${p.camion_asignado} · ` : ""}
                             {p.cliente_direccion}
                           </div>

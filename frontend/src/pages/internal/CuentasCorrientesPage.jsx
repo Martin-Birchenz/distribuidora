@@ -322,7 +322,7 @@ function CobrosYSaldos() {
               type="submit"
               className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm cursor-pointer"
             >
-              Imputar Pago en Cuenta Corriente
+              Registrar cobro
             </button>
           </form>
           {Number(comercioSeleccionado?.current_balance) > 0 && (
