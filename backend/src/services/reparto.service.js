@@ -1,4 +1,5 @@
 const { z } = require("zod");
+const { hoyAR, enAR } = require("../utils/fechas");
 const pool = require("../config/db");
 const ruta = require("../utils/ruta");
 const { existenTablas } = require("../utils/esquema");
@@ -42,7 +43,7 @@ class RepartoService {
   }
 
   async obtenerHojaDeRuta(distribuidoraId, fecha = null) {
-    const filtroFecha = fecha ? "AND DATE(p.created_at) = ?" : "";
+    const filtroFecha = fecha ? `AND DATE(${enAR("p.created_at")}) = ?` : "";
     const params = fecha ? [distribuidoraId, fecha] : [distribuidoraId];
     const conOrden = await this.conOrden();
 
@@ -341,7 +342,7 @@ class RepartoService {
 
   async cerrarRendicionReparto(distribuidoraId, usuarioId, payload) {
     const data = cerrarRendicionSchema.parse(payload);
-    const fecha = data.fecha_reparto || new Date().toISOString().slice(0, 10);
+    const fecha = data.fecha_reparto || hoyAR();
 
     // Calcular total esperado de pedidos entregados contra entrega o cobrados hoy para ese camión
     const [[esperadoRow]] = await pool.query(
@@ -352,7 +353,7 @@ class RepartoService {
          AND estado = 'ENTREGADO'
          AND condicion_pago IN ('CONTADO_ENTREGA', 'TRANSFERENCIA')
          AND COALESCE(camion_asignado, 'Sin camión asignado') = ?
-         AND DATE(updated_at) = ?`,
+         AND DATE(${enAR("updated_at")}) = ?`,
       [distribuidoraId, data.camion_asignado, fecha],
     );
 
@@ -365,7 +366,7 @@ class RepartoService {
          AND m.tipo = 'CREDITO_PAGO'
          AND m.observaciones LIKE 'Cobro en calle%'
          AND COALESCE(p.camion_asignado, 'Sin camión asignado') = ?
-         AND DATE(m.created_at) = ?`,
+         AND DATE(${enAR("m.created_at")}) = ?`,
       [distribuidoraId, data.camion_asignado, fecha],
     );
 

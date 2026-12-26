@@ -364,7 +364,7 @@ export function NuevaCompraPage() {
     estado: precargados.length ? "PEDIDA" : "RECIBIDA",
     tipo_comprobante: "",
     numero_comprobante: "",
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10),
     fecha_vencimiento: "",
     condicion: "CUENTA_CORRIENTE",
     deposito_id: "",

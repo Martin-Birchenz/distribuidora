@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { enAR, deAR } = require("../utils/fechas");
 const { GoogleGenAI, Type } = require("@google/genai");
 const { patronLike } = require("../utils/paginacion");
 const manual = require("./asistente-manual");
@@ -52,7 +53,7 @@ async function ejecutar(nombre, args, d) {
       const [[r]] = await pool.query(
         `SELECT COUNT(*) AS pedidos, COALESCE(SUM(total), 0) AS total FROM pedidos
          WHERE distribuidora_id = ? AND deleted_at IS NULL AND estado NOT IN ('CANCELADO', 'PENDIENTE_APROBACION')
-           AND created_at >= ? AND created_at < DATE_ADD(?, INTERVAL 1 DAY)`,
+           AND created_at >= ${deAR("?")} AND created_at < ${deAR("DATE_ADD(?, INTERVAL 1 DAY)")}`,
         [d, args.desde, args.hasta],
       );
       return { desde: args.desde, hasta: args.hasta, pedidos: num(r?.pedidos), total: num(r?.total) };
@@ -78,7 +79,7 @@ async function ejecutar(nombre, args, d) {
       const t = like(args.texto);
       const [rows] = await pool.query(
         `SELECT c.nombre_fantasia, c.telefono, c.zona_reparto, c.current_balance AS saldo, c.credit_limit AS tope_credito,
-                (SELECT DATE_FORMAT(MAX(p.created_at), '%Y-%m-%d') FROM pedidos p
+                (SELECT DATE_FORMAT(${enAR("MAX(p.created_at)")}, '%Y-%m-%d') FROM pedidos p
                  WHERE p.cliente_comercio_id = c.id AND p.distribuidora_id = c.distribuidora_id AND p.deleted_at IS NULL AND p.estado <> 'CANCELADO') AS ultimo_pedido
          FROM clientes_comercios c
          WHERE c.distribuidora_id = ? AND c.deleted_at IS NULL AND (c.nombre_fantasia LIKE ? OR c.razon_social LIKE ? OR c.cuit LIKE ? OR c.zona_reparto LIKE ?)
@@ -91,7 +92,7 @@ async function ejecutar(nombre, args, d) {
       const t = like(args.texto);
       const estado = args.estado ? String(args.estado).toUpperCase() : null;
       const [rows] = await pool.query(
-        `SELECT p.numero_pedido, p.estado, p.total, DATE_FORMAT(p.created_at, '%Y-%m-%d') AS fecha, COALESCE(c.nombre_fantasia, p.guest_nombre) AS comercio
+        `SELECT p.numero_pedido, p.estado, p.total, DATE_FORMAT(${enAR("p.created_at")}, '%Y-%m-%d') AS fecha, COALESCE(c.nombre_fantasia, p.guest_nombre) AS comercio
          FROM pedidos p LEFT JOIN clientes_comercios c ON c.id = p.cliente_comercio_id
          WHERE p.distribuidora_id = ? AND p.deleted_at IS NULL AND (? IS NULL OR p.estado = ?)
            AND (p.numero_pedido LIKE ? OR c.nombre_fantasia LIKE ? OR p.guest_nombre LIKE ?)

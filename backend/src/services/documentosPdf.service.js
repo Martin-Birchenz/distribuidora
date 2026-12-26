@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { hoyAR, deAR } = require("../utils/fechas");
 const {
   crearDocumento,
   encabezado,
@@ -404,7 +405,7 @@ class DocumentosPdfService {
     const cliente = cliRows[0];
 
     const hoy = new Date();
-    const hasta_ = fechaValida(hasta) || hoy.toISOString().slice(0, 10);
+    const hasta_ = fechaValida(hasta) || hoyAR();
     const desde_ =
       fechaValida(desde) || new Date(Date.parse(`${hasta_}T00:00:00Z`) - 89 * 86400000).toISOString().slice(0, 10);
 
@@ -414,7 +415,7 @@ class DocumentosPdfService {
        FROM cuenta_corriente_movimientos m
        LEFT JOIN pedidos p ON p.id = m.pedido_id
        WHERE m.distribuidora_id = ? AND m.cliente_comercio_id = ?
-         AND m.created_at >= ? AND m.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+         AND m.created_at >= ${deAR("?")} AND m.created_at < ${deAR("DATE_ADD(?, INTERVAL 1 DAY)")}
        ORDER BY m.created_at ASC, m.id ASC`,
       [distribuidoraId, clienteId, `${desde_} 00:00:00`, `${hasta_} 00:00:00`],
     );
@@ -425,7 +426,7 @@ class DocumentosPdfService {
     } else {
       const [[previo]] = await pool.query(
         `SELECT saldo_posterior FROM cuenta_corriente_movimientos
-         WHERE distribuidora_id = ? AND cliente_comercio_id = ? AND created_at < ?
+         WHERE distribuidora_id = ? AND cliente_comercio_id = ? AND created_at < ${deAR("?")}
          ORDER BY created_at DESC, id DESC LIMIT 1`,
         [distribuidoraId, clienteId, `${desde_} 00:00:00`],
       );
