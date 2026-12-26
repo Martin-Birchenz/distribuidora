@@ -1,13 +1,14 @@
 const pool = require("../config/db");
+const { enAR } = require("../utils/fechas");
 
 class DashboardService {
   async obtenerResumenEjecutivo(distribuidoraId) {
     // 1. Ventas del día y del mes
     const [[ventasStats]] = await pool.query(
       `SELECT
-         COALESCE(SUM(CASE WHEN DATE(created_at) = CURDATE() AND estado != 'PENDIENTE_APROBACION' THEN total ELSE 0 END), 0) AS ventas_hoy,
-         COUNT(CASE WHEN DATE(created_at) = CURDATE() THEN 1 END) AS pedidos_hoy,
-         COALESCE(SUM(CASE WHEN YEAR(created_at) = YEAR(CURDATE()) AND MONTH(created_at) = MONTH(CURDATE()) AND estado != 'PENDIENTE_APROBACION' THEN total ELSE 0 END), 0) AS ventas_mes,
+         COALESCE(SUM(CASE WHEN DATE(${enAR("created_at")}) = DATE(${enAR("NOW()")}) AND estado != 'PENDIENTE_APROBACION' THEN total ELSE 0 END), 0) AS ventas_hoy,
+         COUNT(CASE WHEN DATE(${enAR("created_at")}) = DATE(${enAR("NOW()")}) THEN 1 END) AS pedidos_hoy,
+         COALESCE(SUM(CASE WHEN DATE_FORMAT(${enAR("created_at")}, '%Y-%m') = DATE_FORMAT(${enAR("NOW()")}, '%Y-%m') AND estado != 'PENDIENTE_APROBACION' THEN total ELSE 0 END), 0) AS ventas_mes,
          COUNT(CASE WHEN estado = 'PENDIENTE_APROBACION' THEN 1 END) AS pendientes_aprobacion
        FROM pedidos
        WHERE distribuidora_id = ? AND deleted_at IS NULL AND estado != 'CANCELADO'`,

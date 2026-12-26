@@ -40,7 +40,7 @@ test("pedidos paginados: total, resumen de todo el filtro y LIMIT/OFFSET", async
   assert.deepEqual(lista.params.slice(-2), [50, 50]);
   assert.ok(lista.params.includes("%esquina%"));
   assert.ok(lista.params.includes("2026-12-01 00:00:00"));
-  assert.match(lista.sql, /p\.created_at < DATE_ADD\(\?, INTERVAL 1 DAY\)/);
+  assert.match(lista.sql, /p\.created_at < CONVERT_TZ\(DATE_ADD\(\?, INTERVAL 1 DAY\), '-03:00', @@session\.time_zone\)/);
   assert.equal(lista.params[0], 1, "siempre filtra por la distribuidora del usuario");
 });
 

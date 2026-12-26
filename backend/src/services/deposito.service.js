@@ -1,4 +1,5 @@
 const { z } = require("zod");
+const { deAR } = require("../utils/fechas");
 const pool = require("../config/db");
 const { existenTablas } = require("../utils/esquema");
 
@@ -242,7 +243,7 @@ class DepositoService {
        FROM stock_ajustes a
        JOIN productos p ON p.id = a.producto_id
        LEFT JOIN users u ON u.id = a.usuario_id
-       WHERE a.distribuidora_id = ? AND a.created_at >= ? AND a.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+       WHERE a.distribuidora_id = ? AND a.created_at >= ${deAR("?")} AND a.created_at < ${deAR("DATE_ADD(?, INTERVAL 1 DAY)")}
        ORDER BY a.created_at DESC, a.id DESC LIMIT 1000`,
       [distribuidoraId, d, h],
     );

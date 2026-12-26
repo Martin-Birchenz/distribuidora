@@ -1,4 +1,5 @@
 const { z } = require("zod");
+const { hoyAR } = require("../utils/fechas");
 const pool = require("../config/db");
 const deposito = require("./deposito.service");
 const depositos = require("./depositos.service");
@@ -190,7 +191,7 @@ class ComprasService {
 
       const subtotal = r2(items.reduce((a, i) => a + i.cantidad * i.costo_unitario, 0));
       const total = r2(subtotal + data.iva + data.otros_impuestos);
-      const fecha = fechaValida(data.fecha) || new Date().toISOString().slice(0, 10);
+      const fecha = fechaValida(data.fecha) || hoyAR();
       let vencimiento = fechaValida(data.fecha_vencimiento);
       if (!vencimiento && data.condicion === "CUENTA_CORRIENTE" && Number(prov.plazo_pago_dias) > 0) {
         vencimiento = new Date(Date.parse(`${fecha}T12:00:00Z`) + Number(prov.plazo_pago_dias) * 86400000).toISOString().slice(0, 10);

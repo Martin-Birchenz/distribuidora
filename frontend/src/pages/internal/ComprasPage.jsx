@@ -12,6 +12,7 @@ import { importe, fechaDia } from "../../utils/formato";
 import { esAdmin } from "../../utils/roles";
 import { telefonoWa } from "../../utils/whatsapp";
 
+const hoyAR = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const ESTADO = {
   PEDIDA: { label: "Orden de compra", clase: "bg-slate-900 text-white" },
   RECIBIDA: { label: "Recibida", clase: "bg-indigo-600 text-white" },
@@ -364,7 +365,7 @@ export function NuevaCompraPage() {
     estado: precargados.length ? "PEDIDA" : "RECIBIDA",
     tipo_comprobante: "",
     numero_comprobante: "",
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: hoyAR(),
     fecha_vencimiento: "",
     condicion: "CUENTA_CORRIENTE",
     deposito_id: "",

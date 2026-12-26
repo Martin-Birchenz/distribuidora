@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { enAR, deAR } = require("../utils/fechas");
 const promocionesService = require("./promociones.service");
 const depositoService = require("./deposito.service");
 const depositosService = require("./depositos.service");
@@ -400,11 +401,11 @@ class PedidoService {
     }
     // Rangos sobre created_at (no DATE(created_at)) para poder usar el índice
     if (desde_) {
-      where += ` AND p.created_at >= ?`;
+      where += ` AND p.created_at >= ${deAR("?")}`;
       params.push(`${desde_} 00:00:00`);
     }
     if (hasta_) {
-      where += ` AND p.created_at < DATE_ADD(?, INTERVAL 1 DAY)`;
+      where += ` AND p.created_at < ${deAR("DATE_ADD(?, INTERVAL 1 DAY)")}`;
       params.push(`${hasta_} 00:00:00`);
     }
     const texto = String(q || "").trim().slice(0, 80);
@@ -767,7 +768,7 @@ class PedidoService {
       params.push(zona);
     }
     if (fecha) {
-      whereExtra += ` AND DATE(p.created_at) = ?`;
+      whereExtra += ` AND DATE(${enAR("p.created_at")}) = ?`;
       params.push(fecha);
     }
 

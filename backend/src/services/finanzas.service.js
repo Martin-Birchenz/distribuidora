@@ -1,4 +1,5 @@
 const { z } = require("zod");
+const { deAR } = require("../utils/fechas");
 const pool = require("../config/db");
 const { existenTablas } = require("../utils/esquema");
 
@@ -316,7 +317,7 @@ class FinanzasService {
        LEFT JOIN users u ON u.id = p.preventista_id
        WHERE p.distribuidora_id = ? AND p.deleted_at IS NULL
          AND p.estado IN ('CONFIRMADO','EN_PREPARACION','DESPACHADO','ENTREGADO')
-         AND p.created_at >= ? AND p.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+         AND p.created_at >= ${deAR("?")} AND p.created_at < ${deAR("DATE_ADD(?, INTERVAL 1 DAY)")}
          AND pi.cantidad > 0`,
       [distribuidoraId, d, h],
     );
@@ -366,7 +367,7 @@ class FinanzasService {
     if (await existenTablas(["stock_ajustes"])) {
       const [[m]] = await pool.query(
         `SELECT COALESCE(SUM(CASE WHEN cantidad < 0 THEN -cantidad * costo_unitario ELSE 0 END), 0) AS perdidas
-         FROM stock_ajustes WHERE distribuidora_id = ? AND created_at >= ? AND created_at < DATE_ADD(?, INTERVAL 1 DAY)`,
+         FROM stock_ajustes WHERE distribuidora_id = ? AND created_at >= ${deAR("?")} AND created_at < ${deAR("DATE_ADD(?, INTERVAL 1 DAY)")}`,
         [distribuidoraId, d, h],
       );
       mermas = r2(m.perdidas);
